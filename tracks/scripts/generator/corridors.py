@@ -34,7 +34,8 @@ def generate_bidi_blocks(
     frm: str,
     to: str,
     pts: List[Point3D],
-    prof: Dict[str, str]
+    prof: Dict[str, str],
+    conns_root: Optional[ET.Element] = None
 ) -> Tuple[List[str], List[str]]:
     """Splits running track into graduated signal blocks with paired bidirectional edges (fw & bw)."""
     dists = [0.0] * len(pts)
@@ -92,6 +93,12 @@ def generate_bidi_blocks(
         created_fw.append(efw_id)
         created_bw.append(ebw_id)
 
+    # In-line block signal pass-through connections
+    if conns_root is not None and num_blocks > 1:
+        for b in range(num_blocks - 1):
+            ET.SubElement(conns_root, 'connection', **{"from": created_fw[b], "to": created_fw[b+1], "fromLane": "0", "toLane": "0"})
+            ET.SubElement(conns_root, 'connection', **{"from": created_bw[b+1], "to": created_bw[b], "fromLane": "0", "toLane": "0"})
+
     return created_fw, created_bw
 
 def build_corridor_track(
@@ -147,8 +154,8 @@ def build_corridor_track(
             prof_slow = TRACK_PROFILES["regional"]
             slow_fw_pts = smooth_offset_shape(base_pts, 6.5)
             slow_bw_pts = smooth_offset_shape(base_pts, -6.5)
-            slow_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T3", node_from['id'], node_to['id'], slow_fw_pts, prof_slow)
-            _, slow_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T4", node_from['id'], node_to['id'], slow_bw_pts, prof_slow)
+            slow_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T3", node_from['id'], node_to['id'], slow_fw_pts, prof_slow, conns_root=conns_root)
+            _, slow_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T4", node_from['id'], node_to['id'], slow_bw_pts, prof_slow, conns_root=conns_root)
             all_fw = fast_fw + slow_fw
             all_bw = fast_bw + list(reversed(slow_bw))
             return all_fw, all_bw, a_from, a_to
@@ -162,8 +169,8 @@ def build_corridor_track(
 
     # CASE C: Standard 2-Track Line (No crossovers or loops)
     if corridor.num_tracks == 2:
-        fw_edges, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_T1", node_from['id'], node_to['id'], fw_pts, prof)
-        t2_fw, t2_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_T2", node_from['id'], node_to['id'], bw_pts, prof)
+        fw_edges, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_T1", node_from['id'], node_to['id'], fw_pts, prof, conns_root=conns_root)
+        t2_fw, t2_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_T2", node_from['id'], node_to['id'], bw_pts, prof, conns_root=conns_root)
         bw_edges = list(reversed(t2_bw))
         return fw_edges, bw_edges, None, None
 
@@ -175,11 +182,11 @@ def build_corridor_track(
     slow_fw_pts = smooth_offset_shape(base_pts, 6.5)
     slow_bw_pts = smooth_offset_shape(base_pts, -6.5)
 
-    fast_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_fast_T1", node_from['id'], node_to['id'], fast_fw_pts, prof)
-    _, fast_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_fast_T2", node_from['id'], node_to['id'], fast_bw_pts, prof)
+    fast_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_fast_T1", node_from['id'], node_to['id'], fast_fw_pts, prof, conns_root=conns_root)
+    _, fast_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_fast_T2", node_from['id'], node_to['id'], fast_bw_pts, prof, conns_root=conns_root)
 
-    slow_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T3", node_from['id'], node_to['id'], slow_fw_pts, prof_slow)
-    _, slow_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T4", node_from['id'], node_to['id'], slow_bw_pts, prof_slow)
+    slow_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T3", node_from['id'], node_to['id'], slow_fw_pts, prof_slow, conns_root=conns_root)
+    _, slow_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T4", node_from['id'], node_to['id'], slow_bw_pts, prof_slow, conns_root=conns_root)
 
     all_fw = fast_fw + slow_fw
     all_bw = list(reversed(fast_bw)) + list(reversed(slow_bw))

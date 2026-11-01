@@ -186,17 +186,17 @@ def slice_points_by_distance(pts: List[Point3D], dists: List[float], d_start: fl
 def compute_graduated_block_splits(total_len: float, max_speed: float, taper_dist: float = 1800.0) -> List[float]:
     """
     Computes symmetric graduated block split points along track section.
-    Tapers block sizes down to ~500m near station throats/crossovers and expands
-    to 1200-1500m in open running stretches.
+    Tapers block sizes down to ~350-500m near station throats/crossovers and expands
+    to 800-1200m in open running stretches for high-throughput headway.
     """
     if max_speed >= 80.0:
-        l_min, l_max = 550.0, 1400.0
+        l_min, l_max = 600.0, 1400.0
     elif max_speed >= 30.0:
-        l_min, l_max = 500.0, 1000.0
+        l_min, l_max = 450.0, 950.0
     else:
-        l_min, l_max = 500.0, 800.0
+        l_min, l_max = 350.0, 700.0
 
-    if total_len <= l_min * 1.6:
+    if total_len <= l_min * 1.5:
         return [0.0, total_len]
 
     def target_len(s: float) -> float:

@@ -44,7 +44,7 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
     # 2. Build Stations & Platforms
     stations_map: Dict[str, Station] = {}
     for s_meta in settlements:
-        stn = build_procedural_station(s_meta, node_dict, nodes_root, edges_root, stops_root)
+        stn = build_procedural_station(s_meta, node_dict, nodes_root, edges_root, stops_root, conns_root)
         stations_map[stn.id] = stn
 
     # 3. Procedural Topology & Corridors
@@ -55,8 +55,8 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
     for c in corridors:
         s_from = stations_map[c.from_id]
         s_to = stations_map[c.to_id]
-        t_from_id = s_from.t1_id if c.from_throat_idx == 1 else s_from.t2_id
-        t_to_id = s_to.t1_id if c.to_throat_idx == 1 else s_to.t2_id
+        t_from_id = s_from.t1_id if (c.from_throat_idx == 1 or s_from.is_terminal) else s_from.t2_id
+        t_to_id = s_to.t1_id if (c.to_throat_idx == 1 or s_to.is_terminal) else s_to.t2_id
         node_from = node_dict[t_from_id]
         node_to = node_dict[t_to_id]
 
@@ -73,7 +73,7 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
         used_throats.setdefault(c.to_id, set()).add(c.to_throat_idx)
 
     for s_meta in settlements:
-        if s_meta.has_pockets and s_meta.num_pockets > 0:
+        if s_meta.has_pockets and s_meta.num_pockets > 0 and not s_meta.is_terminal:
             stn = stations_map[s_meta.id]
             occupied = used_throats.get(s_meta.id, set())
             if 1 not in occupied and 2 in occupied:
@@ -116,30 +116,32 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
         for plat_bw in stn.bw_edges:
             for out_e in out_m1:
                 ET.SubElement(conns_root, 'connection', **{"from": plat_bw, "to": out_e, "fromLane": "0", "toLane": "0"})
-        # Same-platform reversal (cab swap)
-        for fw_e, bw_e in zip(stn.fw_edges, stn.bw_edges):
-            if 'thru' not in fw_e:
-                ET.SubElement(conns_root, 'connection', **{"from": bw_e, "to": fw_e, "fromLane": "0", "toLane": "0"})
+        # Same-platform reversal (cab swap for through stations)
+        if not stn.is_terminal:
+            for fw_e, bw_e in zip(stn.fw_edges, stn.bw_edges):
+                if 'thru' not in fw_e:
+                    ET.SubElement(conns_root, 'connection', **{"from": bw_e, "to": fw_e, "fromLane": "0", "toLane": "0"})
 
-        # Throat 2
-        in_m2 = [bw_e[-1] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_start == stn.t2_id] + \
-                [fw_e[-1] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_end == stn.t2_id]
-        out_m2 = [fw_e[0] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_start == stn.t2_id] + \
-                 [bw_e[0] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_end == stn.t2_id]
-        for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info:
-            if t_start == stn.t2_id and a_from: out_m2.append(a_from)
-            if t_end == stn.t2_id and a_to: out_m2.append(a_to)
+        # Throat 2 (Only present on Through stations; omitted on True Kopfbahnhöfe)
+        if not stn.is_terminal:
+            in_m2 = [bw_e[-1] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_start == stn.t2_id] + \
+                    [fw_e[-1] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_end == stn.t2_id]
+            out_m2 = [fw_e[0] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_start == stn.t2_id] + \
+                     [bw_e[0] for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info if t_end == stn.t2_id]
+            for t_start, t_end, fw_e, bw_e, a_from, a_to in mainline_edges_info:
+                if t_start == stn.t2_id and a_from: out_m2.append(a_from)
+                if t_end == stn.t2_id and a_to: out_m2.append(a_to)
 
-        for in_e in in_m2:
-            for plat_bw in stn.bw_edges:
-                ET.SubElement(conns_root, 'connection', **{"from": in_e, "to": plat_bw, "fromLane": "0", "toLane": "0"})
-        for plat_fw in stn.fw_edges:
-            for out_e in out_m2:
-                ET.SubElement(conns_root, 'connection', **{"from": plat_fw, "to": out_e, "fromLane": "0", "toLane": "0"})
-        # Same-platform reversal (cab swap)
-        for fw_e, bw_e in zip(stn.fw_edges, stn.bw_edges):
-            if 'thru' not in fw_e:
-                ET.SubElement(conns_root, 'connection', **{"from": fw_e, "to": bw_e, "fromLane": "0", "toLane": "0"})
+            for in_e in in_m2:
+                for plat_bw in stn.bw_edges:
+                    ET.SubElement(conns_root, 'connection', **{"from": in_e, "to": plat_bw, "fromLane": "0", "toLane": "0"})
+            for plat_fw in stn.fw_edges:
+                for out_e in out_m2:
+                    ET.SubElement(conns_root, 'connection', **{"from": plat_fw, "to": out_e, "fromLane": "0", "toLane": "0"})
+            # Same-platform reversal (cab swap)
+            for fw_e, bw_e in zip(stn.fw_edges, stn.bw_edges):
+                if 'thru' not in fw_e:
+                    ET.SubElement(conns_root, 'connection', **{"from": fw_e, "to": bw_e, "fromLane": "0", "toLane": "0"})
 
     # 7. Write XML Deliverables
     for n in node_dict.values():
@@ -165,7 +167,8 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
             {
                 "id": s.id, "name": s.name, "tier": s.tier,
                 "x": s.x, "y": s.y, "z": s.z,
-                "platforms": s.platforms, "yards": s.yards, "thru_tracks": s.thru_tracks
+                "platforms": s.platforms, "yards": s.yards, "thru_tracks": s.thru_tracks,
+                "is_terminal": getattr(s, "is_terminal", False)
             }
             for s in settlements
         ],
@@ -211,6 +214,48 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
                 ("Loop_Northern_Lakes_Customs", "Branch_Crystal_Lake_Resort_Terminus", "Branch_Customs_Logistics_Park_Terminus", "regional"),
                 ("Loop_Delta_Wetlands", "Branch_Rhone_Delta_Wetlands_Terminus", "Branch_SaltMarsh_Terminal_Terminus", "regional"),
             ]
+        ],
+        "freight_outer_bypass": {
+            "id": "GAR_Gueter_Aussenring",
+            "name": "Güteraußenring (GAR) National Freight Orbital Bypass",
+            "description": "Complete 360-degree outer orbital heavy freight ring interconnecting all national freight depots, routing bulk freight around the Capital metropolitan core",
+            "corridors": [
+                "Midland_West", "Midland_Central", "Midland_East",
+                "Eastern_Meridian_North", "Eastern_Meridian_South",
+                "Suncoast_Line", "Southern_Plains_East", "Southern_Plains_Mid",
+                "Southern_Plains_West", "Southwest_Coast_North"
+            ],
+            "connected_depots": [
+                "Depot_1", "Depot_2", "Depot_3", "Depot_4",
+                "Depot_5", "Depot_6", "Depot_7", "Depot_8"
+            ]
+        },
+        "interchange_wye_junctions": [
+            {
+                "id": "Junction_Alpine_Midland",
+                "name": "Alpine-Midland Northwest Freight Triangle Wye Hub",
+                "connected_corridors": ["Midland_West", "Midland_Central", "Alpine_Descent_North", "Alpine_Descent_South"]
+            },
+            {
+                "id": "Junction_North_Crossroads",
+                "name": "North Crossroads Maritime-Transversal Freight Triangle Wye Hub",
+                "connected_corridors": ["NS_North_Outer", "NS_North_Mid", "Midland_Central", "Midland_East"]
+            },
+            {
+                "id": "Junction_East_Crossroads",
+                "name": "East Crossroads Continental-Meridian Freight Triangle Wye Hub",
+                "connected_corridors": ["EW_East_Outer", "EW_East_Border", "Eastern_Meridian_North", "Eastern_Meridian_South"]
+            },
+            {
+                "id": "Junction_South_Crossroads",
+                "name": "South Crossroads Mediterranean-Plains Freight Triangle Wye Hub",
+                "connected_corridors": ["NS_South_Mid", "NS_South_Outer", "Southern_Plains_Mid", "Southern_Plains_East"]
+            },
+            {
+                "id": "Junction_Southwest_Coast",
+                "name": "Southwest Coast Industrial Estuary Freight Triangle Wye Hub",
+                "connected_corridors": ["Southern_Plains_West", "Southern_Plains_Mid", "Southwest_Coast_North", "Southwest_Coast_South"]
+            }
         ]
     }
     with open(json_path, "w", encoding="utf-8") as f:

@@ -153,17 +153,17 @@ def generate_railway_topology(
         "Diagonal_Neustadt_To_Capital": {"endpoints": ("Northeast_Junction", "Capital_Ringbahn_1"), "corridor_key": "c_diag_neu", "profile": "regional", "quad_rank": 29},
         "Diagonal_Capital_To_Suncoast": {"endpoints": ("Capital_Ringbahn_13", "Suncoast_Metropolis"), "corridor_key": "c_diag_sun", "profile": "regional", "quad_rank": 30},
 
-        # Trans-Valley Midland & Southern Plains
-        "Midland_West": {"endpoints": ("West_Metropolis", "Junction_Alpine_Midland"), "corridor_key": "c_mid_w", "profile": "regional", "quad_rank": 31},
-        "Midland_Central": {"endpoints": ("Junction_Alpine_Midland", "Junction_North_Crossroads"), "corridor_key": "c_mid_c", "profile": "regional", "quad_rank": 32},
-        "Midland_East": {"endpoints": ("Junction_North_Crossroads", "Northeast_Junction"), "corridor_key": "c_mid_e", "profile": "regional", "quad_rank": 33},
+        # Dedicated Freight Outer Bypass (Güteraußenring - GAR) & Trans-Valley Corridors
+        "Midland_West": {"endpoints": ("West_Metropolis", "Junction_Alpine_Midland"), "corridor_key": "c_mid_w", "profile": "freight", "quad_rank": 31},
+        "Midland_Central": {"endpoints": ("Junction_Alpine_Midland", "Junction_North_Crossroads"), "corridor_key": "c_mid_c", "profile": "freight", "quad_rank": 32},
+        "Midland_East": {"endpoints": ("Junction_North_Crossroads", "Northeast_Junction"), "corridor_key": "c_mid_e", "profile": "freight", "quad_rank": 33},
 
-        "Southern_Plains_West": {"endpoints": ("Rivermouth_Port", "Junction_Southwest_Coast"), "corridor_key": "c_sp_w", "profile": "regional", "quad_rank": 34},
-        "Southern_Plains_Mid": {"endpoints": ("Junction_Southwest_Coast", "Junction_South_Crossroads"), "corridor_key": "c_sp_m", "profile": "regional", "quad_rank": 35},
-        "Southern_Plains_East": {"endpoints": ("Junction_South_Crossroads", "Suncoast_Metropolis"), "corridor_key": "c_sp_e", "profile": "regional", "quad_rank": 36},
+        "Southern_Plains_West": {"endpoints": ("Rivermouth_Port", "Junction_Southwest_Coast"), "corridor_key": "c_sp_w", "profile": "freight", "quad_rank": 34},
+        "Southern_Plains_Mid": {"endpoints": ("Junction_Southwest_Coast", "Junction_South_Crossroads"), "corridor_key": "c_sp_m", "profile": "freight", "quad_rank": 35},
+        "Southern_Plains_East": {"endpoints": ("Junction_South_Crossroads", "Suncoast_Metropolis"), "corridor_key": "c_sp_e", "profile": "freight", "quad_rank": 36},
 
-        "Eastern_Meridian_North": {"endpoints": ("Northeast_Junction", "Junction_East_Crossroads"), "corridor_key": "c_em_n", "profile": "regional", "quad_rank": 37},
-        "Eastern_Meridian_South": {"endpoints": ("Junction_East_Crossroads", "Southeast_River_City"), "corridor_key": "c_em_s", "profile": "regional", "quad_rank": 38},
+        "Eastern_Meridian_North": {"endpoints": ("Northeast_Junction", "Junction_East_Crossroads"), "corridor_key": "c_em_n", "profile": "freight", "quad_rank": 37},
+        "Eastern_Meridian_South": {"endpoints": ("Junction_East_Crossroads", "Southeast_River_City"), "corridor_key": "c_em_s", "profile": "freight", "quad_rank": 38},
     }
 
     # 2. Regional Branch Corridors (Explicit regional profile and 2-track assignment)

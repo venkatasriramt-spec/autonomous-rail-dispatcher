@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Autonomous Rail World - Microscopic Interactive Network Viewer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070a13;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Main Fullscreen Canvas */
+    #rail-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #rail-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Glass Panels */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Top Navigation Header */
+    .top-header {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .top-header > * {
+      pointer-events: auto;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-title h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #f8fafc;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(0, 240, 255, 0.15);
+      color: #00f0ff;
+      border: 1px solid rgba(0, 240, 255, 0.35);
+    }
+
+    /* Search & Quick Jump Bar */
+    .search-container {
+      position: relative;
+      width: 320px;
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 14px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      color: #f1f5f9;
+      font-size: 13px;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+    .search-input:focus {
+      border-color: #00f0ff;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.25);
+    }
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      max-height: 280px;
+      overflow-y: auto;
+      display: none;
+      z-index: 20;
+    }
+    .search-item {
+      padding: 8px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background 0.15s;
+    }
+    .search-item:hover {
+      background: rgba(0, 240, 255, 0.15);
+    }
+    .search-item-tier {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: #94a3b8;
+    }
+
+    /* Quick Jump Presets */
+    .quick-jumps {
+      display: flex;
+      gap: 6px;
+    }
+    .jump-btn {
+      padding: 6px 10px;
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .jump-btn:hover {
+      background: rgba(0, 240, 255, 0.2);
+      color: #00f0ff;
+      border-color: rgba(0, 240, 255, 0.4);
+    }
+
+    /* Floating Camera Controls */
+    .floating-camera-tools {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+    .cam-btn {
+      width: 38px;
+      height: 38px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      color: #f1f5f9;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .cam-btn:hover {
+      background: rgba(0, 240, 255, 0.25);
+      color: #00f0ff;
+      border-color: #00f0ff;
+    }
+
+    /* Floating Map Legend */
+    .map-legend {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      padding: 14px 18px;
+      width: 260px;
+      z-index: 10;
+      font-size: 11px;
+    }
+    .legend-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .legend-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .legend-line {
+      width: 22px;
+      height: 4px;
+      border-radius: 2px;
+    }
+    .legend-label {
+      color: #cbd5e1;
+      font-size: 11px;
+    }
+
+    /* Station Focus HUD Card */
+    .station-hud {
+      position: absolute;
+      top: 80px;
+      right: 24px;
+      width: 320px;
+      padding: 16px;
+      z-index: 15;
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 8px;
+    }
+    .hud-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .hud-tier {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-top: 4px;
+      display: inline-block;
+    }
+    .tier-kopfbahnhof {
+      background: rgba(244, 63, 94, 0.2);
+      color: #f43f5e;
+      border: 1px solid rgba(244, 63, 94, 0.4);
+    }
+    .tier-megacity {
+      background: rgba(0, 240, 255, 0.2);
+      color: #00f0ff;
+      border: 1px solid rgba(0, 240, 255, 0.4);
+    }
+    .tier-regional {
+      background: rgba(74, 222, 128, 0.2);
+      color: #4ade80;
+      border: 1px solid rgba(74, 222, 128, 0.4);
+    }
+    .hud-close {
+      cursor: pointer;
+      color: #94a3b8;
+      font-size: 16px;
+      line-height: 1;
+    }
+    .hud-close:hover {
+      color: #f1f5f9;
+    }
+    .hud-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .hud-metric-box {
+      background: rgba(30, 41, 59, 0.5);
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .metric-label {
+      font-size: 10px;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .metric-value {
+      font-size: 14px;
+      font-weight: 600;
+      color: #f1f5f9;
+      margin-top: 2px;
+    }
+    .hud-feature-pill {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(250, 204, 21, 0.15);
+      color: #facc15;
+      border: 1px solid rgba(250, 204, 21, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    /* Scale & Coordinates Footer */
+    .status-footer {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      font-size: 11px;
+      color: #94a3b8;
+      display: flex;
+      gap: 16px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    /* Loading Overlay */
+    .loader-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #070a13;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 100;
+      transition: opacity 0.3s ease;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 3px solid rgba(0, 240, 255, 0.2);
+      border-top-color: #00f0ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top Navigation Header -->
+    <header class="top-header glass-panel">
+      <div class="brand-title">
+        <h1>RailWorld Dispatcher</h1>
+        <span class="brand-badge" id="network-badge">500 Stations • 20,784 Tracks</span>
+      </div>
+
+      <!-- Station Search & Jump -->
+      <div class="search-container">
+        <input type="text" id="station-search" class="search-input" placeholder="Search station (e.g. Capital Central, Ostkreuz, Alpine)..." autocomplete="off" />
+        <div id="search-results" class="search-results glass-panel"></div>
+      </div>
+
+      <!-- Quick Jump Presets -->
+      <div class="quick-jumps">
+        <button class="jump-btn" onclick="jumpToPreset('capital')">🏛️ Capital Central</button>
+        <button class="jump-btn" onclick="jumpToPreset('ostkreuz')">🔀 Ostkreuz</button>
+        <button class="jump-btn" onclick="jumpToPreset('east_border')">🛑 East Kopfbahnhof</button>
+        <button class="jump-btn" onclick="jumpToPreset('alpine')">🏔️ Alpine Summit</button>
+        <button class="jump-btn" onclick="jumpToPreset('port')">🚢 Rhine Port</button>
+        <button class="jump-btn" onclick="resetView()">🗺️ Full Network</button>
+      </div>
+    </header>
+
+    <!-- Main HTML5 Canvas -->
+    <canvas id="rail-canvas"></canvas>
+
+    <!-- Floating Camera Tools -->
+    <div class="floating-camera-tools">
+      <button class="cam-btn" onclick="zoomIn()" title="Zoom In (+)">+</button>
+      <button class="cam-btn" onclick="zoomOut()" title="Zoom Out (-)">−</button>
+      <button class="cam-btn" onclick="resetView()" title="Fit Network View (Space)">⛶</button>
+    </div>
+
+    <!-- Map Legend -->
+    <div class="map-legend glass-panel">
+      <div class="legend-title">
+        <span>Track Layer Categories</span>
+        <span id="zoom-indicator">1.0x</span>
+      </div>
+      <div class="legend-grid">
+        <div class="legend-row"><div class="legend-line" style="background: #00f0ff;"></div><span class="legend-label">High-Speed Super-Trunk (250+ km/h)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #38bdf8;"></div><span class="legend-label">Express Through Tracks</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #facc15;"></div><span class="legend-label">Station Passenger Platforms</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #f59e0b;"></div><span class="legend-label">Crossovers & Universal Switches</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #a3e635;"></div><span class="legend-label">Passing Loops & Overtakes</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #f43f5e;"></div><span class="legend-label">Buffer Stops & Kopfbahnhof Aprons</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #e879f9;"></div><span class="legend-label">S-Bahn Commuter Radial Spokes</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #4ade80;"></div><span class="legend-label">Regional Mainlines & Loops</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #fb923c;"></div><span class="legend-label">Freight Outer Bypass (GAR)</span></div>
+        <div class="legend-row"><div class="legend-line" style="background: #a855f7;"></div><span class="legend-label">Marshalling Yards & Port Spurs</span></div>
+      </div>
+    </div>
+
+    <!-- Station Focus HUD Card -->
+    <div id="station-hud" class="station-hud glass-panel">
+      <div class="hud-header">
+        <div>
+          <div id="hud-name" class="hud-name">Station Name</div>
+          <div id="hud-tier" class="hud-tier tier-megacity">Megacity</div>
+        </div>
+        <div class="hud-close" onclick="closeHud()">&times;</div>
+      </div>
+      <div class="hud-metrics">
+        <div class="hud-metric-box">
+          <div class="metric-label">Platforms</div>
+          <div id="hud-plats" class="metric-value">8</div>
+        </div>
+        <div class="hud-metric-box">
+          <div class="metric-label">Yard Tracks</div>
+          <div id="hud-yards" class="metric-value">6</div>
+        </div>
+        <div class="hud-metric-box">
+          <div class="metric-label">Elevation</div>
+          <div id="hud-elevation" class="metric-value">12.0 m</div>
+        </div>
+        <div class="hud-metric-box">
+          <div class="metric-label">Coordinates</div>
+          <div id="hud-coords" class="metric-value">0, 0</div>
+        </div>
+      </div>
+      <div id="hud-terminal-pill" class="hud-feature-pill" style="display: none;">
+        <span>🛑</span>
+        <span>True Kopfbahnhof (Buffer Apron Concourses)</span>
+      </div>
+    </div>
+
+    <!-- Scale & Position Footer -->
+    <footer class="status-footer glass-panel">
+      <span id="coord-display">Cursor: 0.0 m, 0.0 m</span>
+      <span id="stats-display">Loaded: 500 Stations • 20,784 Microscopic Track Lanes</span>
+    </footer>
+
+    <!-- Loading Overlay -->
+    <div id="loader" class="loader-overlay">
+      <div class="spinner"></div>
+      <h2 style="font-size: 16px; color: #f8fafc;">Loading High-Precision Railway Network...</h2>
+      <p style="font-size: 12px; color: #94a3b8;">Streaming 20,784 track geometries, switch ladders, and station aprons</p>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let geometry = null;
+    let stations = [];
+    let lanes = [];
+    let bufferStops = [];
+    let selectedStation = null;
+
+    // Viewport Transform
+    const transform = {
+      scale: 0.005,
+      offsetX: 0,
+      offsetY: 0
+    };
+
+    let isDragging = false;
+    let dragStart = { x: 0, y: 0 };
+    let didDrag = false;
+
+    // Canvas references
+    const canvas = document.getElementById('rail-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Palette
+    const CATEGORY_COLORS = {
+      high_speed: '#00f0ff',
+      express_thru: '#38bdf8',
+      platform: '#facc15',
+      crossover: '#f59e0b',
+      passing_loop: '#a3e635',
+      pocket: '#f43f5e',
+      commuter: '#e879f9',
+      regional: '#4ade80',
+      freight: '#fb923c',
+      yard: '#fb923c',
+      spur: '#a855f7'
+    };
+
+    // Category Widths in meters
+    const CATEGORY_WIDTHS = {
+      high_speed: 3.2,
+      express_thru: 3.0,
+      platform: 3.0,
+      crossover: 2.8,
+      passing_loop: 2.8,
+      pocket: 2.8,
+      commuter: 2.5,
+      regional: 2.5,
+      freight: 2.8,
+      yard: 2.2,
+      spur: 2.2
+    };
+
+    // Initialize Network Geometry
+    async function init() {
+      resizeCanvas();
+      window.addEventListener('resize', resizeCanvas);
+
+      try {
+        let res = await fetch('network_data/network_geometry.json');
+        if (!res.ok) res = await fetch('../frontend/public/network_geometry.json');
+        geometry = await res.json();
+      } catch (err) {
+        console.warn('Direct fetch failed, trying alternate relative paths...', err);
+        let res = await fetch('../../frontend/public/network_geometry.json');
+        geometry = await res.json();
+      }
+
+      stations = geometry.stations || [];
+      lanes = geometry.lanes || [];
+      bufferStops = geometry.buffer_stops || [];
+
+      document.getElementById('network-badge').textContent = `${stations.length} Stations • ${lanes.length.toLocaleString()} Tracks`;
+      document.getElementById('stats-display').textContent = `Loaded: ${stations.length} Stations • ${lanes.length.toLocaleString()} Microscopic Track Lanes`;
+
+      document.getElementById('loader').style.opacity = '0';
+      setTimeout(() => document.getElementById('loader').style.display = 'none', 300);
+
+      resetView();
+      setupInteractions();
+      setupSearch();
+      requestAnimationFrame(render);
+    }
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+    }
+
+    function resetView() {
+      if (!geometry || !geometry.bounds) return;
+      const [minX, minY, maxX, maxY] = geometry.bounds;
+      const dataW = maxX - minX;
+      const dataH = maxY - minY;
+
+      const padding = 60;
+      const viewW = window.innerWidth - padding * 2;
+      const viewH = window.innerHeight - padding * 2;
+
+      const scale = Math.min(viewW / dataW, viewH / dataH);
+      transform.scale = scale;
+      transform.offsetX = padding + (viewW - dataW * scale) / 2 - minX * scale;
+      transform.offsetY = padding + (viewH - dataH * scale) / 2 + maxY * scale;
+      render();
+    }
+
+    // World to Screen Coordinates
+    function worldToScreen(wx, wy) {
+      return {
+        x: wx * transform.scale + transform.offsetX,
+        y: -wy * transform.scale + transform.offsetY
+      };
+    }
+
+    // Screen to World Coordinates
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - transform.offsetX) / transform.scale,
+        y: -(sy - transform.offsetY) / transform.scale
+      };
+    }
+
+    // Render Canvas
+    function render() {
+      const dpr = window.devicePixelRatio || 1;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      // Dark background with subtle grid
+      ctx.fillStyle = '#070a13';
+      ctx.fillRect(0, 0, w, h);
+
+      // Current view bounds in world coordinates for viewport culling
+      const topLeft = screenToWorld(0, 0);
+      const bottomRight = screenToWorld(w, h);
+      const minX = Math.min(topLeft.x, bottomRight.x) - 200;
+      const maxX = Math.max(topLeft.x, bottomRight.x) + 200;
+      const minY = Math.min(topLeft.y, bottomRight.y) - 200;
+      const maxY = Math.max(topLeft.y, bottomRight.y) + 200;
+
+      const zoom = transform.scale;
+      document.getElementById('zoom-indicator').textContent = `${(zoom * 100).toFixed(1)}x`;
+
+      // 1. Draw Track Lanes
+      for (let i = 0; i < lanes.length; i++) {
+        const lane = lanes[i];
+        const coords = lane.coordinates;
+        if (!coords || coords.length < 2) continue;
+
+        // Bounding box culling
+        let lMinX = Infinity, lMaxX = -Infinity, lMinY = Infinity, lMaxY = -Infinity;
+        for (let j = 0; j < coords.length; j++) {
+          const pt = coords[j];
+          if (pt[0] < lMinX) lMinX = pt[0];
+          if (pt[0] > lMaxX) lMaxX = pt[0];
+          if (pt[1] < lMinY) lMinY = pt[1];
+          if (pt[1] > lMaxY) lMaxY = pt[1];
+        }
+        if (lMaxX < minX || lMinX > maxX || lMaxY < minY || lMinY > maxY) continue;
+
+        const color = CATEGORY_COLORS[lane.category] || '#4ade80';
+        const baseWidth = CATEGORY_WIDTHS[lane.category] || 2.5;
+        const screenWidth = Math.max(1.0, baseWidth * zoom);
+
+        // Track Ballast Shoulder (at deep zoom)
+        if (zoom > 0.05) {
+          ctx.beginPath();
+          const p0 = worldToScreen(coords[0][0], coords[0][1]);
+          ctx.moveTo(p0.x, p0.y);
+          for (let j = 1; j < coords.length; j++) {
+            const pj = worldToScreen(coords[j][0], coords[j][1]);
+            ctx.lineTo(pj.x, pj.y);
+          }
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = screenWidth + 3.0;
+          ctx.stroke();
+        }
+
+        // Active Running Rail Centerline
+        ctx.beginPath();
+        const p0 = worldToScreen(coords[0][0], coords[0][1]);
+        ctx.moveTo(p0.x, p0.y);
+        for (let j = 1; j < coords.length; j++) {
+          const pj = worldToScreen(coords[j][0], coords[j][1]);
+          ctx.lineTo(pj.x, pj.y);
+        }
+        ctx.strokeStyle = color;
+        ctx.lineWidth = screenWidth;
+        ctx.stroke();
+      }
+
+      // 2. Draw Buffer Stops (Prellböcke)
+      for (let i = 0; i < bufferStops.length; i++) {
+        const buf = bufferStops[i];
+        if (buf.x < minX || buf.x > maxX || buf.y < minY || buf.y > maxY) continue;
+        const sp = worldToScreen(buf.x, buf.y);
+
+        ctx.fillStyle = '#f43f5e';
+        const r = Math.max(3, 4 * zoom);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (zoom > 0.08) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      // 3. Draw Stations & Labels
+      for (let i = 0; i < stations.length; i++) {
+        const stn = stations[i];
+        if (stn.x < minX || stn.x > maxX || stn.y < minY || stn.y > maxY) continue;
+        const sp = worldToScreen(stn.x, stn.y);
+
+        const isMega = stn.tier === 'megacity' || stn.tier === 'regional_city';
+        const isTerm = stn.is_terminal;
+        const isSelected = selectedStation && selectedStation.id === stn.id;
+
+        // Station Halo
+        let radius = isMega ? Math.max(5, 7 * zoom) : Math.max(3, 4 * zoom);
+        if (isTerm) radius += 2;
+        if (isSelected) radius += 4;
+
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, radius, 0, Math.PI * 2);
+
+        if (isSelected) {
+          ctx.fillStyle = '#38bdf8';
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 15;
+        } else if (isTerm) {
+          ctx.fillStyle = '#f43f5e';
+          ctx.shadowColor = '#f43f5e';
+          ctx.shadowBlur = 10;
+        } else if (stn.tier === 'megacity') {
+          ctx.fillStyle = '#00f0ff';
+          ctx.shadowColor = '#00f0ff';
+          ctx.shadowBlur = 8;
+        } else if (stn.tier === 'regional_city') {
+          ctx.fillStyle = '#facc15';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 6;
+        } else {
+          ctx.fillStyle = '#94a3b8';
+          ctx.shadowBlur = 0;
+        }
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // Outer Ring
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = isSelected ? 2.5 : 1.2;
+        ctx.stroke();
+
+        // Station Label
+        const showLabel = isMega || zoom > 0.012 || isSelected;
+        if (showLabel) {
+          ctx.font = isMega ? 'bold 12px sans-serif' : '10px sans-serif';
+          ctx.fillStyle = isSelected ? '#38bdf8' : (isMega ? '#f8fafc' : '#cbd5e1');
+          ctx.textAlign = 'center';
+          ctx.fillText(stn.name, sp.x, sp.y - radius - 6);
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // Zoom Controls
+    function zoomIn() {
+      zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.4);
+    }
+    function zoomOut() {
+      zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / 1.4);
+    }
+    function zoomAt(sx, sy, factor) {
+      const worldBefore = screenToWorld(sx, sy);
+      transform.scale = Math.min(Math.max(transform.scale * factor, 0.001), 2.5);
+      const worldAfter = screenToWorld(sx, sy);
+      transform.offsetX += (worldAfter.x - worldBefore.x) * transform.scale;
+      transform.offsetY -= (worldAfter.y - worldBefore.y) * transform.scale;
+      render();
+    }
+
+    // Fly to Coordinates
+    function flyTo(wx, wy, targetScale = 0.08) {
+      const startScale = transform.scale;
+      const startX = transform.offsetX;
+      const startY = transform.offsetY;
+
+      const targetX = window.innerWidth / 2 - wx * targetScale;
+      const targetY = window.innerHeight / 2 + wy * targetScale;
+
+      const startTime = performance.now();
+      const duration = 600;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const ease = 0.5 - Math.cos(progress * Math.PI) / 2;
+
+        transform.scale = startScale + (targetScale - startScale) * ease;
+        transform.offsetX = startX + (targetX - startX) * ease;
+        transform.offsetY = startY + (targetY - startY) * ease;
+        render();
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    // Presets
+    function jumpToPreset(preset) {
+      if (!stations || stations.length === 0) return;
+      if (preset === 'capital') {
+        const s = stations.find(s => s.id === 'Capital_Central_EW') || stations[0];
+        flyTo(s.x, s.y, 0.06);
+        showStationHud(s);
+      } else if (preset === 'ostkreuz') {
+        const s = stations.find(s => s.id === 'Capital_Ringbahn_1');
+        if (s) { flyTo(s.x, s.y, 0.12); showStationHud(s); }
+      } else if (preset === 'east_border') {
+        const s = stations.find(s => s.id === 'East_Border_Terminal');
+        if (s) { flyTo(s.x, s.y, 0.15); showStationHud(s); }
+      } else if (preset === 'alpine') {
+        const s = stations.find(s => s.id === 'Alpine_Summit');
+        if (s) { flyTo(s.x, s.y, 0.12); showStationHud(s); }
+      } else if (preset === 'port') {
+        const s = stations.find(s => s.id === 'Rivermouth_Port');
+        if (s) { flyTo(s.x, s.y, 0.12); showStationHud(s); }
+      }
+    }
+
+    // Station HUD
+    function showStationHud(stn) {
+      selectedStation = stn;
+      document.getElementById('hud-name').textContent = stn.name;
+      document.getElementById('hud-tier').textContent = stn.tier.replace('_', ' ');
+      document.getElementById('hud-plats').textContent = stn.platforms || 2;
+      document.getElementById('hud-yards').textContent = stn.yards || 0;
+      document.getElementById('hud-elevation').textContent = `${stn.z ? stn.z.toFixed(1) : 10.0} m`;
+      document.getElementById('hud-coords').textContent = `${Math.round(stn.x)}, ${Math.round(stn.y)}`;
+
+      const pill = document.getElementById('hud-terminal-pill');
+      if (stn.is_terminal) {
+        pill.style.display = 'flex';
+      } else {
+        pill.style.display = 'none';
+      }
+
+      document.getElementById('station-hud').style.display = 'block';
+      render();
+    }
+    function closeHud() {
+      selectedStation = null;
+      document.getElementById('station-hud').style.display = 'none';
+      render();
+    }
+
+    // Mouse & Touch Interactions
+    function setupInteractions() {
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2;
+        zoomAt(e.clientX, e.clientY, factor);
+      }, { passive: false });
+
+      canvas.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        didDrag = false;
+        dragStart = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        const wp = screenToWorld(e.clientX, e.clientY);
+        document.getElementById('coord-display').textContent = `X: ${wp.x.toFixed(1)} m | Y: ${wp.y.toFixed(1)} m`;
+
+        if (isDragging) {
+          const dx = e.clientX - dragStart.x;
+          const dy = e.clientY - dragStart.y;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
+          transform.offsetX += dx;
+          transform.offsetY += dy;
+          dragStart = { x: e.clientX, y: e.clientY };
+          render();
+        }
+      });
+
+      window.addEventListener('mouseup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (!didDrag) {
+          // Click: detect nearest station
+          const wp = screenToWorld(e.clientX, e.clientY);
+          let nearest = null;
+          let minDist = 1500 / transform.scale; // click radius scaled
+          for (let s of stations) {
+            const d = Math.hypot(s.x - wp.x, s.y - wp.y);
+            if (d < minDist) {
+              minDist = d;
+              nearest = s;
+            }
+          }
+          if (nearest) {
+            showStationHud(nearest);
+          } else {
+            closeHud();
+          }
+        }
+      });
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT') return;
+        if (e.key === '+' || e.key === '=') zoomIn();
+        if (e.key === '-' || e.key === '_') zoomOut();
+        if (e.key === ' ') resetView();
+        if (e.key === 'Escape') closeHud();
+      });
+    }
+
+    // Search Autocomplete
+    function setupSearch() {
+      const input = document.getElementById('station-search');
+      const results = document.getElementById('search-results');
+
+      input.addEventListener('input', () => {
+        const query = input.value.trim().toLowerCase();
+        if (!query) {
+          results.style.display = 'none';
+          return;
+        }
+
+        const matches = stations.filter(s => s.name.toLowerCase().includes(query) || s.id.toLowerCase().includes(query)).slice(0, 8);
+        if (matches.length === 0) {
+          results.innerHTML = '<div class="search-item" style="color: #64748b;">No matching stations</div>';
+          results.style.display = 'block';
+          return;
+        }
+
+        results.innerHTML = matches.map(s => `
+          <div class="search-item" onclick="selectSearchStation('${s.id}')">
+            <span>${s.name}</span>
+            <span class="search-item-tier">${s.tier.replace('_', ' ')}</span>
+          </div>
+        `).join('');
+        results.style.display = 'block';
+      });
+
+      window.addEventListener('click', (e) => {
+        if (!e.target.closest('.search-container')) {
+          results.style.display = 'none';
+        }
+      });
+    }
+
+    function selectSearchStation(sid) {
+      const s = stations.find(stn => stn.id === sid);
+      if (s) {
+        document.getElementById('station-search').value = s.name;
+        document.getElementById('search-results').style.display = 'none';
+        flyTo(s.x, s.y, 0.12);
+        showStationHud(s);
+      }
+    }
+
+    // Start
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
+

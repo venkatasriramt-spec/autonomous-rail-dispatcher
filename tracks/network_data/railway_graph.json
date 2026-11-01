@@ -11,7 +11,8 @@
       "z": 12.0,
       "platforms": 10,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Central_NS",
@@ -22,7 +23,8 @@
       "z": 26.0,
       "platforms": 10,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Junction",
@@ -33,7 +35,8 @@
       "z": 85.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Summit",
@@ -44,7 +47,8 @@
       "z": 145.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Northport_Hub",
@@ -55,7 +59,8 @@
       "z": 4.0,
       "platforms": 10,
       "yards": 12,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Bayside_City",
@@ -66,7 +71,8 @@
       "z": 8.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "West_Metropolis",
@@ -77,7 +83,8 @@
       "z": 18.0,
       "platforms": 10,
       "yards": 14,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Rivermouth_Port",
@@ -88,7 +95,8 @@
       "z": 2.0,
       "platforms": 8,
       "yards": 10,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "South_Gateway",
@@ -99,7 +107,8 @@
       "z": 3.0,
       "platforms": 10,
       "yards": 12,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Suncoast_Metropolis",
@@ -110,7 +119,8 @@
       "z": 5.0,
       "platforms": 10,
       "yards": 10,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "East_Lakes_Capital",
@@ -121,7 +131,8 @@
       "z": 22.0,
       "platforms": 10,
       "yards": 12,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Northeast_Junction",
@@ -132,7 +143,8 @@
       "z": 35.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Southeast_River_City",
@@ -143,7 +155,8 @@
       "z": 14.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "East_Border_Terminal",
@@ -154,7 +167,8 @@
       "z": 12.0,
       "platforms": 8,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Junction_Alpine_Midland",
@@ -165,7 +179,8 @@
       "z": 28.0,
       "platforms": 6,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Junction_North_Crossroads",
@@ -176,7 +191,8 @@
       "z": 20.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Junction_South_Crossroads",
@@ -187,7 +203,8 @@
       "z": 10.0,
       "platforms": 6,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Junction_East_Crossroads",
@@ -198,7 +215,8 @@
       "z": 18.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Junction_Southwest_Coast",
@@ -209,7 +227,8 @@
       "z": 8.0,
       "platforms": 6,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_Port_To_WestMetro_1",
@@ -220,7 +239,8 @@
       "z": 4.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_Port_To_WestMetro_2",
@@ -231,7 +251,8 @@
       "z": 7.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_WestMain_1",
@@ -242,7 +263,8 @@
       "z": 17.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_WestMain_4",
@@ -253,7 +275,8 @@
       "z": 16.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Stadtbahn_West_1",
@@ -264,7 +287,8 @@
       "z": 13.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Stadtbahn_West_2",
@@ -275,7 +299,8 @@
       "z": 13.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Stadtbahn_East_1",
@@ -286,7 +311,8 @@
       "z": 12.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Stadtbahn_East_2",
@@ -297,7 +323,8 @@
       "z": 12.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_East_Outer_1",
@@ -308,7 +335,8 @@
       "z": 14.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_East_Outer_4",
@@ -319,7 +347,8 @@
       "z": 15.6,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_East_Border_1",
@@ -330,7 +359,8 @@
       "z": 18.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_East_Border_2",
@@ -341,7 +371,8 @@
       "z": 19.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_EastBorder_1",
@@ -352,7 +383,8 @@
       "z": 20.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "EW_EastBorder_2",
@@ -363,7 +395,8 @@
       "z": 18.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_North_Outer_1",
@@ -374,7 +407,8 @@
       "z": 5.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_North_Outer_4",
@@ -385,7 +419,8 @@
       "z": 10.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_North_Mid_1",
@@ -396,7 +431,8 @@
       "z": 20.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_North_Mid_4",
@@ -407,7 +443,8 @@
       "z": 20.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_Spine_North_1",
@@ -418,7 +455,8 @@
       "z": 21.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_Spine_North_2",
@@ -429,7 +467,8 @@
       "z": 22.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_Spine_South_1",
@@ -440,7 +479,8 @@
       "z": 25.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_Spine_South_2",
@@ -451,7 +491,8 @@
       "z": 24.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_South_Mid_1",
@@ -462,7 +503,8 @@
       "z": 19.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_South_Mid_4",
@@ -473,7 +515,8 @@
       "z": 16.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_South_Outer_1",
@@ -484,7 +527,8 @@
       "z": 8.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NS_South_Outer_2",
@@ -495,7 +539,8 @@
       "z": 7.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_HighPass_1",
@@ -506,7 +551,8 @@
       "z": 135.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_HighPass_2",
@@ -517,7 +563,8 @@
       "z": 125.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Descent_North_1",
@@ -528,7 +575,8 @@
       "z": 79.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Descent_North_4",
@@ -539,7 +587,8 @@
       "z": 62.2,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Descent_South_1",
@@ -550,7 +599,8 @@
       "z": 26.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Alpine_Descent_South_4",
@@ -561,7 +611,8 @@
       "z": 22.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "River_Valley_Main_1",
@@ -572,7 +623,8 @@
       "z": 19.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "River_Valley_Main_4",
@@ -583,7 +635,8 @@
       "z": 17.6,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Suncoast_Line_1",
@@ -594,7 +647,8 @@
       "z": 13.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Suncoast_Line_4",
@@ -605,7 +659,8 @@
       "z": 10.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_West_1",
@@ -616,7 +671,8 @@
       "z": 72.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_West_2",
@@ -627,7 +683,8 @@
       "z": 59.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_Mid_1",
@@ -638,7 +695,8 @@
       "z": 7.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_Mid_4",
@@ -649,7 +707,8 @@
       "z": 6.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_East_1",
@@ -660,7 +719,8 @@
       "z": 7.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "NorthCoast_East_4",
@@ -671,7 +731,8 @@
       "z": 16.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "West_Foothill_Trunk_1",
@@ -682,7 +743,8 @@
       "z": 78.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "West_Foothill_Trunk_4",
@@ -693,7 +755,8 @@
       "z": 58.2,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_North_1",
@@ -704,7 +767,8 @@
       "z": 16.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_North_2",
@@ -715,7 +779,8 @@
       "z": 14.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_South_1",
@@ -726,7 +791,8 @@
       "z": 7.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_South_6",
@@ -737,7 +803,8 @@
       "z": 5.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_South_11",
@@ -748,7 +815,8 @@
       "z": 3.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southwest_Coast_South_12",
@@ -759,7 +827,8 @@
       "z": 3.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_1",
@@ -770,7 +839,8 @@
       "z": 33.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_2",
@@ -781,7 +851,8 @@
       "z": 32.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_3",
@@ -792,7 +863,8 @@
       "z": 31.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_4",
@@ -803,7 +875,8 @@
       "z": 29.8,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_5",
@@ -814,7 +887,8 @@
       "z": 28.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_6",
@@ -825,7 +899,8 @@
       "z": 27.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_7",
@@ -836,7 +911,8 @@
       "z": 25.9,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_8",
@@ -847,7 +923,8 @@
       "z": 24.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Lake_Trunk_9",
@@ -858,7 +935,8 @@
       "z": 23.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_1",
@@ -869,7 +947,8 @@
       "z": 21.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_2",
@@ -880,7 +959,8 @@
       "z": 20.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_3",
@@ -891,7 +971,8 @@
       "z": 19.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_4",
@@ -902,7 +983,8 @@
       "z": 18.8,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_5",
@@ -913,7 +995,8 @@
       "z": 18.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_6",
@@ -924,7 +1007,8 @@
       "z": 17.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_7",
@@ -935,7 +1019,8 @@
       "z": 16.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_8",
@@ -946,7 +1031,8 @@
       "z": 15.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "East_Central_Connector_9",
@@ -957,7 +1043,8 @@
       "z": 14.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_1",
@@ -968,7 +1055,8 @@
       "z": 3.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_2",
@@ -979,7 +1067,8 @@
       "z": 3.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_3",
@@ -990,7 +1079,8 @@
       "z": 3.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_4",
@@ -1001,7 +1091,8 @@
       "z": 3.8,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_5",
@@ -1012,7 +1103,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_6",
@@ -1023,7 +1115,8 @@
       "z": 4.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_7",
@@ -1034,7 +1127,8 @@
       "z": 4.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_8",
@@ -1045,7 +1139,8 @@
       "z": 4.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "South_Maritime_Coast_9",
@@ -1056,7 +1151,8 @@
       "z": 4.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_1",
@@ -1067,7 +1163,8 @@
       "z": 13.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_2",
@@ -1078,7 +1175,8 @@
       "z": 19.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_3",
@@ -1089,7 +1187,8 @@
       "z": 24.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_4",
@@ -1100,7 +1199,8 @@
       "z": 30.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_5",
@@ -1111,7 +1211,8 @@
       "z": 36.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_6",
@@ -1122,7 +1223,8 @@
       "z": 32.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_7",
@@ -1133,7 +1235,8 @@
       "z": 29.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_8",
@@ -1144,7 +1247,8 @@
       "z": 26.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Bay_To_Capital_9",
@@ -1155,7 +1259,8 @@
       "z": 23.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_1",
@@ -1166,7 +1271,8 @@
       "z": 32.9,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_2",
@@ -1177,7 +1283,8 @@
       "z": 30.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_3",
@@ -1188,7 +1295,8 @@
       "z": 28.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_4",
@@ -1199,7 +1307,8 @@
       "z": 26.6,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_5",
@@ -1210,7 +1319,8 @@
       "z": 24.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_6",
@@ -1221,7 +1331,8 @@
       "z": 22.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_7",
@@ -1232,7 +1343,8 @@
       "z": 20.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_8",
@@ -1243,7 +1355,8 @@
       "z": 18.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Neustadt_To_Capital_9",
@@ -1254,7 +1367,8 @@
       "z": 16.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_1",
@@ -1265,7 +1379,8 @@
       "z": 18.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_2",
@@ -1276,7 +1391,8 @@
       "z": 17.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_3",
@@ -1287,7 +1403,8 @@
       "z": 15.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_4",
@@ -1298,7 +1415,8 @@
       "z": 14.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_5",
@@ -1309,7 +1427,8 @@
       "z": 12.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_6",
@@ -1320,7 +1439,8 @@
       "z": 11.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_7",
@@ -1331,7 +1451,8 @@
       "z": 9.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_8",
@@ -1342,7 +1463,8 @@
       "z": 8.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Diagonal_Capital_To_Suncoast_9",
@@ -1353,7 +1475,8 @@
       "z": 6.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_1",
@@ -1364,7 +1487,8 @@
       "z": 19.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_2",
@@ -1375,7 +1499,8 @@
       "z": 20.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_3",
@@ -1386,7 +1511,8 @@
       "z": 21.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_4",
@@ -1397,7 +1523,8 @@
       "z": 22.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_5",
@@ -1408,7 +1535,8 @@
       "z": 23.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_6",
@@ -1419,7 +1547,8 @@
       "z": 24.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_7",
@@ -1430,7 +1559,8 @@
       "z": 25.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_8",
@@ -1441,7 +1571,8 @@
       "z": 26.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_West_9",
@@ -1452,7 +1583,8 @@
       "z": 27.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_1",
@@ -1463,7 +1595,8 @@
       "z": 25.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_2",
@@ -1474,7 +1607,8 @@
       "z": 22.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_3",
@@ -1485,7 +1619,8 @@
       "z": 19.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_4",
@@ -1496,7 +1631,8 @@
       "z": 16.8,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_5",
@@ -1507,7 +1643,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_6",
@@ -1518,7 +1655,8 @@
       "z": 15.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_7",
@@ -1529,7 +1667,8 @@
       "z": 16.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_8",
@@ -1540,7 +1679,8 @@
       "z": 17.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_Central_9",
@@ -1551,7 +1691,8 @@
       "z": 18.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_1",
@@ -1562,7 +1703,8 @@
       "z": 21.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_2",
@@ -1573,7 +1715,8 @@
       "z": 23.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_3",
@@ -1584,7 +1727,8 @@
       "z": 24.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_4",
@@ -1595,7 +1739,8 @@
       "z": 26.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_5",
@@ -1606,7 +1751,8 @@
       "z": 27.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_6",
@@ -1617,7 +1763,8 @@
       "z": 29.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_7",
@@ -1628,7 +1775,8 @@
       "z": 30.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_8",
@@ -1639,7 +1787,8 @@
       "z": 32.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Midland_East_9",
@@ -1650,7 +1799,8 @@
       "z": 33.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_West_1",
@@ -1661,7 +1811,8 @@
       "z": 3.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_West_2",
@@ -1672,7 +1823,8 @@
       "z": 4.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_West_3",
@@ -1683,7 +1835,8 @@
       "z": 5.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_West_4",
@@ -1694,7 +1847,8 @@
       "z": 6.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_West_5",
@@ -1705,7 +1859,8 @@
       "z": 7.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_1",
@@ -1716,7 +1871,8 @@
       "z": 8.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_2",
@@ -1727,7 +1883,8 @@
       "z": 8.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_3",
@@ -1738,7 +1895,8 @@
       "z": 8.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_4",
@@ -1749,7 +1907,8 @@
       "z": 8.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_5",
@@ -1760,7 +1919,8 @@
       "z": 8.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_6",
@@ -1771,7 +1931,8 @@
       "z": 8.9,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_7",
@@ -1782,7 +1943,8 @@
       "z": 9.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_8",
@@ -1793,7 +1955,8 @@
       "z": 9.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_9",
@@ -1804,7 +1967,8 @@
       "z": 9.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_10",
@@ -1815,7 +1979,8 @@
       "z": 9.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_11",
@@ -1826,7 +1991,8 @@
       "z": 9.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_Mid_12",
@@ -1837,7 +2003,8 @@
       "z": 9.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_1",
@@ -1848,7 +2015,8 @@
       "z": 9.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_2",
@@ -1859,7 +2027,8 @@
       "z": 9.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_3",
@@ -1870,7 +2039,8 @@
       "z": 8.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_4",
@@ -1881,7 +2051,8 @@
       "z": 8.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_5",
@@ -1892,7 +2063,8 @@
       "z": 8.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_6",
@@ -1903,7 +2075,8 @@
       "z": 7.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_7",
@@ -1914,7 +2087,8 @@
       "z": 7.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_8",
@@ -1925,7 +2099,8 @@
       "z": 6.9,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_9",
@@ -1936,7 +2111,8 @@
       "z": 6.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_10",
@@ -1947,7 +2123,8 @@
       "z": 6.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_11",
@@ -1958,7 +2135,8 @@
       "z": 5.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Southern_Plains_East_12",
@@ -1969,7 +2147,8 @@
       "z": 5.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_1",
@@ -1980,7 +2159,8 @@
       "z": 33.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_2",
@@ -1991,7 +2171,8 @@
       "z": 31.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_3",
@@ -2002,7 +2183,8 @@
       "z": 29.9,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_4",
@@ -2013,7 +2195,8 @@
       "z": 28.2,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_5",
@@ -2024,7 +2207,8 @@
       "z": 26.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_6",
@@ -2035,7 +2219,8 @@
       "z": 24.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_7",
@@ -2046,7 +2231,8 @@
       "z": 23.1,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_8",
@@ -2057,7 +2243,8 @@
       "z": 21.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_North_9",
@@ -2068,7 +2255,8 @@
       "z": 19.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_1",
@@ -2079,7 +2267,8 @@
       "z": 17.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_2",
@@ -2090,7 +2279,8 @@
       "z": 17.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_3",
@@ -2101,7 +2291,8 @@
       "z": 16.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_4",
@@ -2112,7 +2303,8 @@
       "z": 16.4,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_5",
@@ -2123,7 +2315,8 @@
       "z": 16.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_6",
@@ -2134,7 +2327,8 @@
       "z": 15.6,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_7",
@@ -2145,7 +2339,8 @@
       "z": 15.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_8",
@@ -2156,7 +2351,8 @@
       "z": 14.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Eastern_Meridian_South_9",
@@ -2167,7 +2363,8 @@
       "z": 14.4,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_1",
@@ -2178,7 +2375,8 @@
       "z": 14.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 4
+      "thru_tracks": 4,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_2",
@@ -2189,7 +2387,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_3",
@@ -2200,7 +2399,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_4",
@@ -2211,7 +2411,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_5",
@@ -2222,7 +2423,8 @@
       "z": 14.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 4
+      "thru_tracks": 4,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_6",
@@ -2233,7 +2435,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_7",
@@ -2244,7 +2447,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_8",
@@ -2255,7 +2459,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_9",
@@ -2266,7 +2471,8 @@
       "z": 14.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 4
+      "thru_tracks": 4,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_10",
@@ -2277,7 +2483,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_11",
@@ -2288,7 +2495,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_12",
@@ -2299,7 +2507,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_13",
@@ -2310,7 +2519,8 @@
       "z": 14.0,
       "platforms": 8,
       "yards": 4,
-      "thru_tracks": 4
+      "thru_tracks": 4,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_14",
@@ -2321,7 +2531,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_15",
@@ -2332,7 +2543,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Capital_Ringbahn_16",
@@ -2343,7 +2555,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H1",
@@ -2354,7 +2567,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H2",
@@ -2365,7 +2579,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H3",
@@ -2376,7 +2591,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H4",
@@ -2387,7 +2603,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H5",
@@ -2398,7 +2615,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H6",
@@ -2409,7 +2627,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H7",
@@ -2420,7 +2639,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H8",
@@ -2431,7 +2651,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthAirport_H9",
@@ -2442,7 +2663,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "CapSBahn_EastSuburbs_H1",
@@ -2453,7 +2675,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H2",
@@ -2464,7 +2687,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H3",
@@ -2475,7 +2699,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H4",
@@ -2486,7 +2711,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H5",
@@ -2497,7 +2723,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H6",
@@ -2508,7 +2735,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H7",
@@ -2519,7 +2747,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H8",
@@ -2530,7 +2759,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_EastSuburbs_H9",
@@ -2541,7 +2771,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "CapSBahn_SouthValley_H1",
@@ -2552,7 +2783,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H2",
@@ -2563,7 +2795,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H3",
@@ -2574,7 +2807,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H4",
@@ -2585,7 +2819,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H5",
@@ -2596,7 +2831,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H6",
@@ -2607,7 +2843,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H7",
@@ -2618,7 +2855,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H8",
@@ -2629,7 +2867,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_SouthValley_H9",
@@ -2640,7 +2879,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "CapSBahn_WestForest_H1",
@@ -2651,7 +2891,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H2",
@@ -2662,7 +2903,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H3",
@@ -2673,7 +2915,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H4",
@@ -2684,7 +2927,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H5",
@@ -2695,7 +2939,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H6",
@@ -2706,7 +2951,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H7",
@@ -2717,7 +2963,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H8",
@@ -2728,7 +2975,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_WestForest_H9",
@@ -2739,106 +2987,116 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "CapSBahn_NorthwestLakes_H1",
       "name": "CapSBahn_NorthwestLakes Halt 1",
       "tier": "commuter_halt",
-      "x": -20977.2,
-      "y": 7777.6,
+      "x": -20697.2,
+      "y": 7445.3,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H2",
       "name": "CapSBahn_NorthwestLakes Halt 2",
       "tier": "commuter_halt",
-      "x": -22342.2,
-      "y": 9444.3,
+      "x": -21659.5,
+      "y": 8640.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H3",
       "name": "CapSBahn_NorthwestLakes Halt 3",
       "tier": "commuter_halt",
-      "x": -23904.1,
-      "y": 11365.4,
+      "x": -22787.0,
+      "y": 10040.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H4",
       "name": "CapSBahn_NorthwestLakes Halt 4",
       "tier": "commuter_halt",
-      "x": -25451.0,
-      "y": 13299.9,
+      "x": -23959.0,
+      "y": 11491.7,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H5",
       "name": "CapSBahn_NorthwestLakes Halt 5",
       "tier": "commuter_halt",
-      "x": -26842.6,
-      "y": 15094.6,
+      "x": -25054.8,
+      "y": 12843.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H6",
       "name": "CapSBahn_NorthwestLakes Halt 6",
       "tier": "commuter_halt",
-      "x": -28335.3,
-      "y": 17071.0,
+      "x": -25953.9,
+      "y": 13944.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H7",
       "name": "CapSBahn_NorthwestLakes Halt 7",
       "tier": "commuter_halt",
-      "x": -29815.1,
-      "y": 19056.0,
+      "x": -27282.7,
+      "y": 15527.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H8",
       "name": "CapSBahn_NorthwestLakes Halt 8",
       "tier": "commuter_halt",
-      "x": -31098.0,
-      "y": 20786.6,
+      "x": -28315.0,
+      "y": 16716.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "CapSBahn_NorthwestLakes_H9",
       "name": "CapSBahn_NorthwestLakes Halt 9",
       "tier": "commuter_halt",
-      "x": -32000.0,
-      "y": 22000.0,
+      "x": -29000.0,
+      "y": 17500.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "WestS_NorthIndustrial_H1",
@@ -2849,7 +3107,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_NorthIndustrial_H2",
@@ -2860,7 +3119,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_NorthIndustrial_H3",
@@ -2871,7 +3131,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_NorthIndustrial_H4",
@@ -2882,7 +3143,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_NorthIndustrial_H5",
@@ -2893,7 +3155,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_NorthIndustrial_H6",
@@ -2904,7 +3167,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "WestS_EastHills_H1",
@@ -2915,7 +3179,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_EastHills_H2",
@@ -2926,7 +3191,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_EastHills_H3",
@@ -2937,7 +3203,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_EastHills_H4",
@@ -2948,7 +3215,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_EastHills_H5",
@@ -2959,7 +3227,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_EastHills_H6",
@@ -2970,7 +3239,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "WestS_ValleyRiver_H1",
@@ -2981,7 +3251,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_ValleyRiver_H2",
@@ -2992,7 +3263,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_ValleyRiver_H3",
@@ -3003,7 +3275,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_ValleyRiver_H4",
@@ -3014,7 +3287,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_ValleyRiver_H5",
@@ -3025,7 +3299,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "WestS_ValleyRiver_H6",
@@ -3036,7 +3311,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "NorthS_EastCoast_H1",
@@ -3047,7 +3323,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_EastCoast_H2",
@@ -3058,7 +3335,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_EastCoast_H3",
@@ -3069,7 +3347,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_EastCoast_H4",
@@ -3080,7 +3359,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_EastCoast_H5",
@@ -3091,7 +3371,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_EastCoast_H6",
@@ -3102,7 +3383,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "NorthS_WestBluffs_H1",
@@ -3113,7 +3395,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_WestBluffs_H2",
@@ -3124,7 +3407,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_WestBluffs_H3",
@@ -3135,7 +3419,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_WestBluffs_H4",
@@ -3146,7 +3431,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_WestBluffs_H5",
@@ -3157,7 +3443,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_WestBluffs_H6",
@@ -3168,7 +3455,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "NorthS_InlandPlain_H1",
@@ -3179,7 +3467,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_InlandPlain_H2",
@@ -3190,7 +3479,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_InlandPlain_H3",
@@ -3201,7 +3491,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_InlandPlain_H4",
@@ -3212,7 +3503,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_InlandPlain_H5",
@@ -3223,7 +3515,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "NorthS_InlandPlain_H6",
@@ -3234,7 +3527,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "AlpineS_EastPass_H1",
@@ -3245,7 +3539,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_EastPass_H2",
@@ -3256,7 +3551,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_EastPass_H3",
@@ -3267,7 +3563,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_EastPass_H4",
@@ -3278,7 +3575,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_EastPass_H5",
@@ -3289,7 +3587,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_EastPass_H6",
@@ -3300,7 +3599,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "AlpineS_HighGorge_H1",
@@ -3311,7 +3611,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_HighGorge_H2",
@@ -3322,7 +3623,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_HighGorge_H3",
@@ -3333,7 +3635,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_HighGorge_H4",
@@ -3344,7 +3647,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_HighGorge_H5",
@@ -3355,7 +3659,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_HighGorge_H6",
@@ -3366,7 +3671,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "AlpineS_ValleySouth_H1",
@@ -3377,7 +3683,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_ValleySouth_H2",
@@ -3388,7 +3695,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_ValleySouth_H3",
@@ -3399,7 +3707,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_ValleySouth_H4",
@@ -3410,7 +3719,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_ValleySouth_H5",
@@ -3421,7 +3731,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "AlpineS_ValleySouth_H6",
@@ -3432,7 +3743,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "SunS_EastBeaches_H1",
@@ -3443,7 +3755,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_EastBeaches_H2",
@@ -3454,7 +3767,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_EastBeaches_H3",
@@ -3465,7 +3779,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_EastBeaches_H4",
@@ -3476,7 +3791,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_EastBeaches_H5",
@@ -3487,7 +3803,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_EastBeaches_H6",
@@ -3498,7 +3815,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "SunS_WestCove_H1",
@@ -3509,7 +3827,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_WestCove_H2",
@@ -3520,7 +3839,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_WestCove_H3",
@@ -3531,7 +3851,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_WestCove_H4",
@@ -3542,7 +3863,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_WestCove_H5",
@@ -3553,7 +3875,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_WestCove_H6",
@@ -3564,7 +3887,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "SunS_CapePeninsula_H1",
@@ -3575,7 +3899,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_CapePeninsula_H2",
@@ -3586,7 +3911,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_CapePeninsula_H3",
@@ -3597,7 +3923,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_CapePeninsula_H4",
@@ -3608,7 +3935,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_CapePeninsula_H5",
@@ -3619,7 +3947,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "SunS_CapePeninsula_H6",
@@ -3630,7 +3959,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "LakesS_SouthShore_H1",
@@ -3641,7 +3971,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_SouthShore_H2",
@@ -3652,7 +3983,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_SouthShore_H3",
@@ -3663,7 +3995,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_SouthShore_H4",
@@ -3674,7 +4007,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_SouthShore_H5",
@@ -3685,7 +4019,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_SouthShore_H6",
@@ -3696,7 +4031,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "LakesS_NorthShore_H1",
@@ -3707,7 +4043,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_NorthShore_H2",
@@ -3718,7 +4055,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_NorthShore_H3",
@@ -3729,7 +4067,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_NorthShore_H4",
@@ -3740,7 +4079,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_NorthShore_H5",
@@ -3751,7 +4091,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_NorthShore_H6",
@@ -3762,7 +4103,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "LakesS_TechCorridor_H1",
@@ -3773,7 +4115,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_TechCorridor_H2",
@@ -3784,7 +4127,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_TechCorridor_H3",
@@ -3795,7 +4139,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_TechCorridor_H4",
@@ -3806,7 +4151,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_TechCorridor_H5",
@@ -3817,7 +4163,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "LakesS_TechCorridor_H6",
@@ -3828,7 +4175,8 @@
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Branch_Glacier_Peak_Terminus",
@@ -3839,7 +4187,8 @@
       "z": 160.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Glacier_Peak_1",
@@ -3850,7 +4199,8 @@
       "z": 147.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Glacier_Peak_2",
@@ -3861,7 +4211,8 @@
       "z": 150.0,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Glacier_Peak_3",
@@ -3872,7 +4223,8 @@
       "z": 152.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Glacier_Peak_4",
@@ -3883,7 +4235,8 @@
       "z": 155.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Glacier_Peak_5",
@@ -3894,7 +4247,8 @@
       "z": 157.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_Terminus",
@@ -3905,7 +4259,8 @@
       "z": 155.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_1",
@@ -3916,7 +4271,8 @@
       "z": 146.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_2",
@@ -3927,7 +4283,8 @@
       "z": 148.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_3",
@@ -3938,7 +4295,8 @@
       "z": 150.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_4",
@@ -3949,7 +4307,8 @@
       "z": 151.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Matterhorn_View_5",
@@ -3960,7 +4319,8 @@
       "z": 153.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_Terminus",
@@ -3971,7 +4331,8 @@
       "z": 75.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_1",
@@ -3982,7 +4343,8 @@
       "z": 83.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_2",
@@ -3993,7 +4355,8 @@
       "z": 81.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_3",
@@ -4004,7 +4367,8 @@
       "z": 80.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_4",
@@ -4015,7 +4379,8 @@
       "z": 78.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Lake_Lucerne_Valley_5",
@@ -4026,7 +4391,8 @@
       "z": 76.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_Terminus",
@@ -4037,7 +4403,8 @@
       "z": 75.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_1",
@@ -4048,7 +4415,8 @@
       "z": 83.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_2",
@@ -4059,7 +4427,8 @@
       "z": 81.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_3",
@@ -4070,7 +4439,8 @@
       "z": 80.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_4",
@@ -4081,7 +4451,8 @@
       "z": 78.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SilverMine_Gorge_5",
@@ -4092,7 +4463,8 @@
       "z": 76.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_Terminus",
@@ -4103,7 +4475,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_1",
@@ -4114,7 +4487,8 @@
       "z": 7.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_2",
@@ -4125,7 +4499,8 @@
       "z": 6.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_3",
@@ -4136,7 +4511,8 @@
       "z": 6.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_4",
@@ -4147,7 +4523,8 @@
       "z": 5.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthFjord_Peninsula_5",
@@ -4158,7 +4535,8 @@
       "z": 4.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_Terminus",
@@ -4169,7 +4547,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_1",
@@ -4180,7 +4559,8 @@
       "z": 7.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_2",
@@ -4191,7 +4571,8 @@
       "z": 6.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_3",
@@ -4202,7 +4583,8 @@
       "z": 6.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_4",
@@ -4213,7 +4595,8 @@
       "z": 5.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_NorthBay_FishHarbor_5",
@@ -4224,7 +4607,8 @@
       "z": 4.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_Terminus",
@@ -4235,7 +4619,8 @@
       "z": 8.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_1",
@@ -4246,7 +4631,8 @@
       "z": 4.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_2",
@@ -4257,7 +4643,8 @@
       "z": 5.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_3",
@@ -4268,7 +4655,8 @@
       "z": 6.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_4",
@@ -4279,7 +4667,8 @@
       "z": 6.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_DeepSea_Container_Dock_5",
@@ -4290,7 +4679,8 @@
       "z": 7.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_Terminus",
@@ -4301,7 +4691,8 @@
       "z": 8.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_1",
@@ -4312,7 +4703,8 @@
       "z": 4.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_2",
@@ -4323,7 +4715,8 @@
       "z": 5.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_3",
@@ -4334,7 +4727,8 @@
       "z": 6.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_4",
@@ -4345,7 +4739,8 @@
       "z": 6.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Naval_Shipyard_5",
@@ -4356,7 +4751,8 @@
       "z": 7.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_Terminus",
@@ -4367,7 +4763,8 @@
       "z": 39.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_1",
@@ -4378,7 +4775,8 @@
       "z": 35.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_2",
@@ -4389,7 +4787,8 @@
       "z": 36.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_3",
@@ -4400,7 +4799,8 @@
       "z": 37.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_4",
@@ -4411,7 +4811,8 @@
       "z": 37.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_AmberCoast_Resort_5",
@@ -4422,7 +4823,8 @@
       "z": 38.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_Terminus",
@@ -4433,7 +4835,8 @@
       "z": 39.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_1",
@@ -4444,7 +4847,8 @@
       "z": 35.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_2",
@@ -4455,7 +4859,8 @@
       "z": 36.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_3",
@@ -4466,7 +4871,8 @@
       "z": 37.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_4",
@@ -4477,7 +4883,8 @@
       "z": 37.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Highland_Windmill_Park_5",
@@ -4488,7 +4895,8 @@
       "z": 38.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_Terminus",
@@ -4499,7 +4907,8 @@
       "z": 22.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_1",
@@ -4510,7 +4919,8 @@
       "z": 18.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_2",
@@ -4521,7 +4931,8 @@
       "z": 19.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_3",
@@ -4532,7 +4943,8 @@
       "z": 20.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_4",
@@ -4543,7 +4955,8 @@
       "z": 20.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Ruhr_Mining_Basin_5",
@@ -4554,7 +4967,8 @@
       "z": 21.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_Terminus",
@@ -4565,7 +4979,8 @@
       "z": 22.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_1",
@@ -4576,7 +4991,8 @@
       "z": 18.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_2",
@@ -4587,7 +5003,8 @@
       "z": 19.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_3",
@@ -4598,7 +5015,8 @@
       "z": 20.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_4",
@@ -4609,7 +5027,8 @@
       "z": 20.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_CoalBasin_Branch_5",
@@ -4620,7 +5039,8 @@
       "z": 21.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_Terminus",
@@ -4631,7 +5051,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_1",
@@ -4642,7 +5063,8 @@
       "z": 2.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_2",
@@ -4653,7 +5075,8 @@
       "z": 2.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_3",
@@ -4664,7 +5087,8 @@
       "z": 3.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_4",
@@ -4675,7 +5099,8 @@
       "z": 3.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Estuary_Oil_Refinery_5",
@@ -4686,7 +5111,8 @@
       "z": 3.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_Terminus",
@@ -4697,7 +5123,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_1",
@@ -4708,7 +5135,8 @@
       "z": 2.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_2",
@@ -4719,7 +5147,8 @@
       "z": 2.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_3",
@@ -4730,7 +5159,8 @@
       "z": 3.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_4",
@@ -4741,7 +5171,8 @@
       "z": 3.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Petrochemical_Dock_5",
@@ -4752,7 +5183,8 @@
       "z": 3.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_Terminus",
@@ -4763,7 +5195,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_1",
@@ -4774,7 +5207,8 @@
       "z": 3.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_2",
@@ -4785,7 +5219,8 @@
       "z": 3.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_3",
@@ -4796,7 +5231,8 @@
       "z": 3.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_4",
@@ -4807,7 +5243,8 @@
       "z": 3.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Rhone_Delta_Wetlands_5",
@@ -4818,7 +5255,8 @@
       "z": 3.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_Terminus",
@@ -4829,7 +5267,8 @@
       "z": 4.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_1",
@@ -4840,7 +5279,8 @@
       "z": 3.2,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_2",
@@ -4851,7 +5291,8 @@
       "z": 3.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_3",
@@ -4862,7 +5303,8 @@
       "z": 3.5,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_4",
@@ -4873,7 +5315,8 @@
       "z": 3.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_SaltMarsh_Terminal_5",
@@ -4884,7 +5327,8 @@
       "z": 3.8,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_Terminus",
@@ -4895,7 +5339,8 @@
       "z": 9.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_1",
@@ -4906,7 +5351,8 @@
       "z": 5.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_2",
@@ -4917,7 +5363,8 @@
       "z": 6.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_3",
@@ -4928,7 +5375,8 @@
       "z": 7.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_4",
@@ -4939,7 +5387,8 @@
       "z": 7.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Riviera_Promenade_5",
@@ -4950,7 +5399,8 @@
       "z": 8.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_Terminus",
@@ -4961,7 +5411,8 @@
       "z": 9.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_1",
@@ -4972,7 +5423,8 @@
       "z": 5.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_2",
@@ -4983,7 +5435,8 @@
       "z": 6.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_3",
@@ -4994,7 +5447,8 @@
       "z": 7.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_4",
@@ -5005,7 +5459,8 @@
       "z": 7.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Cape_Lighthouse_5",
@@ -5016,7 +5471,8 @@
       "z": 8.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_Terminus",
@@ -5027,7 +5483,8 @@
       "z": 18.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_1",
@@ -5038,7 +5495,8 @@
       "z": 14.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_2",
@@ -5049,7 +5507,8 @@
       "z": 15.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_3",
@@ -5060,7 +5519,8 @@
       "z": 16.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_4",
@@ -5071,7 +5531,8 @@
       "z": 16.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Southern_Highlands_5",
@@ -5082,7 +5543,8 @@
       "z": 17.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_Terminus",
@@ -5093,7 +5555,8 @@
       "z": 18.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_1",
@@ -5104,7 +5567,8 @@
       "z": 14.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_2",
@@ -5115,7 +5579,8 @@
       "z": 15.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_3",
@@ -5126,7 +5591,8 @@
       "z": 16.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_4",
@@ -5137,7 +5603,8 @@
       "z": 16.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Vineyard_Hills_5",
@@ -5148,7 +5615,8 @@
       "z": 17.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_Terminus",
@@ -5159,7 +5627,8 @@
       "z": 26.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_1",
@@ -5170,7 +5639,8 @@
       "z": 22.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_2",
@@ -5181,7 +5651,8 @@
       "z": 23.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_3",
@@ -5192,7 +5663,8 @@
       "z": 24.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_4",
@@ -5203,7 +5675,8 @@
       "z": 24.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Eastern_Pine_Forest_5",
@@ -5214,7 +5687,8 @@
       "z": 25.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_Terminus",
@@ -5225,7 +5699,8 @@
       "z": 26.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_1",
@@ -5236,7 +5711,8 @@
       "z": 22.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_2",
@@ -5247,7 +5723,8 @@
       "z": 23.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_3",
@@ -5258,7 +5735,8 @@
       "z": 24.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_4",
@@ -5269,7 +5747,8 @@
       "z": 24.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Crystal_Lake_Resort_5",
@@ -5280,7 +5759,8 @@
       "z": 25.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_Terminus",
@@ -5291,7 +5771,8 @@
       "z": 16.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_1",
@@ -5302,7 +5783,8 @@
       "z": 12.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_2",
@@ -5313,7 +5795,8 @@
       "z": 13.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_3",
@@ -5324,7 +5807,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_4",
@@ -5335,7 +5819,8 @@
       "z": 14.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Continental_Border_Post_5",
@@ -5346,7 +5831,8 @@
       "z": 15.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_Terminus",
@@ -5357,7 +5843,8 @@
       "z": 16.0,
       "platforms": 2,
       "yards": 2,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_1",
@@ -5368,7 +5855,8 @@
       "z": 12.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_2",
@@ -5379,7 +5867,8 @@
       "z": 13.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_3",
@@ -5390,7 +5879,8 @@
       "z": 14.0,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_4",
@@ -5401,7 +5891,8 @@
       "z": 14.7,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Branch_Customs_Logistics_Park_5",
@@ -5412,7 +5903,8 @@
       "z": 15.3,
       "platforms": 2,
       "yards": 1,
-      "thru_tracks": 2
+      "thru_tracks": 2,
+      "is_terminal": false
     },
     {
       "id": "Depot_1",
@@ -5423,7 +5915,8 @@
       "z": 80.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_2",
@@ -5434,7 +5927,8 @@
       "z": 4.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_3",
@@ -5445,7 +5939,8 @@
       "z": 18.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_4",
@@ -5456,7 +5951,8 @@
       "z": 2.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_5",
@@ -5467,7 +5963,8 @@
       "z": 12.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_6",
@@ -5478,7 +5975,8 @@
       "z": 3.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_7",
@@ -5489,7 +5987,8 @@
       "z": 5.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     },
     {
       "id": "Depot_8",
@@ -5500,7 +5999,8 @@
       "z": 22.0,
       "platforms": 0,
       "yards": 8,
-      "thru_tracks": 0
+      "thru_tracks": 0,
+      "is_terminal": true
     }
   ],
   "corridors": [
@@ -6447,574 +6947,574 @@
       "from": "West_Metropolis",
       "to": "Midland_West_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_2",
       "from": "Midland_West_1",
       "to": "Midland_West_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_3",
       "from": "Midland_West_2",
       "to": "Midland_West_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_4",
       "from": "Midland_West_3",
       "to": "Midland_West_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_5",
       "from": "Midland_West_4",
       "to": "Midland_West_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_6",
       "from": "Midland_West_5",
       "to": "Midland_West_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_7",
       "from": "Midland_West_6",
       "to": "Midland_West_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_8",
       "from": "Midland_West_7",
       "to": "Midland_West_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_9",
       "from": "Midland_West_8",
       "to": "Midland_West_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_West_10",
       "from": "Midland_West_9",
       "to": "Junction_Alpine_Midland",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_1",
       "from": "Junction_Alpine_Midland",
       "to": "Midland_Central_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_2",
       "from": "Midland_Central_1",
       "to": "Midland_Central_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_3",
       "from": "Midland_Central_2",
       "to": "Midland_Central_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_4",
       "from": "Midland_Central_3",
       "to": "Midland_Central_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_5",
       "from": "Midland_Central_4",
       "to": "Midland_Central_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_6",
       "from": "Midland_Central_5",
       "to": "Midland_Central_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_7",
       "from": "Midland_Central_6",
       "to": "Midland_Central_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_8",
       "from": "Midland_Central_7",
       "to": "Midland_Central_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_9",
       "from": "Midland_Central_8",
       "to": "Midland_Central_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_Central_10",
       "from": "Midland_Central_9",
       "to": "Junction_North_Crossroads",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_1",
       "from": "Junction_North_Crossroads",
       "to": "Midland_East_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_2",
       "from": "Midland_East_1",
       "to": "Midland_East_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_3",
       "from": "Midland_East_2",
       "to": "Midland_East_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_4",
       "from": "Midland_East_3",
       "to": "Midland_East_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_5",
       "from": "Midland_East_4",
       "to": "Midland_East_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_6",
       "from": "Midland_East_5",
       "to": "Midland_East_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_7",
       "from": "Midland_East_6",
       "to": "Midland_East_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_8",
       "from": "Midland_East_7",
       "to": "Midland_East_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_9",
       "from": "Midland_East_8",
       "to": "Midland_East_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Midland_East_10",
       "from": "Midland_East_9",
       "to": "Northeast_Junction",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_1",
       "from": "Rivermouth_Port",
       "to": "Southern_Plains_West_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_2",
       "from": "Southern_Plains_West_1",
       "to": "Southern_Plains_West_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_3",
       "from": "Southern_Plains_West_2",
       "to": "Southern_Plains_West_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_4",
       "from": "Southern_Plains_West_3",
       "to": "Southern_Plains_West_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_5",
       "from": "Southern_Plains_West_4",
       "to": "Southern_Plains_West_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_West_6",
       "from": "Southern_Plains_West_5",
       "to": "Junction_Southwest_Coast",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_1",
       "from": "Junction_Southwest_Coast",
       "to": "Southern_Plains_Mid_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_2",
       "from": "Southern_Plains_Mid_1",
       "to": "Southern_Plains_Mid_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_3",
       "from": "Southern_Plains_Mid_2",
       "to": "Southern_Plains_Mid_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_4",
       "from": "Southern_Plains_Mid_3",
       "to": "Southern_Plains_Mid_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_5",
       "from": "Southern_Plains_Mid_4",
       "to": "Southern_Plains_Mid_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_6",
       "from": "Southern_Plains_Mid_5",
       "to": "Southern_Plains_Mid_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_7",
       "from": "Southern_Plains_Mid_6",
       "to": "Southern_Plains_Mid_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_8",
       "from": "Southern_Plains_Mid_7",
       "to": "Southern_Plains_Mid_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_9",
       "from": "Southern_Plains_Mid_8",
       "to": "Southern_Plains_Mid_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_10",
       "from": "Southern_Plains_Mid_9",
       "to": "Southern_Plains_Mid_10",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_11",
       "from": "Southern_Plains_Mid_10",
       "to": "Southern_Plains_Mid_11",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_12",
       "from": "Southern_Plains_Mid_11",
       "to": "Southern_Plains_Mid_12",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_Mid_13",
       "from": "Southern_Plains_Mid_12",
       "to": "Junction_South_Crossroads",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_1",
       "from": "Junction_South_Crossroads",
       "to": "Southern_Plains_East_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_2",
       "from": "Southern_Plains_East_1",
       "to": "Southern_Plains_East_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_3",
       "from": "Southern_Plains_East_2",
       "to": "Southern_Plains_East_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_4",
       "from": "Southern_Plains_East_3",
       "to": "Southern_Plains_East_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_5",
       "from": "Southern_Plains_East_4",
       "to": "Southern_Plains_East_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_6",
       "from": "Southern_Plains_East_5",
       "to": "Southern_Plains_East_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_7",
       "from": "Southern_Plains_East_6",
       "to": "Southern_Plains_East_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_8",
       "from": "Southern_Plains_East_7",
       "to": "Southern_Plains_East_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_9",
       "from": "Southern_Plains_East_8",
       "to": "Southern_Plains_East_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_10",
       "from": "Southern_Plains_East_9",
       "to": "Southern_Plains_East_10",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_11",
       "from": "Southern_Plains_East_10",
       "to": "Southern_Plains_East_11",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_12",
       "from": "Southern_Plains_East_11",
       "to": "Southern_Plains_East_12",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Southern_Plains_East_13",
       "from": "Southern_Plains_East_12",
       "to": "Suncoast_Metropolis",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_1",
       "from": "Northeast_Junction",
       "to": "Eastern_Meridian_North_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_2",
       "from": "Eastern_Meridian_North_1",
       "to": "Eastern_Meridian_North_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_3",
       "from": "Eastern_Meridian_North_2",
       "to": "Eastern_Meridian_North_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_4",
       "from": "Eastern_Meridian_North_3",
       "to": "Eastern_Meridian_North_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_5",
       "from": "Eastern_Meridian_North_4",
       "to": "Eastern_Meridian_North_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_6",
       "from": "Eastern_Meridian_North_5",
       "to": "Eastern_Meridian_North_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_7",
       "from": "Eastern_Meridian_North_6",
       "to": "Eastern_Meridian_North_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_8",
       "from": "Eastern_Meridian_North_7",
       "to": "Eastern_Meridian_North_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_9",
       "from": "Eastern_Meridian_North_8",
       "to": "Eastern_Meridian_North_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_North_10",
       "from": "Eastern_Meridian_North_9",
       "to": "Junction_East_Crossroads",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_1",
       "from": "Junction_East_Crossroads",
       "to": "Eastern_Meridian_South_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_2",
       "from": "Eastern_Meridian_South_1",
       "to": "Eastern_Meridian_South_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_3",
       "from": "Eastern_Meridian_South_2",
       "to": "Eastern_Meridian_South_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_4",
       "from": "Eastern_Meridian_South_3",
       "to": "Eastern_Meridian_South_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_5",
       "from": "Eastern_Meridian_South_4",
       "to": "Eastern_Meridian_South_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_6",
       "from": "Eastern_Meridian_South_5",
       "to": "Eastern_Meridian_South_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_7",
       "from": "Eastern_Meridian_South_6",
       "to": "Eastern_Meridian_South_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_8",
       "from": "Eastern_Meridian_South_7",
       "to": "Eastern_Meridian_South_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_9",
       "from": "Eastern_Meridian_South_8",
       "to": "Eastern_Meridian_South_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Eastern_Meridian_South_10",
       "from": "Eastern_Meridian_South_9",
       "to": "Southeast_River_City",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "freight"
     },
     {
       "id": "corr_Branch_Glacier_Peak_1",
@@ -9294,6 +9794,85 @@
       "terminus_a": "Branch_Rhone_Delta_Wetlands_Terminus",
       "terminus_b": "Branch_SaltMarsh_Terminal_Terminus",
       "profile": "regional"
+    }
+  ],
+  "freight_outer_bypass": {
+    "id": "GAR_Gueter_Aussenring",
+    "name": "G\u00fcterau\u00dfenring (GAR) National Freight Orbital Bypass",
+    "description": "Complete 360-degree outer orbital heavy freight ring interconnecting all national freight depots, routing bulk freight around the Capital metropolitan core",
+    "corridors": [
+      "Midland_West",
+      "Midland_Central",
+      "Midland_East",
+      "Eastern_Meridian_North",
+      "Eastern_Meridian_South",
+      "Suncoast_Line",
+      "Southern_Plains_East",
+      "Southern_Plains_Mid",
+      "Southern_Plains_West",
+      "Southwest_Coast_North"
+    ],
+    "connected_depots": [
+      "Depot_1",
+      "Depot_2",
+      "Depot_3",
+      "Depot_4",
+      "Depot_5",
+      "Depot_6",
+      "Depot_7",
+      "Depot_8"
+    ]
+  },
+  "interchange_wye_junctions": [
+    {
+      "id": "Junction_Alpine_Midland",
+      "name": "Alpine-Midland Northwest Freight Triangle Wye Hub",
+      "connected_corridors": [
+        "Midland_West",
+        "Midland_Central",
+        "Alpine_Descent_North",
+        "Alpine_Descent_South"
+      ]
+    },
+    {
+      "id": "Junction_North_Crossroads",
+      "name": "North Crossroads Maritime-Transversal Freight Triangle Wye Hub",
+      "connected_corridors": [
+        "NS_North_Outer",
+        "NS_North_Mid",
+        "Midland_Central",
+        "Midland_East"
+      ]
+    },
+    {
+      "id": "Junction_East_Crossroads",
+      "name": "East Crossroads Continental-Meridian Freight Triangle Wye Hub",
+      "connected_corridors": [
+        "EW_East_Outer",
+        "EW_East_Border",
+        "Eastern_Meridian_North",
+        "Eastern_Meridian_South"
+      ]
+    },
+    {
+      "id": "Junction_South_Crossroads",
+      "name": "South Crossroads Mediterranean-Plains Freight Triangle Wye Hub",
+      "connected_corridors": [
+        "NS_South_Mid",
+        "NS_South_Outer",
+        "Southern_Plains_Mid",
+        "Southern_Plains_East"
+      ]
+    },
+    {
+      "id": "Junction_Southwest_Coast",
+      "name": "Southwest Coast Industrial Estuary Freight Triangle Wye Hub",
+      "connected_corridors": [
+        "Southern_Plains_West",
+        "Southern_Plains_Mid",
+        "Southwest_Coast_North",
+        "Southwest_Coast_South"
+      ]
     }
   ]
 }

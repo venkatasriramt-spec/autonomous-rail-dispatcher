@@ -236,22 +236,22 @@
     <trainStop id="Southeast_River_City_p7_bw" lane="Southeast_River_City_plat_7_bw_0" startPos="330.0" endPos="1170.0"/>
     <trainStop id="Southeast_River_City_p8_fw" lane="Southeast_River_City_plat_8_fw_0" startPos="330.0" endPos="1170.0"/>
     <trainStop id="Southeast_River_City_p8_bw" lane="Southeast_River_City_plat_8_bw_0" startPos="330.0" endPos="1170.0"/>
-    <trainStop id="East_Border_Terminal_p1_fw" lane="East_Border_Terminal_plat_1_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p1_bw" lane="East_Border_Terminal_plat_1_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p2_fw" lane="East_Border_Terminal_plat_2_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p2_bw" lane="East_Border_Terminal_plat_2_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p3_fw" lane="East_Border_Terminal_plat_3_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p3_bw" lane="East_Border_Terminal_plat_3_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p4_fw" lane="East_Border_Terminal_plat_4_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p4_bw" lane="East_Border_Terminal_plat_4_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p5_fw" lane="East_Border_Terminal_plat_5_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p5_bw" lane="East_Border_Terminal_plat_5_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p6_fw" lane="East_Border_Terminal_plat_6_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p6_bw" lane="East_Border_Terminal_plat_6_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p7_fw" lane="East_Border_Terminal_plat_7_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p7_bw" lane="East_Border_Terminal_plat_7_bw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p8_fw" lane="East_Border_Terminal_plat_8_fw_0" startPos="330.0" endPos="1120.0"/>
-    <trainStop id="East_Border_Terminal_p8_bw" lane="East_Border_Terminal_plat_8_bw_0" startPos="330.0" endPos="1120.0"/>
+    <trainStop id="East_Border_Terminal_p1_fw" lane="East_Border_Terminal_plat_1_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p1_bw" lane="East_Border_Terminal_plat_1_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p2_fw" lane="East_Border_Terminal_plat_2_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p2_bw" lane="East_Border_Terminal_plat_2_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p3_fw" lane="East_Border_Terminal_plat_3_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p3_bw" lane="East_Border_Terminal_plat_3_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p4_fw" lane="East_Border_Terminal_plat_4_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p4_bw" lane="East_Border_Terminal_plat_4_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p5_fw" lane="East_Border_Terminal_plat_5_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p5_bw" lane="East_Border_Terminal_plat_5_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p6_fw" lane="East_Border_Terminal_plat_6_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p6_bw" lane="East_Border_Terminal_plat_6_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p7_fw" lane="East_Border_Terminal_plat_7_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p7_bw" lane="East_Border_Terminal_plat_7_bw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p8_fw" lane="East_Border_Terminal_plat_8_fw_0" startPos="330.0" endPos="1145.0"/>
+    <trainStop id="East_Border_Terminal_p8_bw" lane="East_Border_Terminal_plat_8_bw_0" startPos="330.0" endPos="1145.0"/>
     <trainStop id="Junction_Alpine_Midland_p1_fw" lane="Junction_Alpine_Midland_plat_1_fw_0" startPos="298.0" endPos="938.0"/>
     <trainStop id="Junction_Alpine_Midland_p1_bw" lane="Junction_Alpine_Midland_plat_1_bw_0" startPos="298.0" endPos="938.0"/>
     <trainStop id="Junction_Alpine_Midland_p2_fw" lane="Junction_Alpine_Midland_plat_2_fw_0" startPos="298.0" endPos="938.0"/>
@@ -1328,10 +1328,10 @@
     <trainStop id="CapSBahn_NorthAirport_H8_p1_bw" lane="CapSBahn_NorthAirport_H8_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthAirport_H8_p2_fw" lane="CapSBahn_NorthAirport_H8_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthAirport_H8_p2_bw" lane="CapSBahn_NorthAirport_H8_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthAirport_H9_p1_fw" lane="CapSBahn_NorthAirport_H9_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthAirport_H9_p1_bw" lane="CapSBahn_NorthAirport_H9_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthAirport_H9_p2_fw" lane="CapSBahn_NorthAirport_H9_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthAirport_H9_p2_bw" lane="CapSBahn_NorthAirport_H9_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="CapSBahn_NorthAirport_H9_p1_fw" lane="CapSBahn_NorthAirport_H9_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthAirport_H9_p1_bw" lane="CapSBahn_NorthAirport_H9_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthAirport_H9_p2_fw" lane="CapSBahn_NorthAirport_H9_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthAirport_H9_p2_bw" lane="CapSBahn_NorthAirport_H9_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="CapSBahn_EastSuburbs_H1_p1_fw" lane="CapSBahn_EastSuburbs_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_EastSuburbs_H1_p1_bw" lane="CapSBahn_EastSuburbs_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_EastSuburbs_H1_p2_fw" lane="CapSBahn_EastSuburbs_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1364,10 +1364,10 @@
     <trainStop id="CapSBahn_EastSuburbs_H8_p1_bw" lane="CapSBahn_EastSuburbs_H8_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_EastSuburbs_H8_p2_fw" lane="CapSBahn_EastSuburbs_H8_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_EastSuburbs_H8_p2_bw" lane="CapSBahn_EastSuburbs_H8_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_EastSuburbs_H9_p1_fw" lane="CapSBahn_EastSuburbs_H9_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_EastSuburbs_H9_p1_bw" lane="CapSBahn_EastSuburbs_H9_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_EastSuburbs_H9_p2_fw" lane="CapSBahn_EastSuburbs_H9_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_EastSuburbs_H9_p2_bw" lane="CapSBahn_EastSuburbs_H9_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="CapSBahn_EastSuburbs_H9_p1_fw" lane="CapSBahn_EastSuburbs_H9_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_EastSuburbs_H9_p1_bw" lane="CapSBahn_EastSuburbs_H9_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_EastSuburbs_H9_p2_fw" lane="CapSBahn_EastSuburbs_H9_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_EastSuburbs_H9_p2_bw" lane="CapSBahn_EastSuburbs_H9_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="CapSBahn_SouthValley_H1_p1_fw" lane="CapSBahn_SouthValley_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_SouthValley_H1_p1_bw" lane="CapSBahn_SouthValley_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_SouthValley_H1_p2_fw" lane="CapSBahn_SouthValley_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1400,10 +1400,10 @@
     <trainStop id="CapSBahn_SouthValley_H8_p1_bw" lane="CapSBahn_SouthValley_H8_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_SouthValley_H8_p2_fw" lane="CapSBahn_SouthValley_H8_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_SouthValley_H8_p2_bw" lane="CapSBahn_SouthValley_H8_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_SouthValley_H9_p1_fw" lane="CapSBahn_SouthValley_H9_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_SouthValley_H9_p1_bw" lane="CapSBahn_SouthValley_H9_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_SouthValley_H9_p2_fw" lane="CapSBahn_SouthValley_H9_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_SouthValley_H9_p2_bw" lane="CapSBahn_SouthValley_H9_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="CapSBahn_SouthValley_H9_p1_fw" lane="CapSBahn_SouthValley_H9_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_SouthValley_H9_p1_bw" lane="CapSBahn_SouthValley_H9_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_SouthValley_H9_p2_fw" lane="CapSBahn_SouthValley_H9_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_SouthValley_H9_p2_bw" lane="CapSBahn_SouthValley_H9_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="CapSBahn_WestForest_H1_p1_fw" lane="CapSBahn_WestForest_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_WestForest_H1_p1_bw" lane="CapSBahn_WestForest_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_WestForest_H1_p2_fw" lane="CapSBahn_WestForest_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1436,10 +1436,10 @@
     <trainStop id="CapSBahn_WestForest_H8_p1_bw" lane="CapSBahn_WestForest_H8_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_WestForest_H8_p2_fw" lane="CapSBahn_WestForest_H8_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_WestForest_H8_p2_bw" lane="CapSBahn_WestForest_H8_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_WestForest_H9_p1_fw" lane="CapSBahn_WestForest_H9_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_WestForest_H9_p1_bw" lane="CapSBahn_WestForest_H9_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_WestForest_H9_p2_fw" lane="CapSBahn_WestForest_H9_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_WestForest_H9_p2_bw" lane="CapSBahn_WestForest_H9_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="CapSBahn_WestForest_H9_p1_fw" lane="CapSBahn_WestForest_H9_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_WestForest_H9_p1_bw" lane="CapSBahn_WestForest_H9_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_WestForest_H9_p2_fw" lane="CapSBahn_WestForest_H9_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_WestForest_H9_p2_bw" lane="CapSBahn_WestForest_H9_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="CapSBahn_NorthwestLakes_H1_p1_fw" lane="CapSBahn_NorthwestLakes_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthwestLakes_H1_p1_bw" lane="CapSBahn_NorthwestLakes_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthwestLakes_H1_p2_fw" lane="CapSBahn_NorthwestLakes_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1472,10 +1472,10 @@
     <trainStop id="CapSBahn_NorthwestLakes_H8_p1_bw" lane="CapSBahn_NorthwestLakes_H8_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthwestLakes_H8_p2_fw" lane="CapSBahn_NorthwestLakes_H8_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="CapSBahn_NorthwestLakes_H8_p2_bw" lane="CapSBahn_NorthwestLakes_H8_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthwestLakes_H9_p1_fw" lane="CapSBahn_NorthwestLakes_H9_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthwestLakes_H9_p1_bw" lane="CapSBahn_NorthwestLakes_H9_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthwestLakes_H9_p2_fw" lane="CapSBahn_NorthwestLakes_H9_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="CapSBahn_NorthwestLakes_H9_p2_bw" lane="CapSBahn_NorthwestLakes_H9_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="CapSBahn_NorthwestLakes_H9_p1_fw" lane="CapSBahn_NorthwestLakes_H9_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthwestLakes_H9_p1_bw" lane="CapSBahn_NorthwestLakes_H9_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthwestLakes_H9_p2_fw" lane="CapSBahn_NorthwestLakes_H9_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="CapSBahn_NorthwestLakes_H9_p2_bw" lane="CapSBahn_NorthwestLakes_H9_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="WestS_NorthIndustrial_H1_p1_fw" lane="WestS_NorthIndustrial_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_NorthIndustrial_H1_p1_bw" lane="WestS_NorthIndustrial_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_NorthIndustrial_H1_p2_fw" lane="WestS_NorthIndustrial_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1496,10 +1496,10 @@
     <trainStop id="WestS_NorthIndustrial_H5_p1_bw" lane="WestS_NorthIndustrial_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_NorthIndustrial_H5_p2_fw" lane="WestS_NorthIndustrial_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_NorthIndustrial_H5_p2_bw" lane="WestS_NorthIndustrial_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_NorthIndustrial_H6_p1_fw" lane="WestS_NorthIndustrial_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_NorthIndustrial_H6_p1_bw" lane="WestS_NorthIndustrial_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_NorthIndustrial_H6_p2_fw" lane="WestS_NorthIndustrial_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_NorthIndustrial_H6_p2_bw" lane="WestS_NorthIndustrial_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="WestS_NorthIndustrial_H6_p1_fw" lane="WestS_NorthIndustrial_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_NorthIndustrial_H6_p1_bw" lane="WestS_NorthIndustrial_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_NorthIndustrial_H6_p2_fw" lane="WestS_NorthIndustrial_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_NorthIndustrial_H6_p2_bw" lane="WestS_NorthIndustrial_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="WestS_EastHills_H1_p1_fw" lane="WestS_EastHills_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_EastHills_H1_p1_bw" lane="WestS_EastHills_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_EastHills_H1_p2_fw" lane="WestS_EastHills_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1520,10 +1520,10 @@
     <trainStop id="WestS_EastHills_H5_p1_bw" lane="WestS_EastHills_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_EastHills_H5_p2_fw" lane="WestS_EastHills_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_EastHills_H5_p2_bw" lane="WestS_EastHills_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_EastHills_H6_p1_fw" lane="WestS_EastHills_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_EastHills_H6_p1_bw" lane="WestS_EastHills_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_EastHills_H6_p2_fw" lane="WestS_EastHills_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_EastHills_H6_p2_bw" lane="WestS_EastHills_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="WestS_EastHills_H6_p1_fw" lane="WestS_EastHills_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_EastHills_H6_p1_bw" lane="WestS_EastHills_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_EastHills_H6_p2_fw" lane="WestS_EastHills_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_EastHills_H6_p2_bw" lane="WestS_EastHills_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="WestS_ValleyRiver_H1_p1_fw" lane="WestS_ValleyRiver_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_ValleyRiver_H1_p1_bw" lane="WestS_ValleyRiver_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_ValleyRiver_H1_p2_fw" lane="WestS_ValleyRiver_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1544,10 +1544,10 @@
     <trainStop id="WestS_ValleyRiver_H5_p1_bw" lane="WestS_ValleyRiver_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_ValleyRiver_H5_p2_fw" lane="WestS_ValleyRiver_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="WestS_ValleyRiver_H5_p2_bw" lane="WestS_ValleyRiver_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_ValleyRiver_H6_p1_fw" lane="WestS_ValleyRiver_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_ValleyRiver_H6_p1_bw" lane="WestS_ValleyRiver_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_ValleyRiver_H6_p2_fw" lane="WestS_ValleyRiver_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="WestS_ValleyRiver_H6_p2_bw" lane="WestS_ValleyRiver_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="WestS_ValleyRiver_H6_p1_fw" lane="WestS_ValleyRiver_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_ValleyRiver_H6_p1_bw" lane="WestS_ValleyRiver_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_ValleyRiver_H6_p2_fw" lane="WestS_ValleyRiver_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="WestS_ValleyRiver_H6_p2_bw" lane="WestS_ValleyRiver_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="NorthS_EastCoast_H1_p1_fw" lane="NorthS_EastCoast_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_EastCoast_H1_p1_bw" lane="NorthS_EastCoast_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_EastCoast_H1_p2_fw" lane="NorthS_EastCoast_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1568,10 +1568,10 @@
     <trainStop id="NorthS_EastCoast_H5_p1_bw" lane="NorthS_EastCoast_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_EastCoast_H5_p2_fw" lane="NorthS_EastCoast_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_EastCoast_H5_p2_bw" lane="NorthS_EastCoast_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_EastCoast_H6_p1_fw" lane="NorthS_EastCoast_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_EastCoast_H6_p1_bw" lane="NorthS_EastCoast_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_EastCoast_H6_p2_fw" lane="NorthS_EastCoast_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_EastCoast_H6_p2_bw" lane="NorthS_EastCoast_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="NorthS_EastCoast_H6_p1_fw" lane="NorthS_EastCoast_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_EastCoast_H6_p1_bw" lane="NorthS_EastCoast_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_EastCoast_H6_p2_fw" lane="NorthS_EastCoast_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_EastCoast_H6_p2_bw" lane="NorthS_EastCoast_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="NorthS_WestBluffs_H1_p1_fw" lane="NorthS_WestBluffs_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_WestBluffs_H1_p1_bw" lane="NorthS_WestBluffs_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_WestBluffs_H1_p2_fw" lane="NorthS_WestBluffs_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1592,10 +1592,10 @@
     <trainStop id="NorthS_WestBluffs_H5_p1_bw" lane="NorthS_WestBluffs_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_WestBluffs_H5_p2_fw" lane="NorthS_WestBluffs_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_WestBluffs_H5_p2_bw" lane="NorthS_WestBluffs_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_WestBluffs_H6_p1_fw" lane="NorthS_WestBluffs_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_WestBluffs_H6_p1_bw" lane="NorthS_WestBluffs_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_WestBluffs_H6_p2_fw" lane="NorthS_WestBluffs_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_WestBluffs_H6_p2_bw" lane="NorthS_WestBluffs_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="NorthS_WestBluffs_H6_p1_fw" lane="NorthS_WestBluffs_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_WestBluffs_H6_p1_bw" lane="NorthS_WestBluffs_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_WestBluffs_H6_p2_fw" lane="NorthS_WestBluffs_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_WestBluffs_H6_p2_bw" lane="NorthS_WestBluffs_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="NorthS_InlandPlain_H1_p1_fw" lane="NorthS_InlandPlain_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_InlandPlain_H1_p1_bw" lane="NorthS_InlandPlain_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_InlandPlain_H1_p2_fw" lane="NorthS_InlandPlain_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1616,10 +1616,10 @@
     <trainStop id="NorthS_InlandPlain_H5_p1_bw" lane="NorthS_InlandPlain_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_InlandPlain_H5_p2_fw" lane="NorthS_InlandPlain_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="NorthS_InlandPlain_H5_p2_bw" lane="NorthS_InlandPlain_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_InlandPlain_H6_p1_fw" lane="NorthS_InlandPlain_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_InlandPlain_H6_p1_bw" lane="NorthS_InlandPlain_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_InlandPlain_H6_p2_fw" lane="NorthS_InlandPlain_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="NorthS_InlandPlain_H6_p2_bw" lane="NorthS_InlandPlain_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="NorthS_InlandPlain_H6_p1_fw" lane="NorthS_InlandPlain_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_InlandPlain_H6_p1_bw" lane="NorthS_InlandPlain_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_InlandPlain_H6_p2_fw" lane="NorthS_InlandPlain_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="NorthS_InlandPlain_H6_p2_bw" lane="NorthS_InlandPlain_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="AlpineS_EastPass_H1_p1_fw" lane="AlpineS_EastPass_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_EastPass_H1_p1_bw" lane="AlpineS_EastPass_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_EastPass_H1_p2_fw" lane="AlpineS_EastPass_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1640,10 +1640,10 @@
     <trainStop id="AlpineS_EastPass_H5_p1_bw" lane="AlpineS_EastPass_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_EastPass_H5_p2_fw" lane="AlpineS_EastPass_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_EastPass_H5_p2_bw" lane="AlpineS_EastPass_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_EastPass_H6_p1_fw" lane="AlpineS_EastPass_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_EastPass_H6_p1_bw" lane="AlpineS_EastPass_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_EastPass_H6_p2_fw" lane="AlpineS_EastPass_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_EastPass_H6_p2_bw" lane="AlpineS_EastPass_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="AlpineS_EastPass_H6_p1_fw" lane="AlpineS_EastPass_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_EastPass_H6_p1_bw" lane="AlpineS_EastPass_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_EastPass_H6_p2_fw" lane="AlpineS_EastPass_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_EastPass_H6_p2_bw" lane="AlpineS_EastPass_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="AlpineS_HighGorge_H1_p1_fw" lane="AlpineS_HighGorge_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_HighGorge_H1_p1_bw" lane="AlpineS_HighGorge_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_HighGorge_H1_p2_fw" lane="AlpineS_HighGorge_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1664,10 +1664,10 @@
     <trainStop id="AlpineS_HighGorge_H5_p1_bw" lane="AlpineS_HighGorge_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_HighGorge_H5_p2_fw" lane="AlpineS_HighGorge_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_HighGorge_H5_p2_bw" lane="AlpineS_HighGorge_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_HighGorge_H6_p1_fw" lane="AlpineS_HighGorge_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_HighGorge_H6_p1_bw" lane="AlpineS_HighGorge_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_HighGorge_H6_p2_fw" lane="AlpineS_HighGorge_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_HighGorge_H6_p2_bw" lane="AlpineS_HighGorge_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="AlpineS_HighGorge_H6_p1_fw" lane="AlpineS_HighGorge_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_HighGorge_H6_p1_bw" lane="AlpineS_HighGorge_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_HighGorge_H6_p2_fw" lane="AlpineS_HighGorge_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_HighGorge_H6_p2_bw" lane="AlpineS_HighGorge_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="AlpineS_ValleySouth_H1_p1_fw" lane="AlpineS_ValleySouth_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_ValleySouth_H1_p1_bw" lane="AlpineS_ValleySouth_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_ValleySouth_H1_p2_fw" lane="AlpineS_ValleySouth_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1688,10 +1688,10 @@
     <trainStop id="AlpineS_ValleySouth_H5_p1_bw" lane="AlpineS_ValleySouth_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_ValleySouth_H5_p2_fw" lane="AlpineS_ValleySouth_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="AlpineS_ValleySouth_H5_p2_bw" lane="AlpineS_ValleySouth_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_ValleySouth_H6_p1_fw" lane="AlpineS_ValleySouth_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_ValleySouth_H6_p1_bw" lane="AlpineS_ValleySouth_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_ValleySouth_H6_p2_fw" lane="AlpineS_ValleySouth_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="AlpineS_ValleySouth_H6_p2_bw" lane="AlpineS_ValleySouth_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="AlpineS_ValleySouth_H6_p1_fw" lane="AlpineS_ValleySouth_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_ValleySouth_H6_p1_bw" lane="AlpineS_ValleySouth_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_ValleySouth_H6_p2_fw" lane="AlpineS_ValleySouth_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="AlpineS_ValleySouth_H6_p2_bw" lane="AlpineS_ValleySouth_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="SunS_EastBeaches_H1_p1_fw" lane="SunS_EastBeaches_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_EastBeaches_H1_p1_bw" lane="SunS_EastBeaches_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_EastBeaches_H1_p2_fw" lane="SunS_EastBeaches_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1712,10 +1712,10 @@
     <trainStop id="SunS_EastBeaches_H5_p1_bw" lane="SunS_EastBeaches_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_EastBeaches_H5_p2_fw" lane="SunS_EastBeaches_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_EastBeaches_H5_p2_bw" lane="SunS_EastBeaches_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_EastBeaches_H6_p1_fw" lane="SunS_EastBeaches_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_EastBeaches_H6_p1_bw" lane="SunS_EastBeaches_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_EastBeaches_H6_p2_fw" lane="SunS_EastBeaches_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_EastBeaches_H6_p2_bw" lane="SunS_EastBeaches_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="SunS_EastBeaches_H6_p1_fw" lane="SunS_EastBeaches_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_EastBeaches_H6_p1_bw" lane="SunS_EastBeaches_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_EastBeaches_H6_p2_fw" lane="SunS_EastBeaches_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_EastBeaches_H6_p2_bw" lane="SunS_EastBeaches_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="SunS_WestCove_H1_p1_fw" lane="SunS_WestCove_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_WestCove_H1_p1_bw" lane="SunS_WestCove_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_WestCove_H1_p2_fw" lane="SunS_WestCove_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1736,10 +1736,10 @@
     <trainStop id="SunS_WestCove_H5_p1_bw" lane="SunS_WestCove_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_WestCove_H5_p2_fw" lane="SunS_WestCove_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_WestCove_H5_p2_bw" lane="SunS_WestCove_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_WestCove_H6_p1_fw" lane="SunS_WestCove_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_WestCove_H6_p1_bw" lane="SunS_WestCove_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_WestCove_H6_p2_fw" lane="SunS_WestCove_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_WestCove_H6_p2_bw" lane="SunS_WestCove_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="SunS_WestCove_H6_p1_fw" lane="SunS_WestCove_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_WestCove_H6_p1_bw" lane="SunS_WestCove_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_WestCove_H6_p2_fw" lane="SunS_WestCove_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_WestCove_H6_p2_bw" lane="SunS_WestCove_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="SunS_CapePeninsula_H1_p1_fw" lane="SunS_CapePeninsula_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_CapePeninsula_H1_p1_bw" lane="SunS_CapePeninsula_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_CapePeninsula_H1_p2_fw" lane="SunS_CapePeninsula_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1760,10 +1760,10 @@
     <trainStop id="SunS_CapePeninsula_H5_p1_bw" lane="SunS_CapePeninsula_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_CapePeninsula_H5_p2_fw" lane="SunS_CapePeninsula_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="SunS_CapePeninsula_H5_p2_bw" lane="SunS_CapePeninsula_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_CapePeninsula_H6_p1_fw" lane="SunS_CapePeninsula_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_CapePeninsula_H6_p1_bw" lane="SunS_CapePeninsula_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_CapePeninsula_H6_p2_fw" lane="SunS_CapePeninsula_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="SunS_CapePeninsula_H6_p2_bw" lane="SunS_CapePeninsula_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="SunS_CapePeninsula_H6_p1_fw" lane="SunS_CapePeninsula_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_CapePeninsula_H6_p1_bw" lane="SunS_CapePeninsula_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_CapePeninsula_H6_p2_fw" lane="SunS_CapePeninsula_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="SunS_CapePeninsula_H6_p2_bw" lane="SunS_CapePeninsula_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="LakesS_SouthShore_H1_p1_fw" lane="LakesS_SouthShore_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_SouthShore_H1_p1_bw" lane="LakesS_SouthShore_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_SouthShore_H1_p2_fw" lane="LakesS_SouthShore_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1784,10 +1784,10 @@
     <trainStop id="LakesS_SouthShore_H5_p1_bw" lane="LakesS_SouthShore_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_SouthShore_H5_p2_fw" lane="LakesS_SouthShore_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_SouthShore_H5_p2_bw" lane="LakesS_SouthShore_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_SouthShore_H6_p1_fw" lane="LakesS_SouthShore_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_SouthShore_H6_p1_bw" lane="LakesS_SouthShore_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_SouthShore_H6_p2_fw" lane="LakesS_SouthShore_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_SouthShore_H6_p2_bw" lane="LakesS_SouthShore_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="LakesS_SouthShore_H6_p1_fw" lane="LakesS_SouthShore_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_SouthShore_H6_p1_bw" lane="LakesS_SouthShore_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_SouthShore_H6_p2_fw" lane="LakesS_SouthShore_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_SouthShore_H6_p2_bw" lane="LakesS_SouthShore_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="LakesS_NorthShore_H1_p1_fw" lane="LakesS_NorthShore_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_NorthShore_H1_p1_bw" lane="LakesS_NorthShore_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_NorthShore_H1_p2_fw" lane="LakesS_NorthShore_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1808,10 +1808,10 @@
     <trainStop id="LakesS_NorthShore_H5_p1_bw" lane="LakesS_NorthShore_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_NorthShore_H5_p2_fw" lane="LakesS_NorthShore_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_NorthShore_H5_p2_bw" lane="LakesS_NorthShore_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_NorthShore_H6_p1_fw" lane="LakesS_NorthShore_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_NorthShore_H6_p1_bw" lane="LakesS_NorthShore_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_NorthShore_H6_p2_fw" lane="LakesS_NorthShore_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_NorthShore_H6_p2_bw" lane="LakesS_NorthShore_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="LakesS_NorthShore_H6_p1_fw" lane="LakesS_NorthShore_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_NorthShore_H6_p1_bw" lane="LakesS_NorthShore_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_NorthShore_H6_p2_fw" lane="LakesS_NorthShore_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_NorthShore_H6_p2_bw" lane="LakesS_NorthShore_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="LakesS_TechCorridor_H1_p1_fw" lane="LakesS_TechCorridor_H1_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_TechCorridor_H1_p1_bw" lane="LakesS_TechCorridor_H1_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_TechCorridor_H1_p2_fw" lane="LakesS_TechCorridor_H1_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
@@ -1832,10 +1832,10 @@
     <trainStop id="LakesS_TechCorridor_H5_p1_bw" lane="LakesS_TechCorridor_H5_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_TechCorridor_H5_p2_fw" lane="LakesS_TechCorridor_H5_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
     <trainStop id="LakesS_TechCorridor_H5_p2_bw" lane="LakesS_TechCorridor_H5_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_TechCorridor_H6_p1_fw" lane="LakesS_TechCorridor_H6_plat_1_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_TechCorridor_H6_p1_bw" lane="LakesS_TechCorridor_H6_plat_1_bw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_TechCorridor_H6_p2_fw" lane="LakesS_TechCorridor_H6_plat_2_fw_0" startPos="210.0" endPos="390.0"/>
-    <trainStop id="LakesS_TechCorridor_H6_p2_bw" lane="LakesS_TechCorridor_H6_plat_2_bw_0" startPos="210.0" endPos="390.0"/>
+    <trainStop id="LakesS_TechCorridor_H6_p1_fw" lane="LakesS_TechCorridor_H6_plat_1_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_TechCorridor_H6_p1_bw" lane="LakesS_TechCorridor_H6_plat_1_bw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_TechCorridor_H6_p2_fw" lane="LakesS_TechCorridor_H6_plat_2_fw_0" startPos="210.0" endPos="415.0"/>
+    <trainStop id="LakesS_TechCorridor_H6_p2_bw" lane="LakesS_TechCorridor_H6_plat_2_bw_0" startPos="210.0" endPos="415.0"/>
     <trainStop id="Branch_Glacier_Peak_Terminus_p1_fw" lane="Branch_Glacier_Peak_Terminus_plat_1_fw_0" startPos="210.0" endPos="550.0"/>
     <trainStop id="Branch_Glacier_Peak_Terminus_p1_bw" lane="Branch_Glacier_Peak_Terminus_plat_1_bw_0" startPos="210.0" endPos="550.0"/>
     <trainStop id="Branch_Glacier_Peak_Terminus_p2_fw" lane="Branch_Glacier_Peak_Terminus_plat_2_fw_0" startPos="210.0" endPos="550.0"/>

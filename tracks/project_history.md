@@ -496,3 +496,40 @@ A chronological log of how this abstract SUMO railway network evolved, from init
     - `dense_network.add.xml` (317 KB)
     - `railway_graph.json` (231 KB)
   - Rendered high-resolution preview in `tracks/scripts/current_network_preview.png`, confirming prioritized labeling of all Kreuz hubs and interchanges.
+
+## Phase 26: Capacity Signalling, Freight Outer Bypass (GAR), True Kopfbahnhöfe, and Microscopic Track Viewer (2026-11-01)
+- **Goal:** Implement and verify four rail infrastructure improvements: (1) Headway-optimized intermediate block signalling, (2) Dedicated Freight Outer Bypass (*Güteraußenring* - GAR) and Triangle Wye hubs, (3) Station realism with True *Kopfbahnhöfe* (terminal stations with buffer aprons), and (4) Standalone interactive microscopic track viewer matching website/backend visualization capabilities.
+- **Architectural Enhancements:**
+  1. *Capacity & Throughput (Graduated Block Signalling):*
+     - Replaced coarse fixed block sizing with operational profile-based block splits in `compute_graduated_block_splits`:
+       - S-Bahn Commuter: 350 m – 700 m blocks (calibrated for 90-second minimum headway).
+       - Regional Lines: 450 m – 950 m blocks.
+       - High-Speed Trunks: 600 m – 1,400 m blocks.
+     - Generated explicit in-line pass-through connections in `dense_network.con.xml` at all intermediate block signal nodes (`_fw_b` and `_bw_b`), preventing ambiguous route selection and expanding the interlocking connection matrix to 32,637 connections (31,351 block signal connections).
+  2. *Freight & Network Routing (Güteraußenring & Triangle Wyes):*
+     - Established the 10-sector 360-degree orbital heavy freight bypass ring (`GAR_Gueter_Aussenring`) routing bulk freight around the Capital metropolitan core and connecting all 8 national freight logistics depots (`Depot_1` to `Depot_8`).
+     - Profiled GAR corridors with heavy freight specifications (25.0 m/s max speed, 22.5 t axle load, gentle gradients $\le 12.5$‰).
+     - Formalized 5 National Triangle Wye Hubs (`Junction_Alpine_Midland`, `Junction_North_Crossroads`, `Junction_East_Crossroads`, `Junction_South_Crossroads`, `Junction_Southwest_Coast`) enabling non-stop directional turning between radial trunks and the outer orbital bypass.
+     - Adjusted `CapSBahn_NorthwestLakes` endpoint waypoint to prevent planar clipping with `Midland_Central_1`, achieving 0 flat crossings across the national network.
+  3. *Station Realism (True Kopfbahnhöfe with Buffer Aprons):*
+     - Implemented single-throat Kopfbahnhof architecture with physical dead-end buffer stops (*Prellböcke*) and transverse concourse aprons (*Querbahnsteig*).
+     - Replaced through-track looping at terminus stations with individual buffer stop nodes (`{station}_buf_{type}_{num}`), explicit buffer turnaround connections, and buffer-stop train stops.
+     - Converted 29 terminal stations into True Kopfbahnhöfe (including `East_Border_Terminal` 8-platform Grand Terminal, all 20 S-Bahn commuter spoke terminal halts, and 8 heavy freight logistics yards).
+  4. *Microscopic Interactive Network Track Viewer & Geometry Exporter:*
+     - Developed `tracks/scripts/export_network_geometry.py` stream-parsing 20,784 microscopic track lanes, switch ladders, buffer stops, and station metadata into `network_geometry.json` (8.38 MB).
+     - Synchronized geometry cache to `tracks/network_data/`, `frontend/public/`, and `backend/`.
+     - Built standalone high-performance HTML5 Canvas viewer (`tracks/network_viewer.html`) featuring deep pan & zoom (down to 1:1 track sleeper/ballast resolution), category color-coding, station HUD inspector cards, instant autocomplete search & fly-to, preset camera jumps, and legend.
+     - Re-rendered static national map preview in `tracks/scripts/current_network_preview.png`.
+- **Verification & Deliverables:**
+  - 500 settlements synthesized across 528 inter-station corridors.
+  - 20,784 microscopic track lanes and 226 physical buffer stop nodes generated in XML deliverables.
+  - Exactly 1 2D intersection (`corr_Diagonal_Bay_To_Capital_8` $\leftrightarrow$ `corr_Midland_Central_5`), verified as grade-separated flyover with $\Delta z = 14.12\text{ m}$; 0 flat crossing frog conflicts.
+  - Deliverables generated:
+    - `dense_network.nod.xml` (869,920 bytes)
+    - `dense_network.edg.xml` (14,861,059 bytes)
+    - `dense_network.con.xml` (4,069,566 bytes)
+    - `dense_network.add.xml` (317,495 bytes)
+    - `railway_graph.json` (247,823 bytes)
+    - `network_geometry.json` (8,387,892 bytes)
+    - `tracks/network_viewer.html`
+

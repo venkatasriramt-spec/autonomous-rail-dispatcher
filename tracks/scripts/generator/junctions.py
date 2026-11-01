@@ -118,6 +118,11 @@ def build_universal_crossover(
             for k in ["capacity_tons", "voltage", "gauge", "material", "wear_rate"]:
                 ET.SubElement(efw, 'param', key=k, value=prof[k]); ET.SubElement(ebw, 'param', key=k, value=prof[k])
             fws.append(efw_id); bws.append(ebw_id)
+
+        if num_b > 1:
+            for b in range(num_b - 1):
+                ET.SubElement(conns_root, 'connection', **{"from": fws[b], "to": fws[b+1], "fromLane": "0", "toLane": "0"})
+                ET.SubElement(conns_root, 'connection', **{"from": bws[b+1], "to": bws[b], "fromLane": "0", "toLane": "0"})
         return fws, bws
 
     t1_pre_fw, t1_pre_bw = make_bidi_blocks(f"{xov_id}_T1_pre", n_from_id, n1A, fw_pre_pts) if not reuse_1A else ([], [])

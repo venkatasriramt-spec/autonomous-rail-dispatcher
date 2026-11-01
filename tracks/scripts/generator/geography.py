@@ -33,6 +33,7 @@ class Settlement:
     pocket_length: float = 550.0
     parent_hub_id: Optional[str] = None
     corridor_key: Optional[str] = None
+    is_terminal: bool = False
 
 # Authoritative Major Metropolises & Natural Geographic Hubs (Tier 1 Hubs)
 # Asymmetrically placed across realistic terrain (coastlines, river basins, alpine massifs)
@@ -63,7 +64,7 @@ ORGANIC_MEGACITIES: List[Dict] = [
     {"id": "Southeast_River_City", "name": "Donau River Metropolis", "tier": "megacity", "x": 42000.0, "y": -25000.0, "z": 14.0, "angle": 155.0, "platforms": 8, "yards": 8, "thru_tracks": 0, "length": 900.0, "has_pockets": True, "num_pockets": 2},
 
     # 7. Far Continental Gateway
-    {"id": "East_Border_Terminal", "name": "East Continental Gateway", "tier": "megacity", "x": 92000.0, "y": 22000.0, "z": 12.0, "angle": 15.0, "platforms": 8, "yards": 8, "thru_tracks": 0, "length": 850.0, "has_pockets": True, "num_pockets": 2},
+    {"id": "East_Border_Terminal", "name": "East Continental Gateway", "tier": "megacity", "x": 92000.0, "y": 22000.0, "z": 12.0, "angle": 15.0, "platforms": 8, "yards": 8, "thru_tracks": 0, "length": 850.0, "has_pockets": True, "num_pockets": 2, "is_terminal": True},
 ]
 
 # Authoritative National Interchange Junction Stations (Resolving Planar Crossings)
@@ -193,7 +194,8 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
             platforms=m["platforms"], yards=m["yards"],
             thru_tracks=m["thru_tracks"], length=m["length"],
             has_pockets=m["has_pockets"], num_pockets=m["num_pockets"],
-            corridor_key=m["id"]
+            corridor_key=m["id"],
+            is_terminal=m.get("is_terminal", False)
         ))
 
     # 2. Register National Interchange Junction Stations (Resolving Planar Crossings)
@@ -384,7 +386,8 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
                 angle=round(angle, 1),
                 platforms=2, yards=0, thru_tracks=0, length=240.0,
                 parent_hub_id=hub_id,
-                corridor_key=prefix
+                corridor_key=prefix,
+                is_terminal=(h == halts_count)
             ))
 
     # Capital Commuter Lines radiating outward from the 4 Kreuz hubs
@@ -392,7 +395,7 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
     build_commuter_corridor("Capital_Ringbahn_1", [(9000.0, -4000.0), (16000.0, -3000.0), (24000.0, -1000.0)], halts_cap, "CapSBahn_EastSuburbs")
     build_commuter_corridor("Capital_Ringbahn_13", [(-8000.0, -19000.0), (-7000.0, -28000.0), (-5000.0, -37000.0)], halts_cap, "CapSBahn_SouthValley")
     build_commuter_corridor("Capital_Ringbahn_9", [(-25000.0, -4000.0), (-33000.0, -6000.0), (-42000.0, -8000.0)], halts_cap, "CapSBahn_WestForest")
-    build_commuter_corridor("Capital_Ringbahn_7", [(-20020.8, 6606.6), (-26000.0, 14000.0), (-32000.0, 22000.0)], halts_cap, "CapSBahn_NorthwestLakes")
+    build_commuter_corridor("Capital_Ringbahn_7", [(-20020.8, 6606.6), (-26000.0, 14000.0), (-29000.0, 17500.0)], halts_cap, "CapSBahn_NorthwestLakes")
 
     # West Metropolis Commuter Lines
     build_commuter_corridor("West_Metropolis", [(-72000.0, -8000.0), (-74000.0, 4000.0), (-75000.0, 16000.0)], halts_other, "WestS_NorthIndustrial")
@@ -495,7 +498,8 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
             platforms=0, yards=8, length=600.0,
             has_pockets=True, num_pockets=4,
             parent_hub_id=parent_id,
-            corridor_key="Freight"
+            corridor_key="Freight",
+            is_terminal=True
         ))
 
     # Top up or trim intermediate mainline stations to reach EXACT target_stations
