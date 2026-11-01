@@ -895,8 +895,11 @@ def generate_sumo_network():
         "--no-turnarounds", "true",
         "--railway.topology.output", "railway_topology.xml"
     ]
-    subprocess.run(cmd, cwd=OUTPUT_DIR, check=True)
-    print("Done! Railway network compiled cleanly into dense_network.net.xml")
+    try:
+        subprocess.run(cmd, cwd=OUTPUT_DIR, check=True)
+        print("Done! Railway network compiled cleanly into dense_network.net.xml")
+    except FileNotFoundError:
+        print("[!] netconvert not found on host PATH. XML files written cleanly into network_data/ (ready for Linux/Docker netconvert compilation).")
 
 if __name__ == "__main__":
     generate_sumo_network()

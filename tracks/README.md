@@ -6,9 +6,19 @@ This network provides the foundational physical infrastructure for the railway s
 
 ## Project Structure
 
-```
+`
 .
 ├── scripts/
+│   ├── generator/                # Modular Procedural Rail Engine package
+│   │   ├── __init__.py           # Package exports
+│   │   ├── config.py             # Generator configuration & physical track profiles
+│   │   ├── geography.py          # Settlement hierarchy, Voronoi sampling & Perlin terrain
+│   │   ├── topology.py           # Planar graph routing (MST, beta-skeleton, quad-trunks)
+│   │   ├── stations.py           # Multi-track station & throat ladder generator
+│   │   ├── corridors.py          # 4-track / 2-track splines & headway block slicers
+│   │   ├── junctions.py          # Universal crossovers, passing loops & buffer stops
+│   │   └── sumo_exporter.py      # Schema-compliant XML emitter & topology exporter
+│   ├── generate_country_network.py # Main procedural CLI (supports 50 to 600+ stations)
 │   ├── generate_sumo_network.py  # Procedural corridor railway network generator
 │   ├── plot_network.py           # Network topology visualization & rendering tool
 │   ├── plot_bilevel_hub.py       # City_3 bi-level station hub plan & elevation renderer
@@ -22,25 +32,37 @@ This network provides the foundational physical infrastructure for the railway s
 │   ├── dense_network.con.xml     # Station throat and crossover interlocking connections
 │   ├── dense_network.add.xml     # Generated platform placements (trainStops)
 │   ├── dense_network.net.xml     # The compiled, routable SUMO railway network
+│   ├── railway_graph.json        # Structured network graph metadata (stations, corridors)
 │   └── railway_topology.xml      # SUMO topology analyzer report (0 error nodes)
 ├── project_history.md            # Chronological log of how the network evolved
 ├── README.md                     # Comprehensive architecture and downstream usage guide
+├── requirements.txt              # Tracks dependencies (matplotlib, numpy, networkx)
 └── .gitignore                    # Git ignore specifications
-```
+`
 
 ## How to Build the Network
 
-If you make any changes to the network layout in the generator script, you can rebuild the network by running:
+### Procedural Country-Scale Generator (50 to 600+ Stations)
+To generate a national-scale railway network with continuous 4-track mainlines, planar mesh routing, and suburban commuter clusters:
 
-```bash
+`ash
+# Benchmark Country Scale (50 stations):
+python tracks/scripts/generate_country_network.py --stations 50
+
+# Regional State Scale (200 stations):
+python tracks/scripts/generate_country_network.py --stations 200
+
+# Full National Scale (500 to 600+ stations):
+python tracks/scripts/generate_country_network.py --stations 500 --seed 123
+`
+
+### Classic Core Corridor Generator
+To regenerate the classic baseline network:
+
+`ash
 # From repository root:
-python3 tracks/scripts/generate_sumo_network.py
-
-# Or from within tracks/:
-python3 scripts/generate_sumo_network.py
-```
-
-This will instantly output fresh XML files into the `network_data/` directory and compile the network with `netconvert`.
+python tracks/scripts/generate_sumo_network.py
+`
 
 ## Viewing the Network Visually
 

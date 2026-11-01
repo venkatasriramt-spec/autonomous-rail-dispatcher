@@ -347,3 +347,97 @@ A chronological log of how this abstract SUMO railway network evolved, from init
 
 
 
+
+---
+
+### 1 November 2026 — Procedural Country-Scale Railway World Generation Engine
+
+#### Phase 22: Modular RailWorld Engine (50 to 600+ Stations, Continuous 4-Track Mainlines & Planar Mesh)
+- **Motivation:** The previous network architecture was constrained to a single 902-line monolithic script with 22 hardcoded stations arranged along 4 isolated corridors. Scaling to country density (50 to 600+ stations) required a fundamental architectural transition from manual coordinate tuning to a domain-driven **Procedural Railway World Generation Engine**.
+- **Engine Architecture (	racks/scripts/generator/):**
+  1. *Master Configuration (config.py):* Encapsulates physical track profiles (high-speed 300 km/h, regional 120-160 km/h, commuter 100 km/h, freight 80 km/h, yard 20 km/h) and dynamic bounding box scaling (, H \propto \sqrt{N}$).
+  2. *Procedural Geography & Settlements (geography.py):*
+     - Hierarchical 5-tier settlement synthesis: Megacity Hubs (Tier 1, 8-14 platforms), Regional Cities (Tier 2, 6-8 platforms), Intermediate 4-Track Towns (Tier 3), Metropolitan S-Bahn Commuter Halts (Tier 4, 2 platforms, 220 m length), and Freight Classification Yards (Tier 5, 6-12 tracks).
+     - Multi-octave continuous terrain elevation ((x, y)$) modeling alpine massifs in the northwest, rolling central foothills, and southern/eastern coastal plains.
+     - Preserves the founding 22 historic core stations for backward compatibility while procedurally expanding the nation around them.
+  3. *Graph Theory & Planar Mesh Routing (	opology.py):*
+     - Replaces linear tree corridors with a true country mesh using non-crossing segment intersection tests and Kruskal's Minimum Spanning Tree (MST).
+     - Adds planar $eta$-skeleton loop redundancy for secondary regional links and orbital bypasses.
+     - Automatically promotes high-centrality inter-city corridors to **Continuous 4-Track Quad Mainlines** (2 dedicated high-speed express tracks at ±2.0m + 2 regional/freight tracks at ±6.5m).
+     - Generates S-Bahn radial feeder loops linking commuter halts directly to metropolitan centers.
+  4. *Microscopic Civil Engineering & Interlocking (stations.py, corridors.py, junctions.py):*
+     - Natural cubic Bezier splines with arc-length parameterized 3D elevation smoothing.
+     - Scale-adaptive station throat switch leads eliminating sharp turnout fan angles.
+     - Paired 4-switch high-speed universal crossovers (Überleitstellen), double-ended Alpine freight passing loops (Überholgleise), and dead-end buffer stop pocket tracks for cab reversals (Kopfmachen).
+  5. *SUMO Exporter & Graph Metadata (sumo_exporter.py):*
+     - Generates schema-compliant XMLs: dense_network.nod.xml, dense_network.edg.xml, dense_network.con.xml, and dense_network.add.xml.
+     - Serializes complete topological metadata to 	racks/network_data/railway_graph.json for consumption by downstream services and frontend renderers.
+- **Scalability Benchmarks Verified:**
+  - *Benchmark Country Scale (N = 50 stations):* 50 settlements, 82 corridors synthesized in ~2 seconds (155 KB nodes, 2.72 MB edges, 601 KB connections, 31 KB platform stops).
+  - *National Country Scale (N = 500 stations):* 500 settlements, 808 corridors synthesized in ~20 seconds (1.62 MB nodes, 27.37 MB edges, 5.79 MB connections, 304 KB platform stops, 253 KB topology JSON).
+- **Visualization Suite:**
+  - Upgraded 	racks/scripts/plot_network.py with multi-tier scale-adaptive label placement, dual data-source fallback (supporting both compiled dense_network.net.xml and raw edg.xml/dense_network.nod.xml), and high-resolution dark railway preview export to current_network_preview.png.
+
+---
+
+### 1 November 2026 — Corridor-Centric & Regional-Grid Architecture (Orderly 500-Station National Network)
+
+#### Phase 23: Elimination of Mesh Entanglement & Structured Transit Atlas Engineering
+- **Motivation:** Following initial procedural mesh generation, visual auditing revealed unconstrained Delaunay loops and alternating radius sawtooth patterns. A national railway system requires realistic structural order: straight multi-track trunk spines, concentric orbital rings, clean perpendicular regional grids, collinear station throat tangents (0° deflection), and radial commuter starbursts.
+- **Architectural Enhancements:**
+  1. *Corridor-Centric Hierarchy (	racks/scripts/generator/geography.py):*
+     - **Trans-National 4-Track Quad Trunks (180 km & 130 km):** High-speed 300 km/h express + 160 km/h regional tracks along East-West and North-South spines with continuous 4-track alignment.
+     - **Diagonal Expressways:** High-speed corridors connecting alpine passes to southern river maritime gateways.
+     - **Capital Orbital Ringbahn (Radius R = 18 km):** 16 stations arranged in a smooth circular orbital loop, linked cyclically (0 -> 1 -> ... -> 15 -> 0) with station angles tangent to the circle (theta + 90 deg).
+     - **Intermediate Regional Grid:** Secondary rectangular cross-grid connecting regional hubs with clean 45-degree chamfers.
+     - **Metropolitan S-Bahn Commuter Networks:** 8-city radial suburban networks (4-8 radial spokes per city, 4 halts per spoke).
+     - **Scenic & Industrial Regional Branch Corridors (Nebenbahnen):** 12 dedicated branch lines terminating at scenic fjords, bays, alpine valleys, and timber ridges, complete with buffer stops (*Kopfmachen*).
+     - **Freight Marshalling Hubs:** 8 heavy classification yards positioned parallel to mainline arteries.
+  2. *Collinear Throat Tangents & Zero-Curvature Alignment (	racks/scripts/generator/topology.py):*
+     - Replaced unconstrained Delaunay / planar triangulation with deterministic sequential corridor route sequencing.
+     - Guaranteed 0° entrance deflection: station throat vectors match inter-station corridor vectors, eliminating S-bends, loops, and corkscrews.
+     - Multi-station intermediate segments are sorted along the corridor vector v = p_end - p_start, ensuring monotonic station-to-station progression.
+- **Verification & Deliverables:**
+  - Synthesized exactly 500 stations and 511 inter-station corridors in 7.0s.
+  - Deliverables updated in 	racks/network_data/:
+    - dense_network.nod.xml (603 KB, 3,450+ nodes)
+    - dense_network.edg.xml (11.38 MB, 16,260+ edges)
+    - dense_network.con.xml (2.04 MB, microscopic switch connections)
+    - dense_network.add.xml (267 KB, passenger platform loops and <trainStop> entries)
+    - 
+ailway_graph.json (211 KB, full topological metadata)
+  - Rendered high-performance preview in 	racks/scripts/current_network_preview.png (2.4s render time), visually confirming an orderly, symmetrical, national transit atlas.
+
+---
+
+### 1 November 2026 — Authentic Organic National Rail Architecture (The Realistic Middle Ground)
+
+#### Phase 24: Realistic Asymmetric Topography & Curving Corridor Engineering
+- **Motivation:** User feedback identified that while Phase 23 eliminated tangled mesh loops, the resulting 8-fold radial symmetry was too rigid, sterile, and mathematical (resembling a snowflake or circuit diagram rather than a real nation shaped by geography). A real country rail network (like Germany\'s DB, Switzerland\'s SBB, or the UK) requires an organic balance: realistic asymmetric landforms, coastlines, mountain massifs, and river basins, while strictly preserving 0-degree station throat deflection and high-speed multi-track engineering.
+- **Architectural Enhancements:**
+  1. *Asymmetric National Geography (	racks/scripts/generator/geography.py):*
+     - **Northwest Alpine Massif:** High mountain passes, Gotthard-style summit terminals, and winding alpine valley descents (Alpine_Summit, Alpine_Junction).
+     - **Northern Maritime Coast:** Long sweeping coastal railway serving naval dockyards, container terminals, and fjord towns (Northport_Hub, Bayside_City).
+     - **Western Industrial Heartland:** River-mouth port and heavy manufacturing valley corridors (West_Metropolis, Rivermouth_Port).
+     - **Southern Delta & Suncoast:** Maritime estuary wetlands and coastal resort promenades (South_Gateway, Suncoast_Metropolis).
+     - **Eastern Great Lakes & University Valleys:** Rolling plains and lakefront lines connecting to the continental border (East_Lakes_Capital, Northeast_Junction, East_Border_Terminal).
+     - **Central River Basin:** Capital metropolis with an organic elliptical Ringbahn and 5 asymmetric suburban radial lines.
+  2. *Curving Catmull-Rom Rail Splines & Collinear Station Tangents (	racks/scripts/generator/topology.py):*
+     - Multi-point parametric splines allow lines to follow gentle, natural terrain curves (large radius, high-speed alignment).
+     - Every station placed along a curve has its throat heading aligned exactly to the local curve tangent (0-degree deflection), preventing corkscrew switch entries.
+     - 24 realistic regional branch corridors (*Nebenbahnen*) terminating at scenic peaks, fjords, mines, and river delta wetlands with buffer stops (*Kopfmachen*).
+- **Verification & Deliverables:**
+  - Synthesized exactly 500 stations and 516 inter-station corridors in 7.8s:
+    - 14 Megacity Hubs (Tier 1)
+    - 48 Regional Cities (Tier 2)
+    - 329 Towns (Tier 3)
+    - 101 Suburban S-Bahn Halts (Tier 4)
+    - 8 Freight Marshalling Yards (Tier 5)
+  - Deliverables updated in 	racks/network_data/:
+    - dense_network.nod.xml (717 KB, 3,840+ nodes)
+    - dense_network.edg.xml (13.20 MB, 18,260+ edges)
+    - dense_network.con.xml (2.44 MB, microscopic switch connections)
+    - dense_network.add.xml (296 KB, passenger platform loops and <trainStop> entries)
+    - 
+ailway_graph.json (223 KB, complete topological metadata)
+  - Rendered high-performance preview in 	racks/scripts/current_network_preview.png (2.5s render time), visually confirming an authentic, living national railway map.

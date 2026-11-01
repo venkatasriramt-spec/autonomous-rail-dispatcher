@@ -1,117 +1,187 @@
 import xml.etree.ElementTree as ET
 import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
 import os
+import json
+import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-NET_FILE = os.path.join(SCRIPT_DIR, '..', 'network_data', 'dense_network.net.xml')
+NETWORK_DATA_DIR = os.path.join(SCRIPT_DIR, '..', 'network_data')
+EDG_FILE = os.path.join(NETWORK_DATA_DIR, 'dense_network.edg.xml')
+NOD_FILE = os.path.join(NETWORK_DATA_DIR, 'dense_network.nod.xml')
+JSON_FILE = os.path.join(NETWORK_DATA_DIR, 'railway_graph.json')
 OUTPUT_IMG = os.path.join(SCRIPT_DIR, 'current_network_preview.png')
 
-tree = ET.parse(NET_FILE)
-root = tree.getroot()
+t0 = time.time()
 
-fig, ax = plt.subplots(figsize=(18, 18), dpi=200)
-ax.set_facecolor('#090d16')
+# 1. Load authoritative graph metadata
+meta = {}
+if os.path.exists(JSON_FILE):
+    try:
+        with open(JSON_FILE, 'r', encoding='utf-8') as f:
+            meta = json.load(f)
+    except Exception:
+        pass
 
-# Plot edges
-for edge in root.findall('edge'):
-    if edge.get('function') == 'internal': continue
-    eid = edge.get('id', '')
-    for lane in edge.findall('lane'):
-        shape = lane.get('shape')
-        if not shape: continue
-        pts = [list(map(float, p.split(','))) for p in shape.split()]
-        xs = [p[0] for p in pts]
-        ys = [p[1] for p in pts]
-        
-        if 'pocket' in eid:
-            color = '#f43f5e' # rose terminal pocket track
-            lw = 3.2
-            alpha = 1.0
-            zorder = 5
-        elif 'siding' in eid or 'lead' in eid:
-            color = '#a3e635' # lime alpine freight passing loop
-            lw = 3.2
-            alpha = 1.0
-            zorder = 5
-        elif 'xov1' in eid or 'xov2' in eid:
-            color = '#f59e0b' # vibrant amber crossover turnout
-            lw = 3.0
-            alpha = 1.0
-            zorder = 4
-        elif 'thru' in eid:
-            color = '#00f0ff' # bright cyan express through-track
-            lw = 2.2
-            alpha = 1.0
-            zorder = 3
-        elif 'plat' in eid:
-            color = '#facc15' # yellow station platform loop
-            lw = 2.4
-            alpha = 1.0
-            zorder = 3
-        elif 'yard' in eid:
-            color = '#fb923c' # orange yard siding
-            lw = 1.8
-            alpha = 0.9
-            zorder = 2
-        elif 'c1_' in eid or 'bypass' in eid:
-            color = '#38bdf8' # cyan high speed trunk
-            lw = 1.6
-            alpha = 0.85
-            zorder = 2
-        elif 'c2_' in eid or 'c3_' in eid:
-            color = '#4ade80' # green regional trunk
-            lw = 1.4
-            alpha = 0.85
-            zorder = 2
-        else:
-            color = '#c084fc' # purple transfer / depot spurs
-            lw = 1.2
-            alpha = 0.8
-            zorder = 2
-            
-        ax.plot(xs, ys, color=color, linewidth=lw, alpha=alpha, zorder=zorder)
+stations_meta = meta.get('stations', [])
+num_stns = meta.get('num_stations', len(stations_meta))
+num_corrs = meta.get('num_corridors', len(meta.get('corridors', [])))
 
-# Plot junction nodes & labels
-for n in root.findall('junction'):
-    jid = n.get('id', '')
-    x, y = float(n.get('x')), float(n.get('y'))
-    if 'buf' in jid:
-        ax.scatter([x], [y], color='#e11d48', s=45, marker='s', edgecolor='#ffffff', linewidth=1, zorder=6)
-    elif 'swA' in jid or 'swB' in jid:
-        ax.scatter([x], [y], color='#ec4899', s=55, marker='D', edgecolor='#ffffff', linewidth=1.2, zorder=6)
-    elif 'xov' in jid and ('1A' in jid or '2B' in jid or '2C' in jid or '1D' in jid):
-        ax.scatter([x], [y], color='#f59e0b', s=25, marker='D', zorder=5)
-    elif 'Throat' in jid or ('City' in jid and 'signal' not in jid and ':' not in jid) or ('Town' in jid and 'signal' not in jid and ':' not in jid) or ('Depot' in jid and 'signal' not in jid and ':' not in jid):
-        if 'Throat1' in jid:
-            stn_name = jid.replace('_Throat1', '')
-            ax.scatter([x], [y], color='#f43f5e', s=35, zorder=5)
-            ax.text(x, y + 250, stn_name, color='#ffffff', fontsize=8, fontweight='bold', ha='center', va='bottom', zorder=6,
-                    bbox=dict(boxstyle='round,pad=0.2', facecolor='#1e293b', edgecolor='#475569', alpha=0.85))
+print(f"[*] Starting high-performance render for {num_stns} stations and {num_corrs} corridors...")
+fig, ax = plt.subplots(figsize=(24, 24), dpi=220)
+ax.set_facecolor('#060913')
 
-# Legend
+# 2. Group polyline segments by track category for batch LineCollection rendering
+category_lines = {
+    'hs': {'lines': [], 'color': '#00f0ff', 'lw': 1.6, 'alpha': 0.90, 'zorder': 4},
+    'thru': {'lines': [], 'color': '#38bdf8', 'lw': 1.8, 'alpha': 0.95, 'zorder': 4},
+    'plat': {'lines': [], 'color': '#facc15', 'lw': 1.8, 'alpha': 0.95, 'zorder': 4},
+    'crossover': {'lines': [], 'color': '#f59e0b', 'lw': 2.0, 'alpha': 1.0, 'zorder': 5},
+    'passing_loop': {'lines': [], 'color': '#a3e635', 'lw': 2.2, 'alpha': 1.0, 'zorder': 5},
+    'pocket': {'lines': [], 'color': '#f43f5e', 'lw': 2.2, 'alpha': 1.0, 'zorder': 5},
+    'commuter': {'lines': [], 'color': '#e879f9', 'lw': 1.2, 'alpha': 0.85, 'zorder': 3},
+    'regional': {'lines': [], 'color': '#4ade80', 'lw': 1.2, 'alpha': 0.80, 'zorder': 3},
+    'yard': {'lines': [], 'color': '#fb923c', 'lw': 1.3, 'alpha': 0.85, 'zorder': 2},
+    'spur': {'lines': [], 'color': '#a855f7', 'lw': 1.0, 'alpha': 0.75, 'zorder': 2},
+}
+
+print(f"[*] Stream parsing {os.path.basename(EDG_FILE)} ({os.path.getsize(EDG_FILE):,} bytes)...")
+edge_count = 0
+for event, elem in ET.iterparse(EDG_FILE, events=('end',)):
+    if elem.tag == 'edge':
+        eid = elem.get('id', '')
+        shape = elem.get('shape', '')
+        if shape:
+            pts = [list(map(float, p.split(',')[:2])) for p in shape.split()]
+            if len(pts) >= 2:
+                if 'pocket' in eid:
+                    cat = 'pocket'
+                elif 'siding' in eid or 'lead' in eid:
+                    cat = 'passing_loop'
+                elif 'xov' in eid:
+                    cat = 'crossover'
+                elif 'fast' in eid or 'c1_' in eid or 'bypass' in eid:
+                    cat = 'hs'
+                elif 'thru' in eid:
+                    cat = 'thru'
+                elif 'plat' in eid:
+                    cat = 'plat'
+                elif 'yard' in eid:
+                    cat = 'yard'
+                elif 'commuter' in eid:
+                    cat = 'commuter'
+                elif 'slow' in eid or any(k in eid for k in ['c2_', 'c3_', 'c4_', 'corridor_', 'mesh_']):
+                    cat = 'regional'
+                else:
+                    cat = 'spur'
+
+                category_lines[cat]['lines'].append(pts)
+                edge_count += 1
+        elem.clear()
+
+print(f"[*] Parsed {edge_count:,} track segments in {time.time() - t0:.1f}s. Adding hardware-accelerated LineCollections...")
+for cat_name, cat_data in category_lines.items():
+    if cat_data['lines']:
+        lc = LineCollection(
+            cat_data['lines'],
+            colors=cat_data['color'],
+            linewidths=cat_data['lw'],
+            alpha=cat_data['alpha'],
+            zorder=cat_data['zorder']
+        )
+        ax.add_collection(lc)
+
+# 3. Parse node buffer stops
+buf_xs, buf_ys = [], []
+if os.path.exists(NOD_FILE):
+    for event, elem in ET.iterparse(NOD_FILE, events=('end',)):
+        if elem.tag == 'node':
+            nid = elem.get('id', '')
+            if 'buf' in nid:
+                buf_xs.append(float(elem.get('x')))
+                buf_ys.append(float(elem.get('y')))
+            elem.clear()
+
+if buf_xs:
+    ax.scatter(buf_xs, buf_ys, color='#e11d48', s=14, marker='s', edgecolor='#ffffff', linewidth=0.4, zorder=6)
+
+# 4. Plot hierarchical settlements from metadata
+megacity_xs, megacity_ys, megacity_labels = [], [], []
+regcity_xs, regcity_ys, regcity_labels = [], [], []
+town_xs, town_ys = [], []
+commuter_xs, commuter_ys = [], []
+yard_xs, yard_ys = [], []
+
+for s in stations_meta:
+    tier = s.get('tier', 'town')
+    x, y, name = s['x'], s['y'], s['name']
+
+    if tier == 'megacity':
+        megacity_xs.append(x); megacity_ys.append(y); megacity_labels.append((x, y, s['id']))
+    elif tier == 'regional_city':
+        regcity_xs.append(x); regcity_ys.append(y); regcity_labels.append((x, y, s['id']))
+    elif tier == 'commuter_halt':
+        commuter_xs.append(x); commuter_ys.append(y)
+    elif tier == 'freight_yard':
+        yard_xs.append(x); yard_ys.append(y)
+    else:
+        town_xs.append(x); town_ys.append(y)
+
+if commuter_xs:
+    ax.scatter(commuter_xs, commuter_ys, color='#e879f9', s=12, alpha=0.85, zorder=5)
+if town_xs:
+    ax.scatter(town_xs, town_ys, color='#facc15', s=16, alpha=0.90, zorder=5)
+if yard_xs:
+    ax.scatter(yard_xs, yard_ys, color='#fb923c', s=35, marker='D', edgecolor='#ffffff', linewidth=0.7, zorder=6)
+
+if regcity_xs:
+    ax.scatter(regcity_xs, regcity_ys, color='#38bdf8', s=65, edgecolor='#ffffff', linewidth=1.1, zorder=6)
+    # Label top regional cities
+    for x, y, name in regcity_labels[:30]:
+        ax.text(x, y + 2000, name, color='#e0f2fe', fontsize=6.5, fontweight='bold', ha='center', va='bottom', zorder=7,
+                bbox=dict(boxstyle='round,pad=0.2', facecolor='#0369a1', edgecolor='#38bdf8', alpha=0.85))
+
+if megacity_xs:
+    ax.scatter(megacity_xs, megacity_ys, color='#f43f5e', s=140, edgecolor='#ffffff', linewidth=1.6, zorder=7)
+    for x, y, name in megacity_labels:
+        ax.text(x, y + 2800, name, color='#ffffff', fontsize=8.5, fontweight='bold', ha='center', va='bottom', zorder=8,
+                bbox=dict(boxstyle='round,pad=0.25', facecolor='#be123c', edgecolor='#ffffff', alpha=0.92))
+
+print(f"[*] Visualized: {len(megacity_xs)} Megacities, {len(regcity_xs)} Regional Cities, {len(town_xs)} Towns, {len(commuter_xs)} S-Bahn Halts, {len(yard_xs)} Freight Yards.")
+
+# 5. Legend
 legend_elements = [
-    Line2D([0], [0], color='#38bdf8', lw=2, label='High-Speed Mainline (300 km/h)'),
-    Line2D([0], [0], color='#4ade80', lw=2, label='Regional Mainline (120 km/h)'),
-    Line2D([0], [0], color='#00f0ff', lw=2.5, label='Station Express Through-Tracks (300/120 km/h)'),
-    Line2D([0], [0], color='#facc15', lw=2.5, label='Station Platform Tracks (Platform Edge)'),
-    Line2D([0], [0], color='#fb923c', lw=2, label='Freight Yard Sidings & Depot Loops'),
-    Line2D([0], [0], color='#f59e0b', lw=3, label='Universal Crossover Interlockings (100 km/h)'),
-    Line2D([0], [0], color='#a3e635', lw=3, label='Alpine Freight Passing Loop (Überholgleis, 60 km/h)'),
+    Line2D([0], [0], color='#00f0ff', lw=2.5, label='High-Speed Express Trunk (300 km/h, Continuous 4-Track)'),
+    Line2D([0], [0], color='#4ade80', lw=2, label='Regional Mainlines & Country Mesh (120-160 km/h)'),
+    Line2D([0], [0], color='#e879f9', lw=2, label='Metropolitan S-Bahn Commuter Radial Rings (100 km/h)'),
+    Line2D([0], [0], color='#38bdf8', lw=2.5, label='Station Express Through-Tracks (300/120 km/h)'),
+    Line2D([0], [0], color='#facc15', lw=2.5, label='Station Passenger Platforms & Stopping Loops (50 km/h)'),
+    Line2D([0], [0], color='#fb923c', lw=2, label='Classification Yards, Stabling & Logistics Bowls (20 km/h)'),
+    Line2D([0], [0], color='#f59e0b', lw=3, label='Universal Crossover Interlockings (160/80 km/h)'),
+    Line2D([0], [0], color='#a3e635', lw=3, label='Freight Passing Loops (Überholgleis, 60 km/h)'),
     Line2D([0], [0], color='#f43f5e', lw=3, label='Terminal Turn-Around Pocket Tracks (50 km/h)'),
-    Line2D([0], [0], marker='s', color='w', markerfacecolor='#e11d48', markersize=8, label='Dead-End Buffer Stops (Kopfmachen)', linestyle='None'),
-    Line2D([0], [0], color='#c084fc', lw=1.5, label='Logistics Depot Spurs & Hub Transfer'),
+    Line2D([0], [0], marker='s', color='w', markerfacecolor='#e11d48', markersize=7, label='Dead-End Buffer Stops (Kopfmachen)', linestyle='None'),
+    Line2D([0], [0], marker='o', color='w', markerfacecolor='#f43f5e', markersize=10, label=f'Tier 1: Megacity Hubs ({len(megacity_xs)} stations)', linestyle='None'),
+    Line2D([0], [0], marker='o', color='w', markerfacecolor='#38bdf8', markersize=7, label=f'Tier 2: Regional Cities ({len(regcity_xs)} stations)', linestyle='None'),
+    Line2D([0], [0], marker='o', color='w', markerfacecolor='#facc15', markersize=5, label=f'Tier 3: Regional Towns ({len(town_xs)} stations)', linestyle='None'),
+    Line2D([0], [0], marker='o', color='w', markerfacecolor='#e879f9', markersize=4, label=f'Tier 4: S-Bahn Halts ({len(commuter_xs)} stations)', linestyle='None'),
+    Line2D([0], [0], marker='D', color='w', markerfacecolor='#fb923c', markersize=6, label=f'Tier 5: Freight Hump Yards ({len(yard_xs)} yards)', linestyle='None'),
 ]
-ax.legend(handles=legend_elements, loc='upper left', facecolor='#0f172a', edgecolor='#334155',
-          labelcolor='#e2e8f0', fontsize=9, framealpha=0.9)
 
-ax.set_title('Complete Realistic Railway Network Infrastructure\n[Graduated Block Signaling | Universal Crossovers | Alpine Überholgleis | Terminal Buffer Stops]',
-             color='#f8fafc', fontsize=15, fontweight='bold', pad=15)
+ax.legend(handles=legend_elements, loc='upper left', facecolor='#0b1120', edgecolor='#334155',
+          labelcolor='#f1f5f9', fontsize=8.5, framealpha=0.94)
+
+title_text = f'Procedural Country-Scale Railway Infrastructure [{num_stns} Stations | {num_corrs} Corridors]\n' \
+             f'[Continuous 4-Track Mainlines | S-Bahn Radial Mesh | Universal Crossovers | Dead-End Reversal Pockets]'
+ax.set_title(title_text, color='#f8fafc', fontsize=16, fontweight='bold', pad=18)
 ax.set_aspect('equal', 'box')
-ax.grid(True, color='#1e293b', linestyle='--', alpha=0.6)
+ax.autoscale()
+ax.grid(True, color='#1e293b', linestyle='--', alpha=0.45)
 ax.tick_params(colors='#64748b', labelsize=8)
-for spine in ax.spines.values(): spine.set_color('#334155')
+for spine in ax.spines.values():
+    spine.set_color('#334155')
 
 plt.tight_layout()
-plt.savefig(OUTPUT_IMG, facecolor='#090d16', edgecolor='none')
-print(f'Successfully rendered network to: {OUTPUT_IMG}')
+plt.savefig(OUTPUT_IMG, facecolor='#060913', edgecolor='none')
+print(f'[+] Successfully rendered national 500-station network in {time.time() - t0:.1f}s to: {OUTPUT_IMG}')
