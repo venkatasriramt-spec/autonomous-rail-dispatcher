@@ -77,6 +77,7 @@ class GeneratorConfig:
     """Master procedural network generation configuration."""
     num_stations: int = 50
     seed: int = 42
+    preserve_historic_core: bool = True
     
     # World bounding extents (meters). Dynamically scales with station count if auto_scale=True.
     auto_scale_bounds: bool = True

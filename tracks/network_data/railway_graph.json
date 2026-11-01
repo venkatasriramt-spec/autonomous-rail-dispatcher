@@ -1,6 +1,6 @@
 {
   "num_stations": 500,
-  "num_corridors": 516,
+  "num_corridors": 511,
   "stations": [
     {
       "id": "Capital_Central_EW",
@@ -162,7 +162,7 @@
       "tier": "town",
       "x": -85324.4,
       "y": -27986.6,
-      "z": 38.3,
+      "z": 4.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -173,42 +173,9 @@
       "tier": "regional_city",
       "x": -82648.8,
       "y": -23973.2,
-      "z": 36.7,
+      "z": 7.3,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_Port_To_WestMetro_3",
-      "name": "EW_Port_To_WestMetro Station 3",
-      "tier": "town",
-      "x": -79973.2,
-      "y": -19959.9,
-      "z": 35.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_Port_To_WestMetro_4",
-      "name": "EW_Port_To_WestMetro Station 4",
-      "tier": "town",
-      "x": -77351.2,
-      "y": -16026.8,
-      "z": 33.3,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_Port_To_WestMetro_5",
-      "name": "EW_Port_To_WestMetro Station 5",
-      "tier": "town",
-      "x": -74675.6,
-      "y": -12013.4,
-      "z": 31.7,
-      "platforms": 2,
-      "yards": 1,
       "thru_tracks": 2
     },
     {
@@ -217,51 +184,7 @@
       "tier": "town",
       "x": -68839.3,
       "y": -7802.5,
-      "z": 29.2,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_2",
-      "name": "EW_WestMain Station 2",
-      "tier": "town",
-      "x": -64513.4,
-      "y": -7532.1,
-      "z": 28.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_3",
-      "name": "EW_WestMain Station 3",
-      "tier": "town",
-      "x": -59371.9,
-      "y": -7210.7,
-      "z": 26.6,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_4",
-      "name": "EW_WestMain Station 4",
-      "tier": "town",
-      "x": -53764.2,
-      "y": -6860.3,
-      "z": 25.2,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_5",
-      "name": "EW_WestMain Station 5",
-      "tier": "town",
-      "x": -48040.1,
-      "y": -6502.5,
-      "z": 23.6,
+      "z": 17.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -272,75 +195,9 @@
       "tier": "regional_city",
       "x": -42548.9,
       "y": -6159.3,
-      "z": 22.2,
+      "z": 15.2,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_7",
-      "name": "EW_WestMain Station 7",
-      "tier": "town",
-      "x": -37451.1,
-      "y": -5840.7,
-      "z": 20.8,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_8",
-      "name": "EW_WestMain Station 8",
-      "tier": "town",
-      "x": -31959.9,
-      "y": -5497.5,
-      "z": 19.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_9",
-      "name": "EW_WestMain Station 9",
-      "tier": "town",
-      "x": -26235.8,
-      "y": -5139.7,
-      "z": 17.8,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_10",
-      "name": "EW_WestMain Station 10",
-      "tier": "town",
-      "x": -20628.1,
-      "y": -4789.3,
-      "z": 16.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_11",
-      "name": "EW_WestMain Station 11",
-      "tier": "town",
-      "x": -15486.6,
-      "y": -4467.9,
-      "z": 15.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_12",
-      "name": "EW_WestMain Station 12",
-      "tier": "town",
-      "x": -11160.7,
-      "y": -4197.5,
-      "z": 13.8,
-      "platforms": 2,
-      "yards": 1,
       "thru_tracks": 2
     },
     {
@@ -349,51 +206,7 @@
       "tier": "town",
       "x": -4246.7,
       "y": -3209.8,
-      "z": 11.9,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_2",
-      "name": "EW_EastMain Station 2",
-      "tier": "town",
-      "x": 890.3,
-      "y": -2128.4,
-      "z": 10.8,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_3",
-      "name": "EW_EastMain Station 3",
-      "tier": "town",
-      "x": 6995.9,
-      "y": -843.0,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_4",
-      "name": "EW_EastMain Station 4",
-      "tier": "town",
-      "x": 13655.0,
-      "y": 558.9,
-      "z": 13.6,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_5",
-      "name": "EW_EastMain Station 5",
-      "tier": "town",
-      "x": 20452.4,
-      "y": 1990.0,
-      "z": 15.6,
+      "z": 12.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -404,75 +217,9 @@
       "tier": "regional_city",
       "x": 26973.1,
       "y": 3362.8,
-      "z": 17.6,
+      "z": 16.6,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_7",
-      "name": "EW_EastMain Station 7",
-      "tier": "town",
-      "x": 33026.9,
-      "y": 4637.2,
-      "z": 19.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_8",
-      "name": "EW_EastMain Station 8",
-      "tier": "town",
-      "x": 39547.6,
-      "y": 6010.0,
-      "z": 21.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_9",
-      "name": "EW_EastMain Station 9",
-      "tier": "town",
-      "x": 46345.0,
-      "y": 7441.1,
-      "z": 23.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_10",
-      "name": "EW_EastMain Station 10",
-      "tier": "town",
-      "x": 53004.1,
-      "y": 8843.0,
-      "z": 25.5,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_11",
-      "name": "EW_EastMain Station 11",
-      "tier": "town",
-      "x": 59109.7,
-      "y": 10128.4,
-      "z": 27.3,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_12",
-      "name": "EW_EastMain Station 12",
-      "tier": "town",
-      "x": 64246.7,
-      "y": 11209.8,
-      "z": 28.9,
-      "platforms": 2,
-      "yards": 1,
       "thru_tracks": 2
     },
     {
@@ -481,7 +228,7 @@
       "tier": "town",
       "x": 72013.4,
       "y": 13672.2,
-      "z": 31.4,
+      "z": 20.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -492,42 +239,9 @@
       "tier": "regional_city",
       "x": 76026.8,
       "y": 15344.5,
-      "z": 32.8,
+      "z": 18.7,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastBorder_3",
-      "name": "EW_EastBorder Station 3",
-      "tier": "town",
-      "x": 80040.1,
-      "y": 17016.7,
-      "z": 34.3,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastBorder_4",
-      "name": "EW_EastBorder Station 4",
-      "tier": "town",
-      "x": 83973.2,
-      "y": 18655.5,
-      "z": 35.7,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastBorder_5",
-      "name": "EW_EastBorder Station 5",
-      "tier": "town",
-      "x": 87986.6,
-      "y": 20327.8,
-      "z": 37.1,
-      "platforms": 2,
-      "yards": 1,
       "thru_tracks": 2
     },
     {
@@ -536,51 +250,7 @@
       "tier": "town",
       "x": 11215.5,
       "y": 68194.7,
-      "z": 29.9,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_2",
-      "name": "NS_NorthMain Station 2",
-      "tier": "town",
-      "x": 10173.5,
-      "y": 62978.6,
-      "z": 28.3,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_3",
-      "name": "NS_NorthMain Station 3",
-      "tier": "town",
-      "x": 8922.8,
-      "y": 56780.7,
-      "z": 26.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_4",
-      "name": "NS_NorthMain Station 4",
-      "tier": "town",
-      "x": 7512.6,
-      "y": 50029.6,
-      "z": 24.4,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_5",
-      "name": "NS_NorthMain Station 5",
-      "tier": "town",
-      "x": 5991.8,
-      "y": 43154.1,
-      "z": 22.3,
+      "z": 5.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -591,75 +261,9 @@
       "tier": "regional_city",
       "x": 4409.5,
       "y": 36583.1,
-      "z": 20.2,
+      "z": 14.2,
       "platforms": 4,
       "yards": 2,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_7",
-      "name": "NS_NorthMain Station 7",
-      "tier": "town",
-      "x": 2786.3,
-      "y": 30575.2,
-      "z": 18.3,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_8",
-      "name": "NS_NorthMain Station 8",
-      "tier": "town",
-      "x": 884.0,
-      "y": 24091.3,
-      "z": 16.2,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_9",
-      "name": "NS_NorthMain Station 9",
-      "tier": "town",
-      "x": -1185.1,
-      "y": 17361.2,
-      "z": 14.6,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_10",
-      "name": "NS_NorthMain Station 10",
-      "tier": "town",
-      "x": -3264.6,
-      "y": 10785.9,
-      "z": 13.5,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_11",
-      "name": "NS_NorthMain Station 11",
-      "tier": "town",
-      "x": -5197.9,
-      "y": 4766.6,
-      "z": 12.5,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_12",
-      "name": "NS_NorthMain Station 12",
-      "tier": "town",
-      "x": -6828.5,
-      "y": -295.7,
-      "z": 11.8,
-      "platforms": 2,
-      "yards": 1,
       "thru_tracks": 2
     },
     {
@@ -668,29 +272,7 @@
       "tier": "town",
       "x": -8191.0,
       "y": -7456.9,
-      "z": 13.9,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_SouthMain_2",
-      "name": "NS_SouthMain Station 2",
-      "tier": "town",
-      "x": -8451.4,
-      "y": -12188.0,
-      "z": 15.2,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_SouthMain_3",
-      "name": "NS_SouthMain Station 3",
-      "tier": "town",
-      "x": -8761.2,
-      "y": -17811.8,
-      "z": 16.6,
+      "z": 24.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -701,7 +283,7 @@
       "tier": "town",
       "x": -9100.2,
       "y": -23946.7,
-      "z": 18.3,
+      "z": 18.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -712,7 +294,7 @@
       "tier": "town",
       "x": -9448.3,
       "y": -30211.1,
-      "z": 19.9,
+      "z": 17.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -723,7 +305,7 @@
       "tier": "regional_city",
       "x": -9785.6,
       "y": -36223.5,
-      "z": 21.5,
+      "z": 15.4,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -734,7 +316,7 @@
       "tier": "town",
       "x": -10102.1,
       "y": -41780.6,
-      "z": 23.0,
+      "z": 13.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -745,7 +327,7 @@
       "tier": "town",
       "x": -10450.8,
       "y": -47793.6,
-      "z": 24.6,
+      "z": 11.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -756,7 +338,7 @@
       "tier": "town",
       "x": -10818.3,
       "y": -54057.7,
-      "z": 26.2,
+      "z": 10.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -767,7 +349,7 @@
       "tier": "town",
       "x": -11180.8,
       "y": -60191.6,
-      "z": 27.8,
+      "z": 8.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -778,7 +360,7 @@
       "tier": "town",
       "x": -11514.4,
       "y": -65814.1,
-      "z": 29.3,
+      "z": 6.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -789,7 +371,7 @@
       "tier": "town",
       "x": -11795.5,
       "y": -70544.0,
-      "z": 30.6,
+      "z": 4.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -800,7 +382,7 @@
       "tier": "town",
       "x": -71822.7,
       "y": 64655.5,
-      "z": 44.1,
+      "z": 135.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -811,7 +393,7 @@
       "tier": "regional_city",
       "x": -68645.5,
       "y": 61311.0,
-      "z": 42.5,
+      "z": 125.0,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -822,7 +404,7 @@
       "tier": "town",
       "x": -65468.2,
       "y": 57966.6,
-      "z": 40.9,
+      "z": 115.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -833,7 +415,7 @@
       "tier": "town",
       "x": -62354.5,
       "y": 54689.0,
-      "z": 39.3,
+      "z": 105.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -844,7 +426,7 @@
       "tier": "town",
       "x": -59177.3,
       "y": 51344.5,
-      "z": 37.6,
+      "z": 95.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -855,7 +437,7 @@
       "tier": "town",
       "x": -52882.7,
       "y": 44303.2,
-      "z": 34.3,
+      "z": 77.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -866,7 +448,7 @@
       "tier": "town",
       "x": -48498.4,
       "y": 39065.6,
-      "z": 31.9,
+      "z": 70.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -877,7 +459,7 @@
       "tier": "town",
       "x": -43362.2,
       "y": 32974.0,
-      "z": 29.1,
+      "z": 63.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -888,7 +470,7 @@
       "tier": "regional_city",
       "x": -37989.1,
       "y": 26714.9,
-      "z": 26.2,
+      "z": 55.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -899,7 +481,7 @@
       "tier": "town",
       "x": -32894.1,
       "y": 20975.2,
-      "z": 23.5,
+      "z": 48.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -910,7 +492,7 @@
       "tier": "town",
       "x": -27832.1,
       "y": 15604.0,
-      "z": 20.9,
+      "z": 41.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -921,7 +503,7 @@
       "tier": "town",
       "x": -22030.6,
       "y": 9737.2,
-      "z": 17.9,
+      "z": 33.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -932,7 +514,7 @@
       "tier": "town",
       "x": -16351.1,
       "y": 4147.3,
-      "z": 15.1,
+      "z": 26.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -943,7 +525,7 @@
       "tier": "town",
       "x": -11454.0,
       "y": -615.3,
-      "z": 13.0,
+      "z": 19.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -954,7 +536,7 @@
       "tier": "town",
       "x": -4532.8,
       "y": -5306.4,
-      "z": 12.5,
+      "z": 12.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -965,7 +547,7 @@
       "tier": "town",
       "x": 369.7,
       "y": -7136.8,
-      "z": 11.9,
+      "z": 12.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -976,7 +558,7 @@
       "tier": "town",
       "x": 6080.7,
       "y": -9289.9,
-      "z": 13.8,
+      "z": 12.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -987,7 +569,7 @@
       "tier": "regional_city",
       "x": 11973.3,
       "y": -11564.0,
-      "z": 15.9,
+      "z": 12.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -998,7 +580,7 @@
       "tier": "town",
       "x": 17420.4,
       "y": -13757.8,
-      "z": 17.8,
+      "z": 13.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1009,7 +591,7 @@
       "tier": "town",
       "x": 22627.5,
       "y": -16006.7,
-      "z": 19.7,
+      "z": 13.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1020,7 +602,7 @@
       "tier": "town",
       "x": 28379.2,
       "y": -18617.3,
-      "z": 21.7,
+      "z": 13.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1031,7 +613,7 @@
       "tier": "town",
       "x": 33910.9,
       "y": -21196.7,
-      "z": 23.8,
+      "z": 13.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1042,7 +624,7 @@
       "tier": "town",
       "x": 38644.1,
       "y": -23429.5,
-      "z": 25.5,
+      "z": 13.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1053,7 +635,7 @@
       "tier": "town",
       "x": 43311.2,
       "y": -27146.3,
-      "z": 27.6,
+      "z": 13.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1064,7 +646,7 @@
       "tier": "town",
       "x": 45188.1,
       "y": -30165.4,
-      "z": 28.8,
+      "z": 12.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1075,7 +657,7 @@
       "tier": "town",
       "x": 47355.1,
       "y": -33702.6,
-      "z": 30.3,
+      "z": 11.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1086,7 +668,7 @@
       "tier": "regional_city",
       "x": 49536.3,
       "y": -37403.4,
-      "z": 31.7,
+      "z": 10.4,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1097,7 +679,7 @@
       "tier": "town",
       "x": 51455.9,
       "y": -40913.1,
-      "z": 33.1,
+      "z": 9.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1108,7 +690,7 @@
       "tier": "town",
       "x": 53062.7,
       "y": -44344.5,
-      "z": 34.4,
+      "z": 8.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1119,7 +701,7 @@
       "tier": "town",
       "x": 54645.6,
       "y": -48340.3,
-      "z": 35.7,
+      "z": 7.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1130,7 +712,7 @@
       "tier": "town",
       "x": 56036.5,
       "y": -52251.1,
-      "z": 37.1,
+      "z": 6.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1141,7 +723,7 @@
       "tier": "town",
       "x": 57174.8,
       "y": -55622.5,
-      "z": 38.2,
+      "z": 5.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1152,7 +734,7 @@
       "tier": "town",
       "x": -53619.3,
       "y": 50550.9,
-      "z": 36.0,
+      "z": 72.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1163,7 +745,7 @@
       "tier": "regional_city",
       "x": -50195.7,
       "y": 54171.5,
-      "z": 36.1,
+      "z": 59.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1174,7 +756,7 @@
       "tier": "town",
       "x": -46576.3,
       "y": 57544.2,
-      "z": 36.0,
+      "z": 46.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1185,7 +767,7 @@
       "tier": "town",
       "x": -42579.3,
       "y": 60197.7,
-      "z": 35.7,
+      "z": 33.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1196,7 +778,7 @@
       "tier": "town",
       "x": -38144.3,
       "y": 62470.4,
-      "z": 35.2,
+      "z": 20.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1207,7 +789,7 @@
       "tier": "town",
       "x": -31836.9,
       "y": 64805.6,
-      "z": 34.2,
+      "z": 7.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1218,7 +800,7 @@
       "tier": "town",
       "x": -27374.7,
       "y": 65973.2,
-      "z": 33.3,
+      "z": 7.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1229,7 +811,7 @@
       "tier": "town",
       "x": -22158.8,
       "y": 67308.1,
-      "z": 32.4,
+      "z": 6.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1240,7 +822,7 @@
       "tier": "regional_city",
       "x": -16734.4,
       "y": 68615.5,
-      "z": 31.3,
+      "z": 6.4,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1251,7 +833,7 @@
       "tier": "town",
       "x": -11646.9,
       "y": 69700.7,
-      "z": 30.3,
+      "z": 6.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1262,7 +844,7 @@
       "tier": "town",
       "x": -6791.2,
       "y": 70476.6,
-      "z": 29.3,
+      "z": 5.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1273,7 +855,7 @@
       "tier": "town",
       "x": -1236.1,
       "y": 71072.4,
-      "z": 28.1,
+      "z": 5.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1284,7 +866,7 @@
       "tier": "town",
       "x": 4136.3,
       "y": 71483.9,
-      "z": 28.9,
+      "z": 4.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1295,7 +877,7 @@
       "tier": "town",
       "x": 8742.8,
       "y": 71772.7,
-      "z": 30.1,
+      "z": 4.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1306,7 +888,7 @@
       "tier": "town",
       "x": 14816.4,
       "y": 70721.9,
-      "z": 31.4,
+      "z": 7.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1317,7 +899,7 @@
       "tier": "town",
       "x": 18833.6,
       "y": 68972.0,
-      "z": 32.0,
+      "z": 10.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1328,7 +910,7 @@
       "tier": "town",
       "x": 23459.2,
       "y": 66849.0,
-      "z": 32.6,
+      "z": 13.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1339,7 +921,7 @@
       "tier": "regional_city",
       "x": 28101.0,
       "y": 64451.6,
-      "z": 33.1,
+      "z": 16.4,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1350,7 +932,7 @@
       "tier": "town",
       "x": 32166.3,
       "y": 61879.0,
-      "z": 33.5,
+      "z": 19.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1361,7 +943,7 @@
       "tier": "town",
       "x": 35750.8,
       "y": 58892.5,
-      "z": 33.7,
+      "z": 22.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1372,7 +954,7 @@
       "tier": "town",
       "x": 39484.2,
       "y": 55234.8,
-      "z": 33.7,
+      "z": 25.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1383,7 +965,7 @@
       "tier": "town",
       "x": 42960.8,
       "y": 51517.6,
-      "z": 33.6,
+      "z": 28.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1394,7 +976,7 @@
       "tier": "town",
       "x": 45894.6,
       "y": 48264.7,
-      "z": 33.5,
+      "z": 31.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1405,7 +987,7 @@
       "tier": "town",
       "x": -57396.9,
       "y": 44263.1,
-      "z": 35.4,
+      "z": 78.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1416,7 +998,7 @@
       "tier": "town",
       "x": -59404.0,
       "y": 38995.5,
-      "z": 34.6,
+      "z": 71.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1427,7 +1009,7 @@
       "tier": "town",
       "x": -61700.3,
       "y": 32839.1,
-      "z": 33.6,
+      "z": 64.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1438,7 +1020,7 @@
       "tier": "regional_city",
       "x": -63964.8,
       "y": 26435.8,
-      "z": 32.6,
+      "z": 58.2,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1449,7 +1031,7 @@
       "tier": "town",
       "x": -65876.7,
       "y": 20427.6,
-      "z": 31.6,
+      "z": 51.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1460,7 +1042,7 @@
       "tier": "town",
       "x": -67416.5,
       "y": 14526.0,
-      "z": 30.5,
+      "z": 44.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1471,7 +1053,7 @@
       "tier": "town",
       "x": -68884.7,
       "y": 7896.0,
-      "z": 29.2,
+      "z": 38.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1482,7 +1064,7 @@
       "tier": "town",
       "x": -70172.2,
       "y": 1452.7,
-      "z": 27.9,
+      "z": 31.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1493,7 +1075,7 @@
       "tier": "town",
       "x": -71227.7,
       "y": -4085.5,
-      "z": 28.8,
+      "z": 24.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1504,7 +1086,7 @@
       "tier": "town",
       "x": -73931.2,
       "y": -14144.1,
-      "z": 32.0,
+      "z": 16.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1515,7 +1097,7 @@
       "tier": "town",
       "x": -76863.8,
       "y": -23013.5,
-      "z": 35.0,
+      "z": 15.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1526,7 +1108,7 @@
       "tier": "town",
       "x": -78803.1,
       "y": -32513.9,
-      "z": 37.8,
+      "z": 14.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1537,7 +1119,7 @@
       "tier": "town",
       "x": -77780.1,
       "y": -40512.4,
-      "z": 39.6,
+      "z": 13.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1548,7 +1130,7 @@
       "tier": "town",
       "x": -73569.5,
       "y": -46495.9,
-      "z": 40.0,
+      "z": 12.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1559,7 +1141,7 @@
       "tier": "regional_city",
       "x": -67190.4,
       "y": -51934.9,
-      "z": 39.8,
+      "z": 11.1,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1570,7 +1152,7 @@
       "tier": "town",
       "x": -59557.4,
       "y": -56829.4,
-      "z": 39.1,
+      "z": 9.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1581,7 +1163,7 @@
       "tier": "town",
       "x": -51585.4,
       "y": -61179.5,
-      "z": 38.2,
+      "z": 8.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1592,7 +1174,7 @@
       "tier": "town",
       "x": -43833.8,
       "y": -64706.8,
-      "z": 37.1,
+      "z": 7.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1603,7 +1185,7 @@
       "tier": "town",
       "x": -34835.8,
       "y": -67752.7,
-      "z": 35.6,
+      "z": 6.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1614,7 +1196,7 @@
       "tier": "town",
       "x": -25660.5,
       "y": -70353.1,
-      "z": 34.0,
+      "z": 5.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1625,7 +1207,7 @@
       "tier": "town",
       "x": -17613.5,
       "y": -72453.7,
-      "z": 32.5,
+      "z": 4.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1636,7 +1218,7 @@
       "tier": "town",
       "x": 49687.0,
       "y": 43867.1,
-      "z": 33.4,
+      "z": 33.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1647,7 +1229,7 @@
       "tier": "town",
       "x": 52105.4,
       "y": 40876.2,
-      "z": 33.2,
+      "z": 32.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1658,7 +1240,7 @@
       "tier": "town",
       "x": 54876.0,
       "y": 37358.9,
-      "z": 33.1,
+      "z": 31.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1669,7 +1251,7 @@
       "tier": "regional_city",
       "x": 57619.7,
       "y": 33646.9,
-      "z": 32.8,
+      "z": 29.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1680,7 +1262,7 @@
       "tier": "town",
       "x": 59957.4,
       "y": 30072.2,
-      "z": 32.5,
+      "z": 28.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1691,7 +1273,7 @@
       "tier": "town",
       "x": 61897.7,
       "y": 26418.1,
-      "z": 32.1,
+      "z": 27.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1702,7 +1284,7 @@
       "tier": "town",
       "x": 63812.0,
       "y": 22219.2,
-      "z": 31.5,
+      "z": 25.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1713,7 +1295,7 @@
       "tier": "town",
       "x": 65533.3,
       "y": 18085.8,
-      "z": 30.9,
+      "z": 24.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1724,7 +1306,7 @@
       "tier": "town",
       "x": 66962.4,
       "y": 14514.1,
-      "z": 30.4,
+      "z": 23.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1735,7 +1317,7 @@
       "tier": "town",
       "x": 66448.1,
       "y": 9316.5,
-      "z": 28.9,
+      "z": 21.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1746,7 +1328,7 @@
       "tier": "town",
       "x": 64281.7,
       "y": 5508.9,
-      "z": 27.4,
+      "z": 20.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1757,7 +1339,7 @@
       "tier": "town",
       "x": 61723.6,
       "y": 1089.4,
-      "z": 25.7,
+      "z": 19.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1768,7 +1350,7 @@
       "tier": "regional_city",
       "x": 58996.3,
       "y": -3429.7,
-      "z": 25.6,
+      "z": 18.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1779,7 +1361,7 @@
       "tier": "town",
       "x": 56322.7,
       "y": -7536.4,
-      "z": 26.0,
+      "z": 18.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1790,7 +1372,7 @@
       "tier": "town",
       "x": 53513.6,
       "y": -11341.0,
-      "z": 26.2,
+      "z": 17.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1801,7 +1383,7 @@
       "tier": "town",
       "x": 50195.9,
       "y": -15444.2,
-      "z": 26.4,
+      "z": 16.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1812,7 +1394,7 @@
       "tier": "town",
       "x": 46888.9,
       "y": -19335.4,
-      "z": 26.6,
+      "z": 15.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1823,7 +1405,7 @@
       "tier": "town",
       "x": 44015.9,
       "y": -22644.1,
-      "z": 26.7,
+      "z": 14.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1834,7 +1416,7 @@
       "tier": "town",
       "x": -7154.0,
       "y": -73207.8,
-      "z": 30.1,
+      "z": 3.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1845,7 +1427,7 @@
       "tier": "town",
       "x": -302.8,
       "y": -72121.1,
-      "z": 28.1,
+      "z": 3.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1856,7 +1438,7 @@
       "tier": "town",
       "x": 7678.4,
       "y": -70794.7,
-      "z": 29.6,
+      "z": 3.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1867,7 +1449,7 @@
       "tier": "regional_city",
       "x": 15914.1,
       "y": -69283.3,
-      "z": 31.3,
+      "z": 3.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1878,7 +1460,7 @@
       "tier": "town",
       "x": 23474.3,
       "y": -67655.7,
-      "z": 32.8,
+      "z": 4.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1889,7 +1471,7 @@
       "tier": "town",
       "x": 30786.5,
       "y": -65793.2,
-      "z": 34.1,
+      "z": 4.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1900,7 +1482,7 @@
       "tier": "town",
       "x": 38856.0,
       "y": -63560.9,
-      "z": 35.6,
+      "z": 4.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1911,7 +1493,7 @@
       "tier": "town",
       "x": 46628.2,
       "y": -61316.4,
-      "z": 37.0,
+      "z": 4.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1922,7 +1504,7 @@
       "tier": "town",
       "x": 53282.9,
       "y": -59362.1,
-      "z": 38.2,
+      "z": 4.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1933,7 +1515,7 @@
       "tier": "town",
       "x": -33229.8,
       "y": 59327.8,
-      "z": 33.1,
+      "z": 9.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1944,7 +1526,7 @@
       "tier": "town",
       "x": -30738.0,
       "y": 52726.3,
-      "z": 30.9,
+      "z": 11.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1955,7 +1537,7 @@
       "tier": "town",
       "x": -27820.0,
       "y": 45032.4,
-      "z": 28.2,
+      "z": 13.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1966,7 +1548,7 @@
       "tier": "regional_city",
       "x": -24771.1,
       "y": 37082.9,
-      "z": 25.5,
+      "z": 15.2,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -1977,7 +1559,7 @@
       "tier": "town",
       "x": -21886.8,
       "y": 29715.1,
-      "z": 22.9,
+      "z": 17.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1988,7 +1570,7 @@
       "tier": "town",
       "x": -19018.6,
       "y": 22603.6,
-      "z": 20.4,
+      "z": 18.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -1999,7 +1581,7 @@
       "tier": "town",
       "x": -15783.5,
       "y": 14728.0,
-      "z": 17.6,
+      "z": 20.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2010,7 +1592,7 @@
       "tier": "town",
       "x": -12629.9,
       "y": 7127.6,
-      "z": 14.9,
+      "z": 22.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2021,7 +1603,7 @@
       "tier": "town",
       "x": -9916.0,
       "y": 614.3,
-      "z": 12.6,
+      "z": 24.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2032,7 +1614,7 @@
       "tier": "town",
       "x": 44417.5,
       "y": 42317.2,
-      "z": 31.7,
+      "z": 32.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2043,7 +1625,7 @@
       "tier": "town",
       "x": 39384.6,
       "y": 37086.7,
-      "z": 29.1,
+      "z": 30.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2054,7 +1636,7 @@
       "tier": "town",
       "x": 33471.1,
       "y": 31034.1,
-      "z": 26.1,
+      "z": 28.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2065,7 +1647,7 @@
       "tier": "regional_city",
       "x": 27247.0,
       "y": 24884.7,
-      "z": 23.0,
+      "z": 25.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -2076,7 +1658,7 @@
       "tier": "town",
       "x": 21296.0,
       "y": 19375.6,
-      "z": 20.2,
+      "z": 23.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2087,7 +1669,7 @@
       "tier": "town",
       "x": 15285.8,
       "y": 14284.5,
-      "z": 17.4,
+      "z": 21.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2098,7 +1680,7 @@
       "tier": "town",
       "x": 8465.7,
       "y": 8801.8,
-      "z": 14.3,
+      "z": 18.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2109,7 +1691,7 @@
       "tier": "town",
       "x": 1796.6,
       "y": 3593.7,
-      "z": 11.3,
+      "z": 16.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2120,7 +1702,7 @@
       "tier": "town",
       "x": -3949.4,
       "y": -840.1,
-      "z": 11.2,
+      "z": 14.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2131,7 +1713,7 @@
       "tier": "town",
       "x": -3797.4,
       "y": -8053.6,
-      "z": 13.0,
+      "z": 23.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2142,7 +1724,7 @@
       "tier": "town",
       "x": 2105.5,
       "y": -13818.0,
-      "z": 14.0,
+      "z": 21.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2153,7 +1735,7 @@
       "tier": "town",
       "x": 9052.2,
       "y": -20472.6,
-      "z": 17.4,
+      "z": 19.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2164,7 +1746,7 @@
       "tier": "regional_city",
       "x": 16386.3,
       "y": -27196.7,
-      "z": 20.9,
+      "z": 17.6,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -2175,7 +1757,7 @@
       "tier": "town",
       "x": 23397.8,
       "y": -33129.4,
-      "z": 24.1,
+      "z": 15.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2186,7 +1768,7 @@
       "tier": "town",
       "x": 30514.1,
       "y": -38579.2,
-      "z": 27.3,
+      "z": 13.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2197,7 +1779,7 @@
       "tier": "town",
       "x": 38573.1,
       "y": -44416.5,
-      "z": 30.7,
+      "z": 11.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2208,7 +1790,7 @@
       "tier": "town",
       "x": 46444.8,
       "y": -49944.4,
-      "z": 34.1,
+      "z": 9.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2219,7 +1801,7 @@
       "tier": "town",
       "x": 53222.6,
       "y": -54644.9,
-      "z": 37.0,
+      "z": 7.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2230,7 +1812,7 @@
       "tier": "town",
       "x": -65968.9,
       "y": -3159.1,
-      "z": 27.3,
+      "z": 19.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2241,7 +1823,7 @@
       "tier": "town",
       "x": -57289.2,
       "y": 3865.5,
-      "z": 25.3,
+      "z": 20.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2252,7 +1834,7 @@
       "tier": "town",
       "x": -47779.3,
       "y": 11053.7,
-      "z": 24.7,
+      "z": 21.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2263,7 +1845,7 @@
       "tier": "town",
       "x": -38967.8,
       "y": 16534.8,
-      "z": 23.9,
+      "z": 23.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2274,7 +1856,7 @@
       "tier": "town",
       "x": -28974.5,
       "y": 20256.9,
-      "z": 22.3,
+      "z": 24.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2285,7 +1867,7 @@
       "tier": "regional_city",
       "x": -19358.0,
       "y": 22313.1,
-      "z": 20.4,
+      "z": 25.8,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -2296,7 +1878,7 @@
       "tier": "town",
       "x": -9517.6,
       "y": 24661.1,
-      "z": 18.5,
+      "z": 27.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2307,7 +1889,7 @@
       "tier": "town",
       "x": 317.4,
       "y": 27019.9,
-      "z": 16.8,
+      "z": 28.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2318,7 +1900,7 @@
       "tier": "town",
       "x": 10316.8,
       "y": 29539.7,
-      "z": 20.0,
+      "z": 29.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2329,7 +1911,7 @@
       "tier": "town",
       "x": 20199.9,
       "y": 32842.8,
-      "z": 23.3,
+      "z": 31.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2340,7 +1922,7 @@
       "tier": "town",
       "x": 30766.0,
       "y": 37519.4,
-      "z": 27.1,
+      "z": 32.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2351,7 +1933,7 @@
       "tier": "town",
       "x": 40923.5,
       "y": 42499.0,
-      "z": 30.9,
+      "z": 33.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2362,7 +1944,7 @@
       "tier": "town",
       "x": -79657.3,
       "y": -34256.1,
-      "z": 38.5,
+      "z": 2.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2373,7 +1955,7 @@
       "tier": "town",
       "x": -67661.2,
       "y": -37494.4,
-      "z": 36.3,
+      "z": 2.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2384,7 +1966,7 @@
       "tier": "town",
       "x": -54872.3,
       "y": -40811.7,
-      "z": 33.9,
+      "z": 2.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2395,7 +1977,7 @@
       "tier": "town",
       "x": -43373.4,
       "y": -43626.8,
-      "z": 31.8,
+      "z": 2.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2406,7 +1988,7 @@
       "tier": "town",
       "x": -31932.2,
       "y": -46471.1,
-      "z": 29.6,
+      "z": 3.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2417,7 +1999,7 @@
       "tier": "regional_city",
       "x": -20634.2,
       "y": -48853.5,
-      "z": 27.4,
+      "z": 3.4,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -2428,7 +2010,7 @@
       "tier": "town",
       "x": -9487.6,
       "y": -50135.8,
-      "z": 24.9,
+      "z": 3.6,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2439,7 +2021,7 @@
       "tier": "town",
       "x": 2066.5,
       "y": -49306.7,
-      "z": 22.8,
+      "z": 3.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2450,7 +2032,7 @@
       "tier": "town",
       "x": 13318.0,
       "y": -47900.6,
-      "z": 25.3,
+      "z": 4.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2461,7 +2043,7 @@
       "tier": "town",
       "x": 24779.6,
       "y": -48399.5,
-      "z": 28.3,
+      "z": 4.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2472,7 +2054,7 @@
       "tier": "town",
       "x": 37322.5,
       "y": -51422.6,
-      "z": 32.2,
+      "z": 4.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2483,7 +2065,7 @@
       "tier": "town",
       "x": 49505.1,
       "y": -55264.9,
-      "z": 36.2,
+      "z": 4.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2494,7 +2076,7 @@
       "tier": "town",
       "x": 47597.3,
       "y": 41151.6,
-      "z": 32.2,
+      "z": 32.9,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2505,7 +2087,7 @@
       "tier": "town",
       "x": 47029.3,
       "y": 34304.6,
-      "z": 30.3,
+      "z": 30.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2516,7 +2098,7 @@
       "tier": "town",
       "x": 46365.9,
       "y": 26319.2,
-      "z": 28.2,
+      "z": 28.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2527,7 +2109,7 @@
       "tier": "regional_city",
       "x": 45676.8,
       "y": 18055.7,
-      "z": 25.9,
+      "z": 26.6,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -2538,7 +2120,7 @@
       "tier": "town",
       "x": 45031.6,
       "y": 10374.6,
-      "z": 23.9,
+      "z": 24.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2549,7 +2131,7 @@
       "tier": "town",
       "x": 44400.0,
       "y": 2937.9,
-      "z": 21.8,
+      "z": 22.4,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2560,7 +2142,7 @@
       "tier": "town",
       "x": 43692.7,
       "y": -5324.1,
-      "z": 22.3,
+      "z": 20.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2571,7 +2153,7 @@
       "tier": "town",
       "x": 43006.4,
       "y": -13307.6,
-      "z": 24.1,
+      "z": 18.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2582,7 +2164,7 @@
       "tier": "town",
       "x": 42416.9,
       "y": -20152.9,
-      "z": 25.6,
+      "z": 16.1,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -2767,8 +2349,8 @@
       "id": "CapSBahn_NorthAirport_H1",
       "name": "CapSBahn_NorthAirport Halt 1",
       "tier": "commuter_halt",
-      "x": -5804.9,
-      "y": -533.1,
+      "x": -6981.6,
+      "y": -2380.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2778,8 +2360,8 @@
       "id": "CapSBahn_NorthAirport_H2",
       "name": "CapSBahn_NorthAirport Halt 2",
       "tier": "commuter_halt",
-      "x": -2874.5,
-      "y": 4347.6,
+      "x": -5517.9,
+      "y": -77.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2789,8 +2371,8 @@
       "id": "CapSBahn_NorthAirport_H3",
       "name": "CapSBahn_NorthAirport Halt 3",
       "tier": "commuter_halt",
-      "x": -659.4,
-      "y": 8915.7,
+      "x": -3881.3,
+      "y": 2595.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2800,8 +2382,8 @@
       "id": "CapSBahn_NorthAirport_H4",
       "name": "CapSBahn_NorthAirport Halt 4",
       "tier": "commuter_halt",
-      "x": 1493.5,
-      "y": 14185.1,
+      "x": -2344.3,
+      "y": 5328.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2810,6 +2392,50 @@
     {
       "id": "CapSBahn_NorthAirport_H5",
       "name": "CapSBahn_NorthAirport Halt 5",
+      "tier": "commuter_halt",
+      "x": -1108.1,
+      "y": 7895.3,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthAirport_H6",
+      "name": "CapSBahn_NorthAirport Halt 6",
+      "tier": "commuter_halt",
+      "x": 125.4,
+      "y": 10777.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthAirport_H7",
+      "name": "CapSBahn_NorthAirport Halt 7",
+      "tier": "commuter_halt",
+      "x": 1296.2,
+      "y": 13684.6,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthAirport_H8",
+      "name": "CapSBahn_NorthAirport Halt 8",
+      "tier": "commuter_halt",
+      "x": 2291.8,
+      "y": 16223.2,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthAirport_H9",
+      "name": "CapSBahn_NorthAirport Halt 9",
       "tier": "commuter_halt",
       "x": 3000.0,
       "y": 18000.0,
@@ -2822,8 +2448,8 @@
       "id": "CapSBahn_EastSuburbs_H1",
       "name": "CapSBahn_EastSuburbs Halt 1",
       "tier": "commuter_halt",
-      "x": -4012.5,
-      "y": -3003.1,
+      "x": -6139.9,
+      "y": -3535.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2833,8 +2459,8 @@
       "id": "CapSBahn_EastSuburbs_H2",
       "name": "CapSBahn_EastSuburbs Halt 2",
       "tier": "commuter_halt",
-      "x": 1518.4,
-      "y": -1620.4,
+      "x": -3489.7,
+      "y": -2872.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2844,8 +2470,8 @@
       "id": "CapSBahn_EastSuburbs_H3",
       "name": "CapSBahn_EastSuburbs Halt 3",
       "tier": "commuter_halt",
-      "x": 6481.6,
-      "y": -379.6,
+      "x": -444.4,
+      "y": -2111.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2855,8 +2481,8 @@
       "id": "CapSBahn_EastSuburbs_H4",
       "name": "CapSBahn_EastSuburbs Halt 4",
       "tier": "commuter_halt",
-      "x": 12012.5,
-      "y": 1003.1,
+      "x": 2600.8,
+      "y": -1349.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2865,6 +2491,50 @@
     {
       "id": "CapSBahn_EastSuburbs_H5",
       "name": "CapSBahn_EastSuburbs Halt 5",
+      "tier": "commuter_halt",
+      "x": 5399.2,
+      "y": -650.2,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_EastSuburbs_H6",
+      "name": "CapSBahn_EastSuburbs Halt 6",
+      "tier": "commuter_halt",
+      "x": 8444.4,
+      "y": 111.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_EastSuburbs_H7",
+      "name": "CapSBahn_EastSuburbs Halt 7",
+      "tier": "commuter_halt",
+      "x": 11489.7,
+      "y": 872.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_EastSuburbs_H8",
+      "name": "CapSBahn_EastSuburbs Halt 8",
+      "tier": "commuter_halt",
+      "x": 14139.9,
+      "y": 1535.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_EastSuburbs_H9",
+      "name": "CapSBahn_EastSuburbs Halt 9",
       "tier": "commuter_halt",
       "x": 16000.0,
       "y": 2000.0,
@@ -2877,8 +2547,8 @@
       "id": "CapSBahn_SouthValley_H1",
       "name": "CapSBahn_SouthValley Halt 1",
       "tier": "commuter_halt",
-      "x": -7758.0,
-      "y": -7517.4,
+      "x": -7882.7,
+      "y": -5640.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2888,8 +2558,8 @@
       "id": "CapSBahn_SouthValley_H2",
       "name": "CapSBahn_SouthValley Halt 2",
       "tier": "commuter_halt",
-      "x": -7388.8,
-      "y": -12427.9,
+      "x": -7726.8,
+      "y": -7979.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2899,8 +2569,8 @@
       "id": "CapSBahn_SouthValley_H3",
       "name": "CapSBahn_SouthValley Halt 3",
       "tier": "commuter_halt",
-      "x": -6888.8,
-      "y": -16722.6,
+      "x": -7532.5,
+      "y": -10678.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2910,8 +2580,8 @@
       "id": "CapSBahn_SouthValley_H4",
       "name": "CapSBahn_SouthValley Halt 4",
       "tier": "commuter_halt",
-      "x": -5856.8,
-      "y": -21579.1,
+      "x": -7299.7,
+      "y": -13397.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2920,6 +2590,50 @@
     {
       "id": "CapSBahn_SouthValley_H5",
       "name": "CapSBahn_SouthValley Halt 5",
+      "tier": "commuter_halt",
+      "x": -7028.4,
+      "y": -15796.3,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_SouthValley_H6",
+      "name": "CapSBahn_SouthValley Halt 6",
+      "tier": "commuter_halt",
+      "x": -6564.6,
+      "y": -18471.8,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_SouthValley_H7",
+      "name": "CapSBahn_SouthValley Halt 7",
+      "tier": "commuter_halt",
+      "x": -5967.1,
+      "y": -21128.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_SouthValley_H8",
+      "name": "CapSBahn_SouthValley Halt 8",
+      "tier": "commuter_halt",
+      "x": -5395.1,
+      "y": -23405.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_SouthValley_H9",
+      "name": "CapSBahn_SouthValley Halt 9",
       "tier": "commuter_halt",
       "x": -5000.0,
       "y": -25000.0,
@@ -2932,8 +2646,8 @@
       "id": "CapSBahn_WestForest_H1",
       "name": "CapSBahn_WestForest Halt 1",
       "tier": "commuter_halt",
-      "x": -11322.9,
-      "y": -4996.9,
+      "x": -9550.1,
+      "y": -4465.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2943,8 +2657,8 @@
       "id": "CapSBahn_WestForest_H2",
       "name": "CapSBahn_WestForest Halt 2",
       "tier": "commuter_halt",
-      "x": -15932.0,
-      "y": -6379.6,
+      "x": -11758.6,
+      "y": -5127.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2954,8 +2668,8 @@
       "id": "CapSBahn_WestForest_H3",
       "name": "CapSBahn_WestForest Halt 3",
       "tier": "commuter_halt",
-      "x": -20068.0,
-      "y": -7620.4,
+      "x": -14296.3,
+      "y": -5888.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2965,8 +2679,8 @@
       "id": "CapSBahn_WestForest_H4",
       "name": "CapSBahn_WestForest Halt 4",
       "tier": "commuter_halt",
-      "x": -24677.1,
-      "y": -9003.1,
+      "x": -16834.0,
+      "y": -6650.2,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2975,6 +2689,50 @@
     {
       "id": "CapSBahn_WestForest_H5",
       "name": "CapSBahn_WestForest Halt 5",
+      "tier": "commuter_halt",
+      "x": -19166.0,
+      "y": -7349.8,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_WestForest_H6",
+      "name": "CapSBahn_WestForest Halt 6",
+      "tier": "commuter_halt",
+      "x": -21703.7,
+      "y": -8111.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_WestForest_H7",
+      "name": "CapSBahn_WestForest Halt 7",
+      "tier": "commuter_halt",
+      "x": -24241.4,
+      "y": -8872.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_WestForest_H8",
+      "name": "CapSBahn_WestForest Halt 8",
+      "tier": "commuter_halt",
+      "x": -26449.9,
+      "y": -9535.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_WestForest_H9",
+      "name": "CapSBahn_WestForest Halt 9",
       "tier": "commuter_halt",
       "x": -28000.0,
       "y": -10000.0,
@@ -2987,8 +2745,8 @@
       "id": "CapSBahn_NorthwestLakes_H1",
       "name": "CapSBahn_NorthwestLakes Halt 1",
       "tier": "commuter_halt",
-      "x": -9993.7,
-      "y": -12.5,
+      "x": -8930.0,
+      "y": -2139.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -2998,8 +2756,8 @@
       "id": "CapSBahn_NorthwestLakes_H2",
       "name": "CapSBahn_NorthwestLakes Halt 2",
       "tier": "commuter_halt",
-      "x": -12759.2,
-      "y": 5518.4,
+      "x": -10255.1,
+      "y": 510.3,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3009,8 +2767,8 @@
       "id": "CapSBahn_NorthwestLakes_H3",
       "name": "CapSBahn_NorthwestLakes Halt 3",
       "tier": "commuter_halt",
-      "x": -15240.8,
-      "y": 10481.6,
+      "x": -11777.8,
+      "y": 3555.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3020,8 +2778,8 @@
       "id": "CapSBahn_NorthwestLakes_H4",
       "name": "CapSBahn_NorthwestLakes Halt 4",
       "tier": "commuter_halt",
-      "x": -18006.3,
-      "y": 16012.5,
+      "x": -13300.4,
+      "y": 6600.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3030,6 +2788,50 @@
     {
       "id": "CapSBahn_NorthwestLakes_H5",
       "name": "CapSBahn_NorthwestLakes Halt 5",
+      "tier": "commuter_halt",
+      "x": -14699.6,
+      "y": 9399.2,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthwestLakes_H6",
+      "name": "CapSBahn_NorthwestLakes Halt 6",
+      "tier": "commuter_halt",
+      "x": -16222.2,
+      "y": 12444.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthwestLakes_H7",
+      "name": "CapSBahn_NorthwestLakes Halt 7",
+      "tier": "commuter_halt",
+      "x": -17744.9,
+      "y": 15489.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthwestLakes_H8",
+      "name": "CapSBahn_NorthwestLakes Halt 8",
+      "tier": "commuter_halt",
+      "x": -19070.0,
+      "y": 18139.9,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "CapSBahn_NorthwestLakes_H9",
+      "name": "CapSBahn_NorthwestLakes Halt 9",
       "tier": "commuter_halt",
       "x": -20000.0,
       "y": 20000.0,
@@ -3042,8 +2844,8 @@
       "id": "WestS_NorthIndustrial_H1",
       "name": "WestS_NorthIndustrial Halt 1",
       "tier": "commuter_halt",
-      "x": -72943.4,
-      "y": -2716.5,
+      "x": -72530.2,
+      "y": -5029.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3053,8 +2855,8 @@
       "id": "WestS_NorthIndustrial_H2",
       "name": "WestS_NorthIndustrial Halt 2",
       "tier": "commuter_halt",
-      "x": -74007.5,
-      "y": 4060.2,
+      "x": -73325.4,
+      "y": -492.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3064,8 +2866,8 @@
       "id": "WestS_NorthIndustrial_H3",
       "name": "WestS_NorthIndustrial Halt 3",
       "tier": "commuter_halt",
-      "x": -74617.3,
-      "y": 10646.6,
+      "x": -74007.5,
+      "y": 4060.2,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3074,6 +2876,28 @@
     {
       "id": "WestS_NorthIndustrial_H4",
       "name": "WestS_NorthIndustrial Halt 4",
+      "tier": "commuter_halt",
+      "x": -74440.4,
+      "y": 8396.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_NorthIndustrial_H5",
+      "name": "WestS_NorthIndustrial Halt 5",
+      "tier": "commuter_halt",
+      "x": -74767.8,
+      "y": 12745.6,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_NorthIndustrial_H6",
+      "name": "WestS_NorthIndustrial Halt 6",
       "tier": "commuter_halt",
       "x": -75000.0,
       "y": 16000.0,
@@ -3086,8 +2910,8 @@
       "id": "WestS_EastHills_H1",
       "name": "WestS_EastHills Halt 1",
       "tier": "commuter_halt",
-      "x": -68454.5,
-      "y": -11102.3,
+      "x": -70006.3,
+      "y": -9744.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3097,8 +2921,8 @@
       "id": "WestS_EastHills_H2",
       "name": "WestS_EastHills Halt 2",
       "tier": "commuter_halt",
-      "x": -63918.8,
-      "y": -15071.1,
+      "x": -66963.0,
+      "y": -12407.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3108,8 +2932,8 @@
       "id": "WestS_EastHills_H3",
       "name": "WestS_EastHills Halt 3",
       "tier": "commuter_halt",
-      "x": -59545.5,
-      "y": -18897.7,
+      "x": -63918.8,
+      "y": -15071.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3118,6 +2942,28 @@
     {
       "id": "WestS_EastHills_H4",
       "name": "WestS_EastHills Halt 4",
+      "tier": "commuter_halt",
+      "x": -61037.0,
+      "y": -17592.6,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_EastHills_H5",
+      "name": "WestS_EastHills Halt 5",
+      "tier": "commuter_halt",
+      "x": -58155.3,
+      "y": -20114.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_EastHills_H6",
+      "name": "WestS_EastHills Halt 6",
       "tier": "commuter_halt",
       "x": -56000.0,
       "y": -22000.0,
@@ -3130,8 +2976,8 @@
       "id": "WestS_ValleyRiver_H1",
       "name": "WestS_ValleyRiver Halt 1",
       "tier": "commuter_halt",
-      "x": -75955.1,
-      "y": -7175.4,
+      "x": -74222.7,
+      "y": -7537.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3141,8 +2987,8 @@
       "id": "WestS_ValleyRiver_H2",
       "name": "WestS_ValleyRiver Halt 2",
       "tier": "commuter_halt",
-      "x": -81080.1,
-      "y": -6160.5,
+      "x": -77627.2,
+      "y": -6831.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3152,8 +2998,8 @@
       "id": "WestS_ValleyRiver_H3",
       "name": "WestS_ValleyRiver Halt 3",
       "tier": "commuter_halt",
-      "x": -85983.6,
-      "y": -5449.5,
+      "x": -81080.1,
+      "y": -6160.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3162,6 +3008,28 @@
     {
       "id": "WestS_ValleyRiver_H4",
       "name": "WestS_ValleyRiver Halt 4",
+      "tier": "commuter_halt",
+      "x": -84281.2,
+      "y": -5662.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_ValleyRiver_H5",
+      "name": "WestS_ValleyRiver Halt 5",
+      "tier": "commuter_halt",
+      "x": -87562.0,
+      "y": -5270.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "WestS_ValleyRiver_H6",
+      "name": "WestS_ValleyRiver Halt 6",
       "tier": "commuter_halt",
       "x": -90000.0,
       "y": -5000.0,
@@ -3174,8 +3042,8 @@
       "id": "NorthS_EastCoast_H1",
       "name": "NorthS_EastCoast Halt 1",
       "tier": "commuter_halt",
-      "x": 16325.6,
-      "y": 73421.6,
+      "x": 14432.5,
+      "y": 72798.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3185,8 +3053,8 @@
       "id": "NorthS_EastCoast_H2",
       "name": "NorthS_EastCoast Halt 2",
       "tier": "commuter_halt",
-      "x": 21911.8,
-      "y": 74982.2,
+      "x": 18150.9,
+      "y": 73993.3,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3196,8 +3064,8 @@
       "id": "NorthS_EastCoast_H3",
       "name": "NorthS_EastCoast Halt 3",
       "tier": "commuter_halt",
-      "x": 27457.3,
-      "y": 75674.3,
+      "x": 21911.8,
+      "y": 74982.2,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3206,6 +3074,28 @@
     {
       "id": "NorthS_EastCoast_H4",
       "name": "NorthS_EastCoast Halt 4",
+      "tier": "commuter_halt",
+      "x": 25552.6,
+      "y": 75503.2,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_EastCoast_H5",
+      "name": "NorthS_EastCoast Halt 5",
+      "tier": "commuter_halt",
+      "x": 29238.3,
+      "y": 75803.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_EastCoast_H6",
+      "name": "NorthS_EastCoast Halt 6",
       "tier": "commuter_halt",
       "x": 32000.0,
       "y": 76000.0,
@@ -3218,8 +3108,8 @@
       "id": "NorthS_WestBluffs_H1",
       "name": "NorthS_WestBluffs Halt 1",
       "tier": "commuter_halt",
-      "x": 7674.4,
-      "y": 73545.5,
+      "x": 9567.5,
+      "y": 72867.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3229,8 +3119,8 @@
       "id": "NorthS_WestBluffs_H2",
       "name": "NorthS_WestBluffs Halt 2",
       "tier": "commuter_halt",
-      "x": 2088.2,
-      "y": 74990.8,
+      "x": 5849.1,
+      "y": 74141.3,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3240,8 +3130,8 @@
       "id": "NorthS_WestBluffs_H3",
       "name": "NorthS_WestBluffs Halt 3",
       "tier": "commuter_halt",
-      "x": -3457.3,
-      "y": 74711.5,
+      "x": 2088.2,
+      "y": 74990.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3250,6 +3140,28 @@
     {
       "id": "NorthS_WestBluffs_H4",
       "name": "NorthS_WestBluffs Halt 4",
+      "tier": "commuter_halt",
+      "x": -1552.6,
+      "y": 74940.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_WestBluffs_H5",
+      "name": "NorthS_WestBluffs Halt 5",
+      "tier": "commuter_halt",
+      "x": -5238.3,
+      "y": 74435.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_WestBluffs_H6",
+      "name": "NorthS_WestBluffs Halt 6",
       "tier": "commuter_halt",
       "x": -8000.0,
       "y": 74000.0,
@@ -3262,8 +3174,8 @@
       "id": "NorthS_InlandPlain_H1",
       "name": "NorthS_InlandPlain Halt 1",
       "tier": "commuter_halt",
-      "x": 12845.7,
-      "y": 67155.2,
+      "x": 12474.3,
+      "y": 69276.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3273,8 +3185,8 @@
       "id": "NorthS_InlandPlain_H2",
       "name": "NorthS_InlandPlain Halt 2",
       "tier": "commuter_halt",
-      "x": 13872.0,
-      "y": 60900.1,
+      "x": 13196.7,
+      "y": 65109.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3284,8 +3196,8 @@
       "id": "NorthS_InlandPlain_H3",
       "name": "NorthS_InlandPlain Halt 3",
       "tier": "commuter_halt",
-      "x": 14565.1,
-      "y": 54899.7,
+      "x": 13872.0,
+      "y": 60900.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3294,6 +3206,28 @@
     {
       "id": "NorthS_InlandPlain_H4",
       "name": "NorthS_InlandPlain Halt 4",
+      "tier": "commuter_halt",
+      "x": 14360.1,
+      "y": 56970.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_InlandPlain_H5",
+      "name": "NorthS_InlandPlain Halt 5",
+      "tier": "commuter_halt",
+      "x": 14738.2,
+      "y": 52975.9,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "NorthS_InlandPlain_H6",
+      "name": "NorthS_InlandPlain Halt 6",
       "tier": "commuter_halt",
       "x": 15000.0,
       "y": 50000.0,
@@ -3306,8 +3240,8 @@
       "id": "AlpineS_EastPass_H1",
       "name": "AlpineS_EastPass Halt 1",
       "tier": "commuter_halt",
-      "x": -51568.1,
-      "y": 45340.9,
+      "x": -53507.9,
+      "y": 46504.7,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3317,8 +3251,8 @@
       "id": "AlpineS_EastPass_H2",
       "name": "AlpineS_EastPass Halt 2",
       "tier": "commuter_halt",
-      "x": -45898.5,
-      "y": 41939.1,
+      "x": -49703.7,
+      "y": 44222.2,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3328,8 +3262,8 @@
       "id": "AlpineS_EastPass_H3",
       "name": "AlpineS_EastPass Halt 3",
       "tier": "commuter_halt",
-      "x": -40431.9,
-      "y": 38659.1,
+      "x": -45898.5,
+      "y": 41939.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3338,6 +3272,28 @@
     {
       "id": "AlpineS_EastPass_H4",
       "name": "AlpineS_EastPass Halt 4",
+      "tier": "commuter_halt",
+      "x": -42296.3,
+      "y": 39777.8,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_EastPass_H5",
+      "name": "AlpineS_EastPass Halt 5",
+      "tier": "commuter_halt",
+      "x": -38694.1,
+      "y": 37616.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_EastPass_H6",
+      "name": "AlpineS_EastPass Halt 6",
       "tier": "commuter_halt",
       "x": -36000.0,
       "y": 36000.0,
@@ -3350,8 +3306,8 @@
       "id": "AlpineS_HighGorge_H1",
       "name": "AlpineS_HighGorge Halt 1",
       "tier": "commuter_halt",
-      "x": -59363.1,
-      "y": 50839.9,
+      "x": -57889.4,
+      "y": 49597.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3361,8 +3317,8 @@
       "id": "AlpineS_HighGorge_H2",
       "name": "AlpineS_HighGorge Halt 2",
       "tier": "commuter_halt",
-      "x": -63583.1,
-      "y": 54590.9,
+      "x": -60770.8,
+      "y": 52046.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3372,8 +3328,8 @@
       "id": "AlpineS_HighGorge_H3",
       "name": "AlpineS_HighGorge Halt 3",
       "tier": "commuter_halt",
-      "x": -67212.4,
-      "y": 58590.4,
+      "x": -63583.1,
+      "y": 54590.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3382,6 +3338,28 @@
     {
       "id": "AlpineS_HighGorge_H4",
       "name": "AlpineS_HighGorge Halt 4",
+      "tier": "commuter_halt",
+      "x": -66011.0,
+      "y": 57176.6,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_HighGorge_H5",
+      "name": "AlpineS_HighGorge Halt 5",
+      "tier": "commuter_halt",
+      "x": -68308.5,
+      "y": 59926.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_HighGorge_H6",
+      "name": "AlpineS_HighGorge Halt 6",
       "tier": "commuter_halt",
       "x": -70000.0,
       "y": 62000.0,
@@ -3394,8 +3372,8 @@
       "id": "AlpineS_ValleySouth_H1",
       "name": "AlpineS_ValleySouth Halt 1",
       "tier": "commuter_halt",
-      "x": -58659.1,
-      "y": 43568.1,
+      "x": -57495.3,
+      "y": 45507.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3405,8 +3383,8 @@
       "id": "AlpineS_ValleySouth_H2",
       "name": "AlpineS_ValleySouth Halt 2",
       "tier": "commuter_halt",
-      "x": -62060.9,
-      "y": 37898.5,
+      "x": -59777.8,
+      "y": 41703.7,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3416,8 +3394,8 @@
       "id": "AlpineS_ValleySouth_H3",
       "name": "AlpineS_ValleySouth Halt 3",
       "tier": "commuter_halt",
-      "x": -65340.9,
-      "y": 32431.9,
+      "x": -62060.9,
+      "y": 37898.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3426,6 +3404,28 @@
     {
       "id": "AlpineS_ValleySouth_H4",
       "name": "AlpineS_ValleySouth Halt 4",
+      "tier": "commuter_halt",
+      "x": -64222.2,
+      "y": 34296.3,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_ValleySouth_H5",
+      "name": "AlpineS_ValleySouth Halt 5",
+      "tier": "commuter_halt",
+      "x": -66383.5,
+      "y": 30694.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "AlpineS_ValleySouth_H6",
+      "name": "AlpineS_ValleySouth Halt 6",
       "tier": "commuter_halt",
       "x": -68000.0,
       "y": 28000.0,
@@ -3438,8 +3438,8 @@
       "id": "SunS_EastBeaches_H1",
       "name": "SunS_EastBeaches Halt 1",
       "tier": "commuter_halt",
-      "x": 62220.9,
-      "y": -54718.2,
+      "x": 60372.0,
+      "y": -56154.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3449,8 +3449,8 @@
       "id": "SunS_EastBeaches_H2",
       "name": "SunS_EastBeaches Halt 2",
       "tier": "commuter_halt",
-      "x": 67545.2,
-      "y": -50399.1,
+      "x": 63990.0,
+      "y": -53325.3,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3460,8 +3460,8 @@
       "id": "SunS_EastBeaches_H3",
       "name": "SunS_EastBeaches Halt 3",
       "tier": "commuter_halt",
-      "x": 72285.8,
-      "y": -45848.0,
+      "x": 67545.2,
+      "y": -50399.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3470,6 +3470,28 @@
     {
       "id": "SunS_EastBeaches_H4",
       "name": "SunS_EastBeaches Halt 4",
+      "tier": "commuter_halt",
+      "x": 70699.0,
+      "y": -47447.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_EastBeaches_H5",
+      "name": "SunS_EastBeaches Halt 5",
+      "tier": "commuter_halt",
+      "x": 73744.7,
+      "y": -44340.3,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_EastBeaches_H6",
+      "name": "SunS_EastBeaches Halt 6",
       "tier": "commuter_halt",
       "x": 76000.0,
       "y": -42000.0,
@@ -3482,8 +3504,8 @@
       "id": "SunS_WestCove_H1",
       "name": "SunS_WestCove Halt 1",
       "tier": "commuter_halt",
-      "x": 53821.2,
-      "y": -61463.5,
+      "x": 55649.7,
+      "y": -59946.1,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3493,8 +3515,8 @@
       "id": "SunS_WestCove_H2",
       "name": "SunS_WestCove Halt 2",
       "tier": "commuter_halt",
-      "x": 48356.2,
-      "y": -65747.6,
+      "x": 52051.1,
+      "y": -62906.4,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3504,8 +3526,8 @@
       "id": "SunS_WestCove_H3",
       "name": "SunS_WestCove Halt 3",
       "tier": "commuter_halt",
-      "x": 42712.7,
-      "y": -69304.4,
+      "x": 48356.2,
+      "y": -65747.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3514,6 +3536,28 @@
     {
       "id": "SunS_WestCove_H4",
       "name": "SunS_WestCove Halt 4",
+      "tier": "commuter_halt",
+      "x": 44677.7,
+      "y": -68140.4,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_WestCove_H5",
+      "name": "SunS_WestCove Halt 5",
+      "tier": "commuter_halt",
+      "x": 40865.6,
+      "y": -70363.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_WestCove_H6",
+      "name": "SunS_WestCove Halt 6",
       "tier": "commuter_halt",
       "x": 38000.0,
       "y": -72000.0,
@@ -3526,8 +3570,8 @@
       "id": "SunS_CapePeninsula_H1",
       "name": "SunS_CapePeninsula Halt 1",
       "tier": "commuter_halt",
-      "x": 60417.7,
-      "y": -62146.3,
+      "x": 59360.2,
+      "y": -60330.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3537,8 +3581,8 @@
       "id": "SunS_CapePeninsula_H2",
       "name": "SunS_CapePeninsula Halt 2",
       "tier": "commuter_halt",
-      "x": 63618.0,
-      "y": -67417.8,
+      "x": 61445.6,
+      "y": -63888.6,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3548,8 +3592,8 @@
       "id": "SunS_CapePeninsula_H3",
       "name": "SunS_CapePeninsula Halt 3",
       "tier": "commuter_halt",
-      "x": 67054.6,
-      "y": -72208.4,
+      "x": 63618.0,
+      "y": -67417.8,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3558,6 +3602,28 @@
     {
       "id": "SunS_CapePeninsula_H4",
       "name": "SunS_CapePeninsula Halt 4",
+      "tier": "commuter_halt",
+      "x": 65835.0,
+      "y": -70591.5,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_CapePeninsula_H5",
+      "name": "SunS_CapePeninsula Halt 5",
+      "tier": "commuter_halt",
+      "x": 68208.3,
+      "y": -73698.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "SunS_CapePeninsula_H6",
+      "name": "SunS_CapePeninsula Halt 6",
       "tier": "commuter_halt",
       "x": 70000.0,
       "y": -76000.0,
@@ -3570,8 +3636,8 @@
       "id": "LakesS_SouthShore_H1",
       "name": "LakesS_SouthShore Halt 1",
       "tier": "commuter_halt",
-      "x": 70659.1,
-      "y": 7568.1,
+      "x": 69495.3,
+      "y": 9507.9,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3581,8 +3647,8 @@
       "id": "LakesS_SouthShore_H2",
       "name": "LakesS_SouthShore Halt 2",
       "tier": "commuter_halt",
-      "x": 74060.9,
-      "y": 1898.5,
+      "x": 71777.8,
+      "y": 5703.7,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3592,8 +3658,8 @@
       "id": "LakesS_SouthShore_H3",
       "name": "LakesS_SouthShore Halt 3",
       "tier": "commuter_halt",
-      "x": 77340.9,
-      "y": -3568.1,
+      "x": 74060.9,
+      "y": 1898.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3602,6 +3668,28 @@
     {
       "id": "LakesS_SouthShore_H4",
       "name": "LakesS_SouthShore Halt 4",
+      "tier": "commuter_halt",
+      "x": 76222.2,
+      "y": -1703.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_SouthShore_H5",
+      "name": "LakesS_SouthShore Halt 5",
+      "tier": "commuter_halt",
+      "x": 78383.5,
+      "y": -5305.9,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_SouthShore_H6",
+      "name": "LakesS_SouthShore Halt 6",
       "tier": "commuter_halt",
       "x": 80000.0,
       "y": -8000.0,
@@ -3614,8 +3702,8 @@
       "id": "LakesS_NorthShore_H1",
       "name": "LakesS_NorthShore Halt 1",
       "tier": "commuter_halt",
-      "x": 71281.8,
-      "y": 16220.9,
+      "x": 69846.0,
+      "y": 14372.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3625,8 +3713,8 @@
       "id": "LakesS_NorthShore_H2",
       "name": "LakesS_NorthShore Halt 2",
       "tier": "commuter_halt",
-      "x": 75600.9,
-      "y": 21545.2,
+      "x": 72674.7,
+      "y": 17990.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3636,8 +3724,8 @@
       "id": "LakesS_NorthShore_H3",
       "name": "LakesS_NorthShore Halt 3",
       "tier": "commuter_halt",
-      "x": 80152.0,
-      "y": 26285.8,
+      "x": 75600.9,
+      "y": 21545.2,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3646,6 +3734,28 @@
     {
       "id": "LakesS_NorthShore_H4",
       "name": "LakesS_NorthShore Halt 4",
+      "tier": "commuter_halt",
+      "x": 78552.9,
+      "y": 24699.0,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_NorthShore_H5",
+      "name": "LakesS_NorthShore Halt 5",
+      "tier": "commuter_halt",
+      "x": 81659.7,
+      "y": 27744.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_NorthShore_H6",
+      "name": "LakesS_NorthShore Halt 6",
       "tier": "commuter_halt",
       "x": 84000.0,
       "y": 30000.0,
@@ -3658,8 +3768,8 @@
       "id": "LakesS_TechCorridor_H1",
       "name": "LakesS_TechCorridor Halt 1",
       "tier": "commuter_halt",
-      "x": 63784.9,
-      "y": 14650.4,
+      "x": 65629.4,
+      "y": 13489.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3669,8 +3779,8 @@
       "id": "LakesS_TechCorridor_H2",
       "name": "LakesS_TechCorridor Halt 2",
       "tier": "commuter_halt",
-      "x": 58289.1,
-      "y": 17853.5,
+      "x": 62000.9,
+      "y": 15747.0,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3680,8 +3790,8 @@
       "id": "LakesS_TechCorridor_H3",
       "name": "LakesS_TechCorridor Halt 3",
       "tier": "commuter_halt",
-      "x": 52668.6,
-      "y": 20263.7,
+      "x": 58289.1,
+      "y": 17853.5,
       "z": 12.0,
       "platforms": 2,
       "yards": 0,
@@ -3690,6 +3800,28 @@
     {
       "id": "LakesS_TechCorridor_H4",
       "name": "LakesS_TechCorridor Halt 4",
+      "tier": "commuter_halt",
+      "x": 54618.1,
+      "y": 19500.1,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_TechCorridor_H5",
+      "name": "LakesS_TechCorridor Halt 5",
+      "tier": "commuter_halt",
+      "x": 50838.6,
+      "y": 20946.7,
+      "z": 12.0,
+      "platforms": 2,
+      "yards": 0,
+      "thru_tracks": 0
+    },
+    {
+      "id": "LakesS_TechCorridor_H6",
+      "name": "LakesS_TechCorridor Halt 6",
       "tier": "commuter_halt",
       "x": 48000.0,
       "y": 22000.0,
@@ -3704,7 +3836,7 @@
       "tier": "town",
       "x": -92000.0,
       "y": 80000.0,
-      "z": 12.0,
+      "z": 160.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -3715,7 +3847,7 @@
       "tier": "town",
       "x": -77119.6,
       "y": 69688.2,
-      "z": 46.7,
+      "z": 147.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3726,7 +3858,7 @@
       "tier": "regional_city",
       "x": -80157.4,
       "y": 72100.1,
-      "z": 48.1,
+      "z": 150.0,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -3737,7 +3869,7 @@
       "tier": "town",
       "x": -83257.3,
       "y": 74465.1,
-      "z": 49.4,
+      "z": 152.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3748,7 +3880,7 @@
       "tier": "town",
       "x": -86363.8,
       "y": 76575.4,
-      "z": 50.7,
+      "z": 155.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3759,7 +3891,7 @@
       "tier": "town",
       "x": -89676.0,
       "y": 78606.6,
-      "z": 52.1,
+      "z": 157.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3770,7 +3902,7 @@
       "tier": "town",
       "x": -62000.0,
       "y": 84000.0,
-      "z": 12.0,
+      "z": 155.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -3781,7 +3913,7 @@
       "tier": "town",
       "x": -73496.3,
       "y": 70222.1,
-      "z": 45.9,
+      "z": 146.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3792,7 +3924,7 @@
       "tier": "regional_city",
       "x": -71334.0,
       "y": 73416.1,
-      "z": 46.2,
+      "z": 148.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -3803,7 +3935,7 @@
       "tier": "town",
       "x": -69059.7,
       "y": 76625.3,
-      "z": 46.4,
+      "z": 150.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3814,7 +3946,7 @@
       "tier": "town",
       "x": -66748.9,
       "y": 79435.1,
-      "z": 46.5,
+      "z": 151.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3825,7 +3957,7 @@
       "tier": "town",
       "x": -63968.4,
       "y": 82179.3,
-      "z": 46.5,
+      "z": 153.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3836,7 +3968,7 @@
       "tier": "town",
       "x": -35000.0,
       "y": 46000.0,
-      "z": 12.0,
+      "z": 75.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -3847,7 +3979,7 @@
       "tier": "town",
       "x": -53234.1,
       "y": 48070.4,
-      "z": 35.3,
+      "z": 83.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3858,7 +3990,7 @@
       "tier": "regional_city",
       "x": -49284.5,
       "y": 48147.7,
-      "z": 34.4,
+      "z": 81.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -3869,7 +4001,7 @@
       "tier": "town",
       "x": -45355.9,
       "y": 48031.1,
-      "z": 33.3,
+      "z": 80.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3880,7 +4012,7 @@
       "tier": "town",
       "x": -41555.4,
       "y": 47473.1,
-      "z": 32.3,
+      "z": 78.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3891,7 +4023,7 @@
       "tier": "town",
       "x": -37696.8,
       "y": 46626.1,
-      "z": 31.1,
+      "z": 76.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3902,7 +4034,7 @@
       "tier": "town",
       "x": -78000.0,
       "y": 44000.0,
-      "z": 12.0,
+      "z": 75.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -3913,7 +4045,7 @@
       "tier": "town",
       "x": -58989.2,
       "y": 48137.5,
-      "z": 36.8,
+      "z": 83.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3924,7 +4056,7 @@
       "tier": "regional_city",
       "x": -63254.3,
       "y": 48294.3,
-      "z": 37.9,
+      "z": 81.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -3935,7 +4067,7 @@
       "tier": "town",
       "x": -67453.6,
       "y": 48087.1,
-      "z": 38.9,
+      "z": 80.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3946,7 +4078,7 @@
       "tier": "town",
       "x": -71379.0,
       "y": 46999.9,
-      "z": 39.6,
+      "z": 78.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3957,7 +4089,7 @@
       "tier": "town",
       "x": -75284.1,
       "y": 45280.3,
-      "z": 40.1,
+      "z": 76.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3968,7 +4100,7 @@
       "tier": "town",
       "x": -55000.0,
       "y": 78000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -3979,7 +4111,7 @@
       "tier": "town",
       "x": -37455.3,
       "y": 66033.7,
-      "z": 35.9,
+      "z": 7.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -3990,7 +4122,7 @@
       "tier": "regional_city",
       "x": -40973.7,
       "y": 68926.4,
-      "z": 37.5,
+      "z": 6.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4001,7 +4133,7 @@
       "tier": "town",
       "x": -44576.9,
       "y": 71699.6,
-      "z": 39.1,
+      "z": 6.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4012,7 +4144,7 @@
       "tier": "town",
       "x": -48295.0,
       "y": 74123.9,
-      "z": 40.6,
+      "z": 5.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4023,7 +4155,7 @@
       "tier": "town",
       "x": -52230.7,
       "y": 76418.3,
-      "z": 42.2,
+      "z": 4.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4034,7 +4166,7 @@
       "tier": "town",
       "x": -16000.0,
       "y": 68000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4045,7 +4177,7 @@
       "tier": "town",
       "x": -32617.2,
       "y": 64949.3,
-      "z": 34.4,
+      "z": 7.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4056,7 +4188,7 @@
       "tier": "regional_city",
       "x": -29190.1,
       "y": 66314.2,
-      "z": 33.9,
+      "z": 6.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4067,7 +4199,7 @@
       "tier": "town",
       "x": -25655.8,
       "y": 67559.2,
-      "z": 33.3,
+      "z": 6.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4078,7 +4210,7 @@
       "tier": "town",
       "x": -22308.5,
       "y": 68239.2,
-      "z": 32.6,
+      "z": 5.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4089,7 +4221,7 @@
       "tier": "town",
       "x": -18575.6,
       "y": 68199.5,
-      "z": 31.7,
+      "z": 4.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4100,7 +4232,7 @@
       "tier": "town",
       "x": 15000.0,
       "y": 90000.0,
-      "z": 12.0,
+      "z": 8.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4111,7 +4243,7 @@
       "tier": "town",
       "x": 12483.3,
       "y": 74322.3,
-      "z": 31.7,
+      "z": 4.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4122,7 +4254,7 @@
       "tier": "regional_city",
       "x": 13173.3,
       "y": 77650.6,
-      "z": 32.7,
+      "z": 5.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4133,7 +4265,7 @@
       "tier": "town",
       "x": 13828.3,
       "y": 81018.4,
-      "z": 33.7,
+      "z": 6.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4144,7 +4276,7 @@
       "tier": "town",
       "x": 14334.4,
       "y": 84257.4,
-      "z": 34.6,
+      "z": 6.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4155,7 +4287,7 @@
       "tier": "town",
       "x": 14738.9,
       "y": 87643.9,
-      "z": 35.6,
+      "z": 7.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4166,7 +4298,7 @@
       "tier": "town",
       "x": -2000.0,
       "y": 88000.0,
-      "z": 12.0,
+      "z": 8.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4177,7 +4309,7 @@
       "tier": "town",
       "x": 10299.7,
       "y": 74167.3,
-      "z": 31.1,
+      "z": 4.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4188,7 +4320,7 @@
       "tier": "regional_city",
       "x": 7852.7,
       "y": 77287.1,
-      "z": 31.3,
+      "z": 5.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4199,7 +4331,7 @@
       "tier": "town",
       "x": 5303.8,
       "y": 80456.8,
-      "z": 31.4,
+      "z": 6.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4210,7 +4342,7 @@
       "tier": "town",
       "x": 2856.9,
       "y": 83256.3,
-      "z": 31.5,
+      "z": 6.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4221,7 +4353,7 @@
       "tier": "town",
       "x": -8.6,
       "y": 86110.8,
-      "z": 31.5,
+      "z": 7.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4232,7 +4364,7 @@
       "tier": "town",
       "x": 68000.0,
       "y": 62000.0,
-      "z": 12.0,
+      "z": 39.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4243,7 +4375,7 @@
       "tier": "town",
       "x": 50449.8,
       "y": 48274.1,
-      "z": 34.7,
+      "z": 35.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4254,7 +4386,7 @@
       "tier": "regional_city",
       "x": 53960.7,
       "y": 51512.0,
-      "z": 36.4,
+      "z": 36.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4265,7 +4397,7 @@
       "tier": "town",
       "x": 57559.5,
       "y": 54643.1,
-      "z": 38.1,
+      "z": 37.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4276,7 +4408,7 @@
       "tier": "town",
       "x": 61279.3,
       "y": 57442.3,
-      "z": 39.7,
+      "z": 37.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4287,7 +4419,7 @@
       "tier": "town",
       "x": 65223.8,
       "y": 60136.8,
-      "z": 41.3,
+      "z": 38.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4298,7 +4430,7 @@
       "tier": "town",
       "x": 26000.0,
       "y": 52000.0,
-      "z": 12.0,
+      "z": 39.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4309,7 +4441,7 @@
       "tier": "town",
       "x": 45035.6,
       "y": 46414.7,
-      "z": 32.9,
+      "z": 35.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4320,7 +4452,7 @@
       "tier": "regional_city",
       "x": 40803.0,
       "y": 47028.1,
-      "z": 32.0,
+      "z": 36.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4331,7 +4463,7 @@
       "tier": "town",
       "x": 36618.5,
       "y": 47840.4,
-      "z": 31.1,
+      "z": 37.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4342,7 +4474,7 @@
       "tier": "town",
       "x": 32681.3,
       "y": 49123.1,
-      "z": 30.5,
+      "z": 37.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4353,7 +4485,7 @@
       "tier": "town",
       "x": 28741.2,
       "y": 50789.2,
-      "z": 29.9,
+      "z": 38.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4364,7 +4496,7 @@
       "tier": "town",
       "x": -62000.0,
       "y": 10000.0,
-      "z": 12.0,
+      "z": 22.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4375,7 +4507,7 @@
       "tier": "town",
       "x": -71076.6,
       "y": -5444.8,
-      "z": 29.1,
+      "z": 18.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4386,7 +4518,7 @@
       "tier": "regional_city",
       "x": -69730.4,
       "y": -1809.0,
-      "z": 27.9,
+      "z": 19.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4397,7 +4529,7 @@
       "tier": "town",
       "x": -68162.6,
       "y": 1700.0,
-      "z": 27.5,
+      "z": 20.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4408,7 +4540,7 @@
       "tier": "town",
       "x": -66121.0,
       "y": 4849.1,
-      "z": 27.7,
+      "z": 20.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4419,7 +4551,7 @@
       "tier": "town",
       "x": -63718.9,
       "y": 7891.9,
-      "z": 27.9,
+      "z": 21.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4430,7 +4562,7 @@
       "tier": "town",
       "x": -88000.0,
       "y": -24000.0,
-      "z": 12.0,
+      "z": 22.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4441,7 +4573,7 @@
       "tier": "town",
       "x": -74062.8,
       "y": -10062.8,
-      "z": 31.0,
+      "z": 18.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4452,7 +4584,7 @@
       "tier": "regional_city",
       "x": -77039.2,
       "y": -13039.2,
-      "z": 32.5,
+      "z": 19.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4463,7 +4595,7 @@
       "tier": "town",
       "x": -80124.8,
       "y": -16124.8,
-      "z": 34.1,
+      "z": 20.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4474,7 +4606,7 @@
       "tier": "town",
       "x": -82852.1,
       "y": -18852.1,
-      "z": 35.4,
+      "z": 20.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4485,7 +4617,7 @@
       "tier": "town",
       "x": -85955.5,
       "y": -21955.5,
-      "z": 37.0,
+      "z": 21.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4496,7 +4628,7 @@
       "tier": "town",
       "x": -98000.0,
       "y": -50000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4507,7 +4639,7 @@
       "tier": "town",
       "x": -89394.4,
       "y": -34283.0,
-      "z": 40.9,
+      "z": 2.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4518,7 +4650,7 @@
       "tier": "regional_city",
       "x": -91392.0,
       "y": -37558.1,
-      "z": 42.2,
+      "z": 2.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4529,7 +4661,7 @@
       "tier": "town",
       "x": -93373.6,
       "y": -40896.4,
-      "z": 43.6,
+      "z": 3.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4540,7 +4672,7 @@
       "tier": "town",
       "x": -95135.3,
       "y": -44134.4,
-      "z": 44.8,
+      "z": 3.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4551,7 +4683,7 @@
       "tier": "town",
       "x": -96841.4,
       "y": -47591.5,
-      "z": 46.1,
+      "z": 3.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4562,7 +4694,7 @@
       "tier": "town",
       "x": -76000.0,
       "y": -50000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4573,7 +4705,7 @@
       "tier": "town",
       "x": -86579.2,
       "y": -34434.6,
-      "z": 40.3,
+      "z": 2.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4584,7 +4716,7 @@
       "tier": "regional_city",
       "x": -84540.0,
       "y": -37912.9,
-      "z": 40.6,
+      "z": 2.7,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4595,7 +4727,7 @@
       "tier": "town",
       "x": -82421.9,
       "y": -41356.1,
-      "z": 40.9,
+      "z": 3.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4606,7 +4738,7 @@
       "tier": "town",
       "x": -80181.9,
       "y": -44568.8,
-      "z": 41.2,
+      "z": 3.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4617,7 +4749,7 @@
       "tier": "town",
       "x": -77731.4,
       "y": -47775.1,
-      "z": 41.4,
+      "z": 3.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4628,7 +4760,7 @@
       "tier": "town",
       "x": 4000.0,
       "y": -88000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4639,7 +4771,7 @@
       "tier": "town",
       "x": -10071.0,
       "y": -75997.0,
-      "z": 31.5,
+      "z": 3.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4650,7 +4782,7 @@
       "tier": "regional_city",
       "x": -7304.4,
       "y": -78842.4,
-      "z": 31.5,
+      "z": 3.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4661,7 +4793,7 @@
       "tier": "town",
       "x": -4450.7,
       "y": -81598.4,
-      "z": 31.5,
+      "z": 3.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4672,7 +4804,7 @@
       "tier": "town",
       "x": -1467.5,
       "y": -84045.3,
-      "z": 31.4,
+      "z": 3.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4683,7 +4815,7 @@
       "tier": "town",
       "x": 1739.2,
       "y": -86386.1,
-      "z": 32.0,
+      "z": 3.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4694,7 +4826,7 @@
       "tier": "town",
       "x": -32000.0,
       "y": -80000.0,
-      "z": 12.0,
+      "z": 4.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4705,7 +4837,7 @@
       "tier": "town",
       "x": -14515.2,
       "y": -75077.6,
-      "z": 32.4,
+      "z": 3.2,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4716,7 +4848,7 @@
       "tier": "regional_city",
       "x": -18115.0,
       "y": -76593.9,
-      "z": 33.7,
+      "z": 3.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4727,7 +4859,7 @@
       "tier": "town",
       "x": -21764.2,
       "y": -77927.9,
-      "z": 34.9,
+      "z": 3.5,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4738,7 +4870,7 @@
       "tier": "town",
       "x": -25458.8,
       "y": -78839.5,
-      "z": 36.1,
+      "z": 3.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4749,7 +4881,7 @@
       "tier": "town",
       "x": -29301.9,
       "y": -79537.9,
-      "z": 37.2,
+      "z": 3.8,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4760,7 +4892,7 @@
       "tier": "town",
       "x": 82000.0,
       "y": -56000.0,
-      "z": 12.0,
+      "z": 9.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4771,7 +4903,7 @@
       "tier": "town",
       "x": 61152.2,
       "y": -58075.2,
-      "z": 39.8,
+      "z": 5.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4782,7 +4914,7 @@
       "tier": "regional_city",
       "x": 65651.4,
       "y": -58148.1,
-      "z": 40.9,
+      "z": 6.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4793,7 +4925,7 @@
       "tier": "town",
       "x": 70122.1,
       "y": -57989.6,
-      "z": 42.0,
+      "z": 7.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4804,7 +4936,7 @@
       "tier": "town",
       "x": 74476.9,
       "y": -57402.0,
-      "z": 43.0,
+      "z": 7.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4815,7 +4947,7 @@
       "tier": "town",
       "x": 78902.8,
       "y": -56589.9,
-      "z": 43.9,
+      "z": 8.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4826,7 +4958,7 @@
       "tier": "town",
       "x": 80000.0,
       "y": -74000.0,
-      "z": 12.0,
+      "z": 9.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4837,7 +4969,7 @@
       "tier": "town",
       "x": 60687.0,
       "y": -60309.6,
-      "z": 40.2,
+      "z": 5.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4848,7 +4980,7 @@
       "tier": "regional_city",
       "x": 64545.4,
       "y": -63620.1,
-      "z": 42.0,
+      "z": 6.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4859,7 +4991,7 @@
       "tier": "town",
       "x": 68529.0,
       "y": -66885.0,
-      "z": 43.9,
+      "z": 7.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4870,7 +5002,7 @@
       "tier": "town",
       "x": 72494.2,
       "y": -69683.0,
-      "z": 45.5,
+      "z": 7.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4881,7 +5013,7 @@
       "tier": "town",
       "x": 76906.0,
       "y": -72274.1,
-      "z": 47.3,
+      "z": 8.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4892,7 +5024,7 @@
       "tier": "town",
       "x": 22000.0,
       "y": -44000.0,
-      "z": 12.0,
+      "z": 18.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4903,7 +5035,7 @@
       "tier": "town",
       "x": 39477.4,
       "y": -27558.4,
-      "z": 26.8,
+      "z": 14.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4914,7 +5046,7 @@
       "tier": "regional_city",
       "x": 35867.6,
       "y": -31206.3,
-      "z": 26.8,
+      "z": 15.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4925,7 +5057,7 @@
       "tier": "town",
       "x": 32213.0,
       "y": -34797.1,
-      "z": 26.8,
+      "z": 16.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4936,7 +5068,7 @@
       "tier": "town",
       "x": 28522.0,
       "y": -38204.1,
-      "z": 26.7,
+      "z": 16.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4947,7 +5079,7 @@
       "tier": "town",
       "x": 24689.8,
       "y": -41617.8,
-      "z": 26.6,
+      "z": 17.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4958,7 +5090,7 @@
       "tier": "town",
       "x": 62000.0,
       "y": -18000.0,
-      "z": 12.0,
+      "z": 18.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -4969,7 +5101,7 @@
       "tier": "town",
       "x": 44656.8,
       "y": -24241.1,
-      "z": 27.2,
+      "z": 14.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -4980,7 +5112,7 @@
       "tier": "regional_city",
       "x": 48445.6,
       "y": -23140.3,
-      "z": 27.9,
+      "z": 15.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -4991,7 +5123,7 @@
       "tier": "town",
       "x": 52187.8,
       "y": -21933.8,
-      "z": 28.5,
+      "z": 16.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5002,7 +5134,7 @@
       "tier": "town",
       "x": 55797.2,
       "y": -20555.1,
-      "z": 29.1,
+      "z": 16.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5013,7 +5145,7 @@
       "tier": "town",
       "x": 59447.4,
       "y": -19057.4,
-      "z": 29.6,
+      "z": 17.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5024,7 +5156,7 @@
       "tier": "town",
       "x": 88000.0,
       "y": 4000.0,
-      "z": 12.0,
+      "z": 26.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -5035,7 +5167,7 @@
       "tier": "town",
       "x": 70603.7,
       "y": 10958.5,
-      "z": 30.4,
+      "z": 22.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5046,7 +5178,7 @@
       "tier": "regional_city",
       "x": 74322.3,
       "y": 9471.1,
-      "z": 30.9,
+      "z": 23.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -5057,7 +5189,7 @@
       "tier": "town",
       "x": 78033.5,
       "y": 7986.6,
-      "z": 31.5,
+      "z": 24.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5068,7 +5200,7 @@
       "tier": "town",
       "x": 81677.7,
       "y": 6528.9,
-      "z": 32.1,
+      "z": 24.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5079,7 +5211,7 @@
       "tier": "town",
       "x": 85396.3,
       "y": 5041.5,
-      "z": 32.6,
+      "z": 25.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5090,7 +5222,7 @@
       "tier": "town",
       "x": 88000.0,
       "y": 25000.0,
-      "z": 12.0,
+      "z": 26.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -5101,7 +5233,7 @@
       "tier": "town",
       "x": 70561.5,
       "y": 13716.9,
-      "z": 31.1,
+      "z": 22.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5112,7 +5244,7 @@
       "tier": "regional_city",
       "x": 74249.5,
       "y": 16189.2,
-      "z": 32.6,
+      "z": 23.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -5123,7 +5255,7 @@
       "tier": "town",
       "x": 78048.2,
       "y": 18718.3,
-      "z": 34.2,
+      "z": 24.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5134,7 +5266,7 @@
       "tier": "town",
       "x": 81535.3,
       "y": 20987.1,
-      "z": 35.6,
+      "z": 24.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5145,7 +5277,7 @@
       "tier": "town",
       "x": 85386.9,
       "y": 23392.6,
-      "z": 37.2,
+      "z": 25.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5156,7 +5288,7 @@
       "tier": "town",
       "x": 98000.0,
       "y": 2000.0,
-      "z": 12.0,
+      "z": 16.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -5167,7 +5299,7 @@
       "tier": "town",
       "x": 93077.6,
       "y": 19484.8,
-      "z": 38.1,
+      "z": 12.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5178,7 +5310,7 @@
       "tier": "regional_city",
       "x": 94593.9,
       "y": 15885.0,
-      "z": 37.6,
+      "z": 13.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -5189,7 +5321,7 @@
       "tier": "town",
       "x": 95927.9,
       "y": 12235.8,
-      "z": 37.0,
+      "z": 14.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5200,7 +5332,7 @@
       "tier": "town",
       "x": 96839.5,
       "y": 8541.2,
-      "z": 36.3,
+      "z": 14.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5211,7 +5343,7 @@
       "tier": "town",
       "x": 97537.9,
       "y": 4698.1,
-      "z": 35.6,
+      "z": 15.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5222,7 +5354,7 @@
       "tier": "town",
       "x": 98000.0,
       "y": 40000.0,
-      "z": 12.0,
+      "z": 16.0,
       "platforms": 2,
       "yards": 2,
       "thru_tracks": 0
@@ -5233,7 +5365,7 @@
       "tier": "town",
       "x": 92691.3,
       "y": 24368.8,
-      "z": 39.3,
+      "z": 12.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5244,7 +5376,7 @@
       "tier": "regional_city",
       "x": 93684.4,
       "y": 27759.5,
-      "z": 40.4,
+      "z": 13.3,
       "platforms": 4,
       "yards": 2,
       "thru_tracks": 2
@@ -5255,7 +5387,7 @@
       "tier": "town",
       "x": 94726.1,
       "y": 31160.1,
-      "z": 41.5,
+      "z": 14.0,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5266,7 +5398,7 @@
       "tier": "town",
       "x": 95844.2,
       "y": 34393.0,
-      "z": 42.6,
+      "z": 14.7,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5277,7 +5409,7 @@
       "tier": "town",
       "x": 97105.4,
       "y": 37701.2,
-      "z": 43.7,
+      "z": 15.3,
       "platforms": 2,
       "yards": 1,
       "thru_tracks": 2
@@ -5288,7 +5420,7 @@
       "tier": "freight_yard",
       "x": -59000.0,
       "y": 50000.0,
-      "z": 10.0,
+      "z": 80.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5299,7 +5431,7 @@
       "tier": "freight_yard",
       "x": 14000.0,
       "y": 74000.0,
-      "z": 10.0,
+      "z": 4.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5310,7 +5442,7 @@
       "tier": "freight_yard",
       "x": -74000.0,
       "y": -6000.0,
-      "z": 10.0,
+      "z": 18.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5321,7 +5453,7 @@
       "tier": "freight_yard",
       "x": -86000.0,
       "y": -34000.0,
-      "z": 10.0,
+      "z": 2.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5332,7 +5464,7 @@
       "tier": "freight_yard",
       "x": -6000.0,
       "y": -1000.0,
-      "z": 10.0,
+      "z": 12.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5343,7 +5475,7 @@
       "tier": "freight_yard",
       "x": -10000.0,
       "y": -76000.0,
-      "z": 10.0,
+      "z": 3.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5354,7 +5486,7 @@
       "tier": "freight_yard",
       "x": 60000.0,
       "y": -56000.0,
-      "z": 10.0,
+      "z": 5.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
@@ -5365,142 +5497,10 @@
       "tier": "freight_yard",
       "x": 70000.0,
       "y": 14000.0,
-      "z": 10.0,
+      "z": 22.0,
       "platforms": 0,
       "yards": 8,
       "thru_tracks": 0
-    },
-    {
-      "id": "EW_WestMain_Ext_1",
-      "name": "EW_WestMain_Ext Station 1",
-      "tier": "town",
-      "x": -65055.4,
-      "y": -7544.1,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_Ext_2",
-      "name": "EW_EastMain_Ext Station 2",
-      "tier": "town",
-      "x": 14886.5,
-      "y": 1168.2,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_Ext_3",
-      "name": "NS_NorthMain_Ext Station 3",
-      "tier": "town",
-      "x": 4129.3,
-      "y": 33819.0,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_SouthMain_Ext_4",
-      "name": "NS_SouthMain_Ext Station 4",
-      "tier": "town",
-      "x": -11005.0,
-      "y": -51281.1,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_Ext_5",
-      "name": "EW_WestMain_Ext Station 5",
-      "tier": "town",
-      "x": -16565.4,
-      "y": -4185.3,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_Ext_6",
-      "name": "EW_EastMain_Ext Station 6",
-      "tier": "town",
-      "x": 13458.9,
-      "y": 94.0,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_Ext_7",
-      "name": "NS_NorthMain_Ext Station 7",
-      "tier": "town",
-      "x": 3834.7,
-      "y": 35707.5,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_SouthMain_Ext_8",
-      "name": "NS_SouthMain_Ext Station 8",
-      "tier": "town",
-      "x": -10558.8,
-      "y": -49291.8,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_WestMain_Ext_9",
-      "name": "EW_WestMain_Ext Station 9",
-      "tier": "town",
-      "x": -17536.7,
-      "y": -4967.9,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "EW_EastMain_Ext_10",
-      "name": "EW_EastMain_Ext Station 10",
-      "tier": "town",
-      "x": 10993.1,
-      "y": 72.2,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_NorthMain_Ext_11",
-      "name": "NS_NorthMain_Ext Station 11",
-      "tier": "town",
-      "x": 4602.0,
-      "y": 37695.2,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
-    },
-    {
-      "id": "NS_SouthMain_Ext_12",
-      "name": "NS_SouthMain_Ext Station 12",
-      "tier": "town",
-      "x": -10113.5,
-      "y": -48361.9,
-      "z": 12.0,
-      "platforms": 2,
-      "yards": 1,
-      "thru_tracks": 2
     }
   ],
   "corridors": [
@@ -5521,27 +5521,6 @@
     {
       "id": "corr_EW_Port_To_WestMetro_3",
       "from": "EW_Port_To_WestMetro_2",
-      "to": "EW_Port_To_WestMetro_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_Port_To_WestMetro_4",
-      "from": "EW_Port_To_WestMetro_3",
-      "to": "EW_Port_To_WestMetro_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_Port_To_WestMetro_5",
-      "from": "EW_Port_To_WestMetro_4",
-      "to": "EW_Port_To_WestMetro_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_Port_To_WestMetro_6",
-      "from": "EW_Port_To_WestMetro_5",
       "to": "West_Metropolis",
       "tracks": 4,
       "profile": "high_speed"
@@ -5556,104 +5535,13 @@
     {
       "id": "corr_EW_WestMain_2",
       "from": "EW_WestMain_1",
-      "to": "EW_WestMain_Ext_1",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_3",
-      "from": "EW_WestMain_Ext_1",
-      "to": "EW_WestMain_2",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_4",
-      "from": "EW_WestMain_2",
-      "to": "EW_WestMain_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_5",
-      "from": "EW_WestMain_3",
-      "to": "EW_WestMain_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_6",
-      "from": "EW_WestMain_4",
-      "to": "EW_WestMain_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_7",
-      "from": "EW_WestMain_5",
       "to": "EW_WestMain_6",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_EW_WestMain_8",
+      "id": "corr_EW_WestMain_3",
       "from": "EW_WestMain_6",
-      "to": "EW_WestMain_7",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_9",
-      "from": "EW_WestMain_7",
-      "to": "EW_WestMain_8",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_10",
-      "from": "EW_WestMain_8",
-      "to": "EW_WestMain_9",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_11",
-      "from": "EW_WestMain_9",
-      "to": "EW_WestMain_10",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_12",
-      "from": "EW_WestMain_10",
-      "to": "EW_WestMain_Ext_9",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_13",
-      "from": "EW_WestMain_Ext_9",
-      "to": "EW_WestMain_Ext_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_14",
-      "from": "EW_WestMain_Ext_5",
-      "to": "EW_WestMain_11",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_15",
-      "from": "EW_WestMain_11",
-      "to": "EW_WestMain_12",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_WestMain_16",
-      "from": "EW_WestMain_12",
       "to": "Capital_Central_EW",
       "tracks": 4,
       "profile": "high_speed"
@@ -5668,104 +5556,13 @@
     {
       "id": "corr_EW_EastMain_2",
       "from": "EW_EastMain_1",
-      "to": "EW_EastMain_2",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_3",
-      "from": "EW_EastMain_2",
-      "to": "EW_EastMain_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_4",
-      "from": "EW_EastMain_3",
-      "to": "EW_EastMain_Ext_10",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_5",
-      "from": "EW_EastMain_Ext_10",
-      "to": "EW_EastMain_Ext_6",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_6",
-      "from": "EW_EastMain_Ext_6",
-      "to": "EW_EastMain_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_7",
-      "from": "EW_EastMain_4",
-      "to": "EW_EastMain_Ext_2",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_8",
-      "from": "EW_EastMain_Ext_2",
-      "to": "EW_EastMain_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_9",
-      "from": "EW_EastMain_5",
       "to": "EW_EastMain_6",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_EW_EastMain_10",
+      "id": "corr_EW_EastMain_3",
       "from": "EW_EastMain_6",
-      "to": "EW_EastMain_7",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_11",
-      "from": "EW_EastMain_7",
-      "to": "EW_EastMain_8",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_12",
-      "from": "EW_EastMain_8",
-      "to": "EW_EastMain_9",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_13",
-      "from": "EW_EastMain_9",
-      "to": "EW_EastMain_10",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_14",
-      "from": "EW_EastMain_10",
-      "to": "EW_EastMain_11",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_15",
-      "from": "EW_EastMain_11",
-      "to": "EW_EastMain_12",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastMain_16",
-      "from": "EW_EastMain_12",
       "to": "East_Lakes_Capital",
       "tracks": 4,
       "profile": "high_speed"
@@ -5787,27 +5584,6 @@
     {
       "id": "corr_EW_EastBorder_3",
       "from": "EW_EastBorder_2",
-      "to": "EW_EastBorder_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastBorder_4",
-      "from": "EW_EastBorder_3",
-      "to": "EW_EastBorder_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastBorder_5",
-      "from": "EW_EastBorder_4",
-      "to": "EW_EastBorder_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_EW_EastBorder_6",
-      "from": "EW_EastBorder_5",
       "to": "East_Border_Terminal",
       "tracks": 4,
       "profile": "high_speed"
@@ -5822,104 +5598,13 @@
     {
       "id": "corr_NS_NorthMain_2",
       "from": "NS_NorthMain_1",
-      "to": "NS_NorthMain_2",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_3",
-      "from": "NS_NorthMain_2",
-      "to": "NS_NorthMain_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_4",
-      "from": "NS_NorthMain_3",
-      "to": "NS_NorthMain_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_5",
-      "from": "NS_NorthMain_4",
-      "to": "NS_NorthMain_5",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_6",
-      "from": "NS_NorthMain_5",
-      "to": "NS_NorthMain_Ext_11",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_7",
-      "from": "NS_NorthMain_Ext_11",
       "to": "NS_NorthMain_6",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_NorthMain_8",
+      "id": "corr_NS_NorthMain_3",
       "from": "NS_NorthMain_6",
-      "to": "NS_NorthMain_Ext_7",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_9",
-      "from": "NS_NorthMain_Ext_7",
-      "to": "NS_NorthMain_Ext_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_10",
-      "from": "NS_NorthMain_Ext_3",
-      "to": "NS_NorthMain_7",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_11",
-      "from": "NS_NorthMain_7",
-      "to": "NS_NorthMain_8",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_12",
-      "from": "NS_NorthMain_8",
-      "to": "NS_NorthMain_9",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_13",
-      "from": "NS_NorthMain_9",
-      "to": "NS_NorthMain_10",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_14",
-      "from": "NS_NorthMain_10",
-      "to": "NS_NorthMain_11",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_15",
-      "from": "NS_NorthMain_11",
-      "to": "NS_NorthMain_12",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_NorthMain_16",
-      "from": "NS_NorthMain_12",
       "to": "Capital_Central_NS",
       "tracks": 4,
       "profile": "high_speed"
@@ -5934,103 +5619,68 @@
     {
       "id": "corr_NS_SouthMain_2",
       "from": "NS_SouthMain_1",
-      "to": "NS_SouthMain_2",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_SouthMain_3",
-      "from": "NS_SouthMain_2",
-      "to": "NS_SouthMain_3",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_SouthMain_4",
-      "from": "NS_SouthMain_3",
       "to": "NS_SouthMain_4",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_5",
+      "id": "corr_NS_SouthMain_3",
       "from": "NS_SouthMain_4",
       "to": "NS_SouthMain_5",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_6",
+      "id": "corr_NS_SouthMain_4",
       "from": "NS_SouthMain_5",
       "to": "NS_SouthMain_6",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_7",
+      "id": "corr_NS_SouthMain_5",
       "from": "NS_SouthMain_6",
       "to": "NS_SouthMain_7",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_8",
+      "id": "corr_NS_SouthMain_6",
       "from": "NS_SouthMain_7",
       "to": "NS_SouthMain_8",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_9",
+      "id": "corr_NS_SouthMain_7",
       "from": "NS_SouthMain_8",
-      "to": "NS_SouthMain_Ext_12",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_SouthMain_10",
-      "from": "NS_SouthMain_Ext_12",
-      "to": "NS_SouthMain_Ext_8",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_SouthMain_11",
-      "from": "NS_SouthMain_Ext_8",
-      "to": "NS_SouthMain_Ext_4",
-      "tracks": 4,
-      "profile": "high_speed"
-    },
-    {
-      "id": "corr_NS_SouthMain_12",
-      "from": "NS_SouthMain_Ext_4",
       "to": "NS_SouthMain_9",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_13",
+      "id": "corr_NS_SouthMain_8",
       "from": "NS_SouthMain_9",
       "to": "NS_SouthMain_10",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_14",
+      "id": "corr_NS_SouthMain_9",
       "from": "NS_SouthMain_10",
       "to": "NS_SouthMain_11",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_15",
+      "id": "corr_NS_SouthMain_10",
       "from": "NS_SouthMain_11",
       "to": "NS_SouthMain_12",
       "tracks": 4,
       "profile": "high_speed"
     },
     {
-      "id": "corr_NS_SouthMain_16",
+      "id": "corr_NS_SouthMain_11",
       "from": "NS_SouthMain_12",
       "to": "South_Gateway",
       "tracks": 4,
@@ -6040,42 +5690,42 @@
       "id": "corr_Alpine_HighPass_1",
       "from": "Alpine_Summit",
       "to": "Alpine_HighPass_1",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
       "id": "corr_Alpine_HighPass_2",
       "from": "Alpine_HighPass_1",
       "to": "Alpine_HighPass_2",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
       "id": "corr_Alpine_HighPass_3",
       "from": "Alpine_HighPass_2",
       "to": "Alpine_HighPass_3",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
       "id": "corr_Alpine_HighPass_4",
       "from": "Alpine_HighPass_3",
       "to": "Alpine_HighPass_4",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
       "id": "corr_Alpine_HighPass_5",
       "from": "Alpine_HighPass_4",
       "to": "Alpine_HighPass_5",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
       "id": "corr_Alpine_HighPass_6",
       "from": "Alpine_HighPass_5",
       "to": "Alpine_Junction",
-      "tracks": 2,
+      "tracks": 4,
       "profile": "high_speed"
     },
     {
@@ -6223,70 +5873,70 @@
       "from": "Southeast_River_City",
       "to": "Suncoast_Line_1",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_2",
       "from": "Suncoast_Line_1",
       "to": "Suncoast_Line_2",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_3",
       "from": "Suncoast_Line_2",
       "to": "Suncoast_Line_3",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_4",
       "from": "Suncoast_Line_3",
       "to": "Suncoast_Line_4",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_5",
       "from": "Suncoast_Line_4",
       "to": "Suncoast_Line_5",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_6",
       "from": "Suncoast_Line_5",
       "to": "Suncoast_Line_6",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_7",
       "from": "Suncoast_Line_6",
       "to": "Suncoast_Line_7",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_8",
       "from": "Suncoast_Line_7",
       "to": "Suncoast_Line_8",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_9",
       "from": "Suncoast_Line_8",
       "to": "Suncoast_Line_9",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_Suncoast_Line_10",
       "from": "Suncoast_Line_9",
       "to": "Suncoast_Metropolis",
       "tracks": 2,
-      "profile": "regional"
+      "profile": "high_speed"
     },
     {
       "id": "corr_NorthCoast_West_1",
@@ -7056,91 +6706,91 @@
       "from": "West_Metropolis",
       "to": "Midland_Trans_Valley_1",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_2",
       "from": "Midland_Trans_Valley_1",
       "to": "Midland_Trans_Valley_2",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_3",
       "from": "Midland_Trans_Valley_2",
       "to": "Midland_Trans_Valley_3",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_4",
       "from": "Midland_Trans_Valley_3",
       "to": "Midland_Trans_Valley_4",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_5",
       "from": "Midland_Trans_Valley_4",
       "to": "Midland_Trans_Valley_5",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_6",
       "from": "Midland_Trans_Valley_5",
       "to": "Midland_Trans_Valley_6",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_7",
       "from": "Midland_Trans_Valley_6",
       "to": "Midland_Trans_Valley_7",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_8",
       "from": "Midland_Trans_Valley_7",
       "to": "Midland_Trans_Valley_8",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_9",
       "from": "Midland_Trans_Valley_8",
       "to": "Midland_Trans_Valley_9",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_10",
       "from": "Midland_Trans_Valley_9",
       "to": "Midland_Trans_Valley_10",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_11",
       "from": "Midland_Trans_Valley_10",
       "to": "Midland_Trans_Valley_11",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_12",
       "from": "Midland_Trans_Valley_11",
       "to": "Midland_Trans_Valley_12",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Midland_Trans_Valley_13",
       "from": "Midland_Trans_Valley_12",
       "to": "Northeast_Junction",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Southern_Plains_Trunk_1",
@@ -7238,70 +6888,70 @@
       "from": "Northeast_Junction",
       "to": "Eastern_Meridian_Main_1",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_2",
       "from": "Eastern_Meridian_Main_1",
       "to": "Eastern_Meridian_Main_2",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_3",
       "from": "Eastern_Meridian_Main_2",
       "to": "Eastern_Meridian_Main_3",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_4",
       "from": "Eastern_Meridian_Main_3",
       "to": "Eastern_Meridian_Main_4",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_5",
       "from": "Eastern_Meridian_Main_4",
       "to": "Eastern_Meridian_Main_5",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_6",
       "from": "Eastern_Meridian_Main_5",
       "to": "Eastern_Meridian_Main_6",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_7",
       "from": "Eastern_Meridian_Main_6",
       "to": "Eastern_Meridian_Main_7",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_8",
       "from": "Eastern_Meridian_Main_7",
       "to": "Eastern_Meridian_Main_8",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_9",
       "from": "Eastern_Meridian_Main_8",
       "to": "Eastern_Meridian_Main_9",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Eastern_Meridian_Main_10",
       "from": "Eastern_Meridian_Main_9",
       "to": "Southeast_River_City",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Glacier_Peak_1",
@@ -7392,42 +7042,42 @@
       "from": "Alpine_Junction",
       "to": "Branch_Lake_Lucerne_Valley_1",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Lake_Lucerne_Valley_2",
       "from": "Branch_Lake_Lucerne_Valley_1",
       "to": "Branch_Lake_Lucerne_Valley_2",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Lake_Lucerne_Valley_3",
       "from": "Branch_Lake_Lucerne_Valley_2",
       "to": "Branch_Lake_Lucerne_Valley_3",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Lake_Lucerne_Valley_4",
       "from": "Branch_Lake_Lucerne_Valley_3",
       "to": "Branch_Lake_Lucerne_Valley_4",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Lake_Lucerne_Valley_5",
       "from": "Branch_Lake_Lucerne_Valley_4",
       "to": "Branch_Lake_Lucerne_Valley_5",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Lake_Lucerne_Valley_6",
       "from": "Branch_Lake_Lucerne_Valley_5",
       "to": "Branch_Lake_Lucerne_Valley_Terminus",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_SilverMine_Gorge_1",
@@ -8232,42 +7882,42 @@
       "from": "East_Border_Terminal",
       "to": "Branch_Continental_Border_Post_1",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Continental_Border_Post_2",
       "from": "Branch_Continental_Border_Post_1",
       "to": "Branch_Continental_Border_Post_2",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Continental_Border_Post_3",
       "from": "Branch_Continental_Border_Post_2",
       "to": "Branch_Continental_Border_Post_3",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Continental_Border_Post_4",
       "from": "Branch_Continental_Border_Post_3",
       "to": "Branch_Continental_Border_Post_4",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Continental_Border_Post_5",
       "from": "Branch_Continental_Border_Post_4",
       "to": "Branch_Continental_Border_Post_5",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Continental_Border_Post_6",
       "from": "Branch_Continental_Border_Post_5",
       "to": "Branch_Continental_Border_Post_Terminus",
       "tracks": 2,
-      "profile": "high_speed"
+      "profile": "regional"
     },
     {
       "id": "corr_Branch_Customs_Logistics_Park_1",
@@ -8459,6 +8109,34 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_CapSBahn_NorthAirport_6",
+      "from": "CapSBahn_NorthAirport_H5",
+      "to": "CapSBahn_NorthAirport_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthAirport_7",
+      "from": "CapSBahn_NorthAirport_H6",
+      "to": "CapSBahn_NorthAirport_H7",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthAirport_8",
+      "from": "CapSBahn_NorthAirport_H7",
+      "to": "CapSBahn_NorthAirport_H8",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthAirport_9",
+      "from": "CapSBahn_NorthAirport_H8",
+      "to": "CapSBahn_NorthAirport_H9",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_CapSBahn_EastSuburbs_1",
       "from": "Capital_Central_EW",
       "to": "CapSBahn_EastSuburbs_H1",
@@ -8490,6 +8168,34 @@
       "id": "sbahn_CapSBahn_EastSuburbs_5",
       "from": "CapSBahn_EastSuburbs_H4",
       "to": "CapSBahn_EastSuburbs_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_EastSuburbs_6",
+      "from": "CapSBahn_EastSuburbs_H5",
+      "to": "CapSBahn_EastSuburbs_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_EastSuburbs_7",
+      "from": "CapSBahn_EastSuburbs_H6",
+      "to": "CapSBahn_EastSuburbs_H7",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_EastSuburbs_8",
+      "from": "CapSBahn_EastSuburbs_H7",
+      "to": "CapSBahn_EastSuburbs_H8",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_EastSuburbs_9",
+      "from": "CapSBahn_EastSuburbs_H8",
+      "to": "CapSBahn_EastSuburbs_H9",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8529,6 +8235,34 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_CapSBahn_SouthValley_6",
+      "from": "CapSBahn_SouthValley_H5",
+      "to": "CapSBahn_SouthValley_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_SouthValley_7",
+      "from": "CapSBahn_SouthValley_H6",
+      "to": "CapSBahn_SouthValley_H7",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_SouthValley_8",
+      "from": "CapSBahn_SouthValley_H7",
+      "to": "CapSBahn_SouthValley_H8",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_SouthValley_9",
+      "from": "CapSBahn_SouthValley_H8",
+      "to": "CapSBahn_SouthValley_H9",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_CapSBahn_WestForest_1",
       "from": "Capital_Central_EW",
       "to": "CapSBahn_WestForest_H1",
@@ -8560,6 +8294,34 @@
       "id": "sbahn_CapSBahn_WestForest_5",
       "from": "CapSBahn_WestForest_H4",
       "to": "CapSBahn_WestForest_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_WestForest_6",
+      "from": "CapSBahn_WestForest_H5",
+      "to": "CapSBahn_WestForest_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_WestForest_7",
+      "from": "CapSBahn_WestForest_H6",
+      "to": "CapSBahn_WestForest_H7",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_WestForest_8",
+      "from": "CapSBahn_WestForest_H7",
+      "to": "CapSBahn_WestForest_H8",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_WestForest_9",
+      "from": "CapSBahn_WestForest_H8",
+      "to": "CapSBahn_WestForest_H9",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8599,6 +8361,34 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_CapSBahn_NorthwestLakes_6",
+      "from": "CapSBahn_NorthwestLakes_H5",
+      "to": "CapSBahn_NorthwestLakes_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthwestLakes_7",
+      "from": "CapSBahn_NorthwestLakes_H6",
+      "to": "CapSBahn_NorthwestLakes_H7",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthwestLakes_8",
+      "from": "CapSBahn_NorthwestLakes_H7",
+      "to": "CapSBahn_NorthwestLakes_H8",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_CapSBahn_NorthwestLakes_9",
+      "from": "CapSBahn_NorthwestLakes_H8",
+      "to": "CapSBahn_NorthwestLakes_H9",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_WestS_NorthIndustrial_1",
       "from": "West_Metropolis",
       "to": "WestS_NorthIndustrial_H1",
@@ -8623,6 +8413,20 @@
       "id": "sbahn_WestS_NorthIndustrial_4",
       "from": "WestS_NorthIndustrial_H3",
       "to": "WestS_NorthIndustrial_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_WestS_NorthIndustrial_5",
+      "from": "WestS_NorthIndustrial_H4",
+      "to": "WestS_NorthIndustrial_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_WestS_NorthIndustrial_6",
+      "from": "WestS_NorthIndustrial_H5",
+      "to": "WestS_NorthIndustrial_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8655,6 +8459,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_WestS_EastHills_5",
+      "from": "WestS_EastHills_H4",
+      "to": "WestS_EastHills_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_WestS_EastHills_6",
+      "from": "WestS_EastHills_H5",
+      "to": "WestS_EastHills_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_WestS_ValleyRiver_1",
       "from": "West_Metropolis",
       "to": "WestS_ValleyRiver_H1",
@@ -8679,6 +8497,20 @@
       "id": "sbahn_WestS_ValleyRiver_4",
       "from": "WestS_ValleyRiver_H3",
       "to": "WestS_ValleyRiver_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_WestS_ValleyRiver_5",
+      "from": "WestS_ValleyRiver_H4",
+      "to": "WestS_ValleyRiver_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_WestS_ValleyRiver_6",
+      "from": "WestS_ValleyRiver_H5",
+      "to": "WestS_ValleyRiver_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8711,6 +8543,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_NorthS_EastCoast_5",
+      "from": "NorthS_EastCoast_H4",
+      "to": "NorthS_EastCoast_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_NorthS_EastCoast_6",
+      "from": "NorthS_EastCoast_H5",
+      "to": "NorthS_EastCoast_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_NorthS_WestBluffs_1",
       "from": "Northport_Hub",
       "to": "NorthS_WestBluffs_H1",
@@ -8735,6 +8581,20 @@
       "id": "sbahn_NorthS_WestBluffs_4",
       "from": "NorthS_WestBluffs_H3",
       "to": "NorthS_WestBluffs_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_NorthS_WestBluffs_5",
+      "from": "NorthS_WestBluffs_H4",
+      "to": "NorthS_WestBluffs_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_NorthS_WestBluffs_6",
+      "from": "NorthS_WestBluffs_H5",
+      "to": "NorthS_WestBluffs_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8767,6 +8627,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_NorthS_InlandPlain_5",
+      "from": "NorthS_InlandPlain_H4",
+      "to": "NorthS_InlandPlain_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_NorthS_InlandPlain_6",
+      "from": "NorthS_InlandPlain_H5",
+      "to": "NorthS_InlandPlain_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_AlpineS_EastPass_1",
       "from": "Alpine_Junction",
       "to": "AlpineS_EastPass_H1",
@@ -8791,6 +8665,20 @@
       "id": "sbahn_AlpineS_EastPass_4",
       "from": "AlpineS_EastPass_H3",
       "to": "AlpineS_EastPass_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_AlpineS_EastPass_5",
+      "from": "AlpineS_EastPass_H4",
+      "to": "AlpineS_EastPass_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_AlpineS_EastPass_6",
+      "from": "AlpineS_EastPass_H5",
+      "to": "AlpineS_EastPass_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8823,6 +8711,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_AlpineS_5",
+      "from": "AlpineS_HighGorge_H4",
+      "to": "AlpineS_HighGorge_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_AlpineS_6",
+      "from": "AlpineS_HighGorge_H5",
+      "to": "AlpineS_HighGorge_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_AlpineS_ValleySouth_1",
       "from": "Alpine_Junction",
       "to": "AlpineS_ValleySouth_H1",
@@ -8847,6 +8749,20 @@
       "id": "sbahn_AlpineS_ValleySouth_4",
       "from": "AlpineS_ValleySouth_H3",
       "to": "AlpineS_ValleySouth_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_AlpineS_ValleySouth_5",
+      "from": "AlpineS_ValleySouth_H4",
+      "to": "AlpineS_ValleySouth_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_AlpineS_ValleySouth_6",
+      "from": "AlpineS_ValleySouth_H5",
+      "to": "AlpineS_ValleySouth_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8879,6 +8795,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_SunS_EastBeaches_5",
+      "from": "SunS_EastBeaches_H4",
+      "to": "SunS_EastBeaches_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_SunS_EastBeaches_6",
+      "from": "SunS_EastBeaches_H5",
+      "to": "SunS_EastBeaches_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_SunS_WestCove_1",
       "from": "Suncoast_Metropolis",
       "to": "SunS_WestCove_H1",
@@ -8903,6 +8833,20 @@
       "id": "sbahn_SunS_WestCove_4",
       "from": "SunS_WestCove_H3",
       "to": "SunS_WestCove_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_SunS_WestCove_5",
+      "from": "SunS_WestCove_H4",
+      "to": "SunS_WestCove_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_SunS_WestCove_6",
+      "from": "SunS_WestCove_H5",
+      "to": "SunS_WestCove_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8935,6 +8879,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_SunS_CapePeninsula_5",
+      "from": "SunS_CapePeninsula_H4",
+      "to": "SunS_CapePeninsula_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_SunS_CapePeninsula_6",
+      "from": "SunS_CapePeninsula_H5",
+      "to": "SunS_CapePeninsula_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_LakesS_SouthShore_1",
       "from": "East_Lakes_Capital",
       "to": "LakesS_SouthShore_H1",
@@ -8959,6 +8917,20 @@
       "id": "sbahn_LakesS_SouthShore_4",
       "from": "LakesS_SouthShore_H3",
       "to": "LakesS_SouthShore_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_LakesS_SouthShore_5",
+      "from": "LakesS_SouthShore_H4",
+      "to": "LakesS_SouthShore_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_LakesS_SouthShore_6",
+      "from": "LakesS_SouthShore_H5",
+      "to": "LakesS_SouthShore_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -8991,6 +8963,20 @@
       "profile": "commuter"
     },
     {
+      "id": "sbahn_LakesS_NorthShore_5",
+      "from": "LakesS_NorthShore_H4",
+      "to": "LakesS_NorthShore_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_LakesS_NorthShore_6",
+      "from": "LakesS_NorthShore_H5",
+      "to": "LakesS_NorthShore_H6",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
       "id": "sbahn_LakesS_TechCorridor_1",
       "from": "East_Lakes_Capital",
       "to": "LakesS_TechCorridor_H1",
@@ -9015,6 +9001,20 @@
       "id": "sbahn_LakesS_TechCorridor_4",
       "from": "LakesS_TechCorridor_H3",
       "to": "LakesS_TechCorridor_H4",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_LakesS_TechCorridor_5",
+      "from": "LakesS_TechCorridor_H4",
+      "to": "LakesS_TechCorridor_H5",
+      "tracks": 2,
+      "profile": "commuter"
+    },
+    {
+      "id": "sbahn_LakesS_TechCorridor_6",
+      "from": "LakesS_TechCorridor_H5",
+      "to": "LakesS_TechCorridor_H6",
       "tracks": 2,
       "profile": "commuter"
     },
@@ -9078,41 +9078,6 @@
       "id": "transfer_Capital",
       "from": "Capital_Central_EW",
       "to": "Capital_Central_NS",
-      "tracks": 2,
-      "profile": "regional"
-    },
-    {
-      "id": "corr_NS_NorthMain_Ext_3",
-      "from": "NS_NorthMain_6",
-      "to": "NS_NorthMain_Ext_3",
-      "tracks": 2,
-      "profile": "regional"
-    },
-    {
-      "id": "corr_NS_SouthMain_Ext_4",
-      "from": "Southern_Plains_Trunk_7",
-      "to": "NS_SouthMain_Ext_4",
-      "tracks": 2,
-      "profile": "regional"
-    },
-    {
-      "id": "corr_NS_SouthMain_Ext_8",
-      "from": "Southern_Plains_Trunk_7",
-      "to": "NS_SouthMain_Ext_8",
-      "tracks": 2,
-      "profile": "regional"
-    },
-    {
-      "id": "corr_EW_WestMain_Ext_9",
-      "from": "EW_WestMain_11",
-      "to": "EW_WestMain_Ext_9",
-      "tracks": 2,
-      "profile": "regional"
-    },
-    {
-      "id": "corr_EW_EastMain_Ext_10",
-      "from": "EW_EastMain_4",
-      "to": "EW_EastMain_Ext_10",
       "tracks": 2,
       "profile": "regional"
     }

@@ -52,16 +52,22 @@ def build_universal_crossover(
     pos_2C, vec_2C = sample_point_at_distance(bw_pts, dists, s_C)
     pos_1D, vec_1D = sample_point_at_distance(fw_pts, dists, s_D)
 
+    tol = 5.0
+    reuse_1A = math.hypot(pos_1A[0] - fw_pts[0][0], pos_1A[1] - fw_pts[0][1]) <= tol
+    reuse_1D = math.hypot(pos_1D[0] - fw_pts[-1][0], pos_1D[1] - fw_pts[-1][1]) <= tol
+
     xov_id = f"{track_id}_xov"
-    n1A = f"{xov_id}_1A"
+    n1A = n_from_id if reuse_1A else f"{xov_id}_1A"
     n2B = f"{xov_id}_2B"
     n2C = f"{xov_id}_2C"
-    n1D = f"{xov_id}_1D"
+    n1D = n_to_id if reuse_1D else f"{xov_id}_1D"
 
-    ET.SubElement(nodes_root, 'node', id=n1A, x=f"{pos_1A[0]:.2f}", y=f"{pos_1A[1]:.2f}", z=f"{pos_1A[2]:.2f}", type='rail_signal')
+    if not reuse_1A:
+        ET.SubElement(nodes_root, 'node', id=n1A, x=f"{pos_1A[0]:.2f}", y=f"{pos_1A[1]:.2f}", z=f"{pos_1A[2]:.2f}", type='rail_signal')
     ET.SubElement(nodes_root, 'node', id=n2B, x=f"{pos_2B[0]:.2f}", y=f"{pos_2B[1]:.2f}", z=f"{pos_2B[2]:.2f}", type='rail_signal')
     ET.SubElement(nodes_root, 'node', id=n2C, x=f"{pos_2C[0]:.2f}", y=f"{pos_2C[1]:.2f}", z=f"{pos_2C[2]:.2f}", type='rail_signal')
-    ET.SubElement(nodes_root, 'node', id=n1D, x=f"{pos_1D[0]:.2f}", y=f"{pos_1D[1]:.2f}", z=f"{pos_1D[2]:.2f}", type='rail_signal')
+    if not reuse_1D:
+        ET.SubElement(nodes_root, 'node', id=n1D, x=f"{pos_1D[0]:.2f}", y=f"{pos_1D[1]:.2f}", z=f"{pos_1D[2]:.2f}", type='rail_signal')
 
     fw_pre_pts = slice_points_by_distance(fw_pts, dists, 0.0, s_A)
     fw_mid_pts = slice_points_by_distance(fw_pts, dists, s_A, s_D)
@@ -114,8 +120,8 @@ def build_universal_crossover(
             fws.append(efw_id); bws.append(ebw_id)
         return fws, bws
 
-    t1_pre_fw, t1_pre_bw = make_bidi_blocks(f"{xov_id}_T1_pre", n_from_id, n1A, fw_pre_pts)
-    t1_post_fw, t1_post_bw = make_bidi_blocks(f"{xov_id}_T1_post", n1D, n_to_id, fw_post_pts)
+    t1_pre_fw, t1_pre_bw = make_bidi_blocks(f"{xov_id}_T1_pre", n_from_id, n1A, fw_pre_pts) if not reuse_1A else ([], [])
+    t1_post_fw, t1_post_bw = make_bidi_blocks(f"{xov_id}_T1_post", n1D, n_to_id, fw_post_pts) if not reuse_1D else ([], [])
     t2_post_fw, t2_post_bw = make_bidi_blocks(f"{xov_id}_T2_post", n_from_id, n2B, bw_post_pts)
     t2_pre_fw, t2_pre_bw = make_bidi_blocks(f"{xov_id}_T2_pre", n2C, n_to_id, bw_pre_pts)
 
@@ -158,10 +164,11 @@ def build_universal_crossover(
     ET.SubElement(ebw, 'param', key="is_crossover", value="true")
 
     # Explicit throat interlocking connections at 4 switch points
-    ET.SubElement(conns_root, 'connection', **{"from": t1_pre_fw[-1], "to": e_T1_mid_fw, "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": t1_pre_fw[-1], "to": e_xov1_fw, "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": e_T1_mid_bw, "to": t1_pre_bw[-1], "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": e_xov1_bw, "to": t1_pre_bw[-1], "fromLane": "0", "toLane": "0"})
+    if not reuse_1A:
+        ET.SubElement(conns_root, 'connection', **{"from": t1_pre_fw[-1], "to": e_T1_mid_fw, "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": t1_pre_fw[-1], "to": e_xov1_fw, "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": e_T1_mid_bw, "to": t1_pre_bw[-1], "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": e_xov1_bw, "to": t1_pre_bw[-1], "fromLane": "0", "toLane": "0"})
 
     ET.SubElement(conns_root, 'connection', **{"from": e_xov1_fw, "to": e_T2_mid_fw, "fromLane": "0", "toLane": "0"})
     ET.SubElement(conns_root, 'connection', **{"from": t2_post_fw[-1], "to": e_T2_mid_fw, "fromLane": "0", "toLane": "0"})
@@ -173,14 +180,17 @@ def build_universal_crossover(
     ET.SubElement(conns_root, 'connection', **{"from": t2_pre_bw[0], "to": e_T2_mid_bw, "fromLane": "0", "toLane": "0"})
     ET.SubElement(conns_root, 'connection', **{"from": e_xov2_bw, "to": e_T2_mid_bw, "fromLane": "0", "toLane": "0"})
 
-    ET.SubElement(conns_root, 'connection', **{"from": e_T1_mid_fw, "to": t1_post_fw[0], "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": e_xov2_fw, "to": t1_post_fw[0], "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": t1_post_bw[0], "to": e_T1_mid_bw, "fromLane": "0", "toLane": "0"})
-    ET.SubElement(conns_root, 'connection', **{"from": t1_post_bw[0], "to": e_xov2_bw, "fromLane": "0", "toLane": "0"})
+    if not reuse_1D:
+        ET.SubElement(conns_root, 'connection', **{"from": e_T1_mid_fw, "to": t1_post_fw[0], "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": e_xov2_fw, "to": t1_post_fw[0], "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": t1_post_bw[0], "to": e_T1_mid_bw, "fromLane": "0", "toLane": "0"})
+        ET.SubElement(conns_root, 'connection', **{"from": t1_post_bw[0], "to": e_xov2_bw, "fromLane": "0", "toLane": "0"})
 
     fw_edges = t1_pre_fw + [e_T1_mid_fw] + t1_post_fw
     bw_edges = list(reversed(t2_pre_bw)) + [e_T2_mid_bw] + list(reversed(t2_post_bw))
-    return fw_edges, bw_edges, t2_post_fw[0], t1_post_bw[-1]
+    a_from = t2_post_fw[0]
+    a_to = t1_post_bw[-1] if t1_post_bw else (e_T1_mid_bw if not reuse_1D else None)
+    return fw_edges, bw_edges, a_from, a_to
 
 def build_alpine_passing_loop(
     edges_root: ET.Element,
@@ -271,8 +281,6 @@ def build_alpine_passing_loop(
     ET.SubElement(conns_root, 'connection', **{"from": e_sid_mid_bw, "to": e_lead_in_bw, "fromLane": "0", "toLane": "0"})
     ET.SubElement(conns_root, 'connection', **{"from": e_sid_mid_fw, "to": e_lead_out_fw, "fromLane": "0", "toLane": "0"})
     ET.SubElement(conns_root, 'connection', **{"from": e_lead_out_bw, "to": e_sid_mid_bw, "fromLane": "0", "toLane": "0"})
-
-    ET.SubElement(conns_root, 'connection', **{"from": e_T1_mid_fw, "to": f"{loop_id}_T1_post_fw_0" if False else e_T1_mid_fw, "fromLane": "0", "toLane": "0"})
 
     # Connecting into switch throats
     e_pre_fw = f"{loop_id}_T1_pre_fw"

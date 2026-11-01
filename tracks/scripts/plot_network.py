@@ -16,23 +16,42 @@ OUTPUT_IMG = os.path.join(SCRIPT_DIR, 'current_network_preview.png')
 t0 = time.time()
 
 # 1. Load authoritative graph metadata
-meta = {}
-if os.path.exists(JSON_FILE):
-    try:
-        with open(JSON_FILE, 'r', encoding='utf-8') as f:
-            meta = json.load(f)
-    except Exception:
-        pass
+if not os.path.exists(JSON_FILE):
+    raise FileNotFoundError(f"Authoritative graph metadata not found at {JSON_FILE}")
+
+try:
+    with open(JSON_FILE, 'r', encoding='utf-8') as f:
+        meta = json.load(f)
+except Exception as e:
+    raise RuntimeError(f"Failed to read or parse authoritative metadata {JSON_FILE}: {e}")
 
 stations_meta = meta.get('stations', [])
+if not stations_meta:
+    raise ValueError(f"No station metadata found in {JSON_FILE}; station layer cannot be rendered.")
+
 num_stns = meta.get('num_stations', len(stations_meta))
 num_corrs = meta.get('num_corridors', len(meta.get('corridors', [])))
+
+# 2. Parse node coordinates and buffer stops for geometry lookup and rendering
+node_coords = {}
+buf_xs, buf_ys = [], []
+if os.path.exists(NOD_FILE):
+    for event, elem in ET.iterparse(NOD_FILE, events=('end',)):
+        if elem.tag == 'node':
+            nid = elem.get('id', '')
+            nx = float(elem.get('x', 0.0))
+            ny = float(elem.get('y', 0.0))
+            node_coords[nid] = (nx, ny)
+            if 'buf' in nid:
+                buf_xs.append(nx)
+                buf_ys.append(ny)
+            elem.clear()
 
 print(f"[*] Starting high-performance render for {num_stns} stations and {num_corrs} corridors...")
 fig, ax = plt.subplots(figsize=(24, 24), dpi=220)
 ax.set_facecolor('#060913')
 
-# 2. Group polyline segments by track category for batch LineCollection rendering
+# 3. Group polyline segments by track category for batch LineCollection rendering
 category_lines = {
     'hs': {'lines': [], 'color': '#00f0ff', 'lw': 1.6, 'alpha': 0.90, 'zorder': 4},
     'thru': {'lines': [], 'color': '#38bdf8', 'lw': 1.8, 'alpha': 0.95, 'zorder': 4},
@@ -54,30 +73,38 @@ for event, elem in ET.iterparse(EDG_FILE, events=('end',)):
         shape = elem.get('shape', '')
         if shape:
             pts = [list(map(float, p.split(',')[:2])) for p in shape.split()]
-            if len(pts) >= 2:
-                if 'pocket' in eid:
-                    cat = 'pocket'
-                elif 'siding' in eid or 'lead' in eid:
-                    cat = 'passing_loop'
-                elif 'xov' in eid:
-                    cat = 'crossover'
-                elif 'fast' in eid or 'c1_' in eid or 'bypass' in eid:
-                    cat = 'hs'
-                elif 'thru' in eid:
-                    cat = 'thru'
-                elif 'plat' in eid:
-                    cat = 'plat'
-                elif 'yard' in eid:
-                    cat = 'yard'
-                elif 'commuter' in eid:
-                    cat = 'commuter'
-                elif 'slow' in eid or any(k in eid for k in ['c2_', 'c3_', 'c4_', 'corridor_', 'mesh_']):
-                    cat = 'regional'
-                else:
-                    cat = 'spur'
+        else:
+            frm = elem.get('from', '')
+            to = elem.get('to', '')
+            if frm in node_coords and to in node_coords:
+                pts = [list(node_coords[frm]), list(node_coords[to])]
+            else:
+                pts = []
 
-                category_lines[cat]['lines'].append(pts)
-                edge_count += 1
+        if len(pts) >= 2:
+            if 'pocket' in eid:
+                cat = 'pocket'
+            elif 'siding' in eid or 'lead' in eid:
+                cat = 'passing_loop'
+            elif 'xov' in eid:
+                cat = 'crossover'
+            elif 'fast' in eid or 'c1_' in eid or 'bypass' in eid:
+                cat = 'hs'
+            elif 'thru' in eid:
+                cat = 'thru'
+            elif 'plat' in eid:
+                cat = 'plat'
+            elif 'yard' in eid:
+                cat = 'yard'
+            elif 'commuter' in eid:
+                cat = 'commuter'
+            elif 'slow' in eid or any(k in eid for k in ['c2_', 'c3_', 'c4_', 'corridor_', 'mesh_']):
+                cat = 'regional'
+            else:
+                cat = 'spur'
+
+            category_lines[cat]['lines'].append(pts)
+            edge_count += 1
         elem.clear()
 
 print(f"[*] Parsed {edge_count:,} track segments in {time.time() - t0:.1f}s. Adding hardware-accelerated LineCollections...")
@@ -92,17 +119,7 @@ for cat_name, cat_data in category_lines.items():
         )
         ax.add_collection(lc)
 
-# 3. Parse node buffer stops
-buf_xs, buf_ys = [], []
-if os.path.exists(NOD_FILE):
-    for event, elem in ET.iterparse(NOD_FILE, events=('end',)):
-        if elem.tag == 'node':
-            nid = elem.get('id', '')
-            if 'buf' in nid:
-                buf_xs.append(float(elem.get('x')))
-                buf_ys.append(float(elem.get('y')))
-            elem.clear()
-
+# 4. Render buffer stops
 if buf_xs:
     ax.scatter(buf_xs, buf_ys, color='#e11d48', s=14, marker='s', edgecolor='#ffffff', linewidth=0.4, zorder=6)
 
@@ -118,9 +135,9 @@ for s in stations_meta:
     x, y, name = s['x'], s['y'], s['name']
 
     if tier == 'megacity':
-        megacity_xs.append(x); megacity_ys.append(y); megacity_labels.append((x, y, s['id']))
+        megacity_xs.append(x); megacity_ys.append(y); megacity_labels.append((x, y, name))
     elif tier == 'regional_city':
-        regcity_xs.append(x); regcity_ys.append(y); regcity_labels.append((x, y, s['id']))
+        regcity_xs.append(x); regcity_ys.append(y); regcity_labels.append((x, y, name))
     elif tier == 'commuter_halt':
         commuter_xs.append(x); commuter_ys.append(y)
     elif tier == 'freight_yard':

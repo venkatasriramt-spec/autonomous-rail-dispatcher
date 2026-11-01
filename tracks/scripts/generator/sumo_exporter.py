@@ -9,7 +9,7 @@ import subprocess
 import json
 import xml.etree.ElementTree as ET
 from xml.dom import minidom
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Set
 
 from .config import GeneratorConfig
 from .geography import generate_procedural_geography, Settlement
@@ -39,7 +39,7 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
     node_dict: Dict[str, Dict[str, Any]] = {}
 
     # 1. Procedural Geography & Settlements
-    settlements = generate_procedural_geography(cfg, preserve_historic_core=True)
+    settlements = generate_procedural_geography(cfg, preserve_historic_core=cfg.preserve_historic_core)
 
     # 2. Build Stations & Platforms
     stations_map: Dict[str, Station] = {}
@@ -48,7 +48,7 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
         stations_map[stn.id] = stn
 
     # 3. Procedural Topology & Corridors
-    corridors = generate_railway_topology(settlements, cfg, preserve_historic_core=True)
+    corridors = generate_railway_topology(settlements, cfg, preserve_historic_core=cfg.preserve_historic_core)
 
     # 4. Build Multi-Track Running Rails Along Corridors
     mainline_edges_info: List[Tuple[str, str, List[str], List[str], Any, Any]] = []
@@ -67,11 +67,24 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
             mainline_edges_info.append((node_from['id'], node_to['id'], fw_edges, bw_edges, a_from, a_to))
 
     # 5. Build Terminal Turnaround Pocket Tracks with Dead-End Buffer Stops
+    used_throats: Dict[str, Set[int]] = {}
+    for c in corridors:
+        used_throats.setdefault(c.from_id, set()).add(c.from_throat_idx)
+        used_throats.setdefault(c.to_id, set()).add(c.to_throat_idx)
+
     for s_meta in settlements:
         if s_meta.has_pockets and s_meta.num_pockets > 0:
             stn = stations_map[s_meta.id]
-            # Terminus at Throat 1 or Throat 2
-            t_idx = 1 if s_meta.id in ("City_1", "City_5", "City_3_EW") else 2
+            occupied = used_throats.get(s_meta.id, set())
+            if 1 not in occupied and 2 in occupied:
+                t_idx = 1
+            elif 2 not in occupied and 1 in occupied:
+                t_idx = 2
+            elif 1 not in occupied and 2 not in occupied:
+                t_idx = 2  # use throat 2 only when both throats are free
+            else:
+                t_idx = 2
+
             t_id = stn.t1_id if t_idx == 1 else stn.t2_id
             dir_sign = -1.0 if t_idx == 1 else 1.0
             p_speed = 13.89 if s_meta.tier == "megacity" else 5.55
@@ -181,6 +194,11 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
         res = subprocess.run(cmd, cwd=output_dir, capture_output=True, text=True, check=True)
         compiled = True
         netconvert_status = "Compilation successful (exit code 0)"
+    except FileNotFoundError as e:
+        netconvert_status = str(e)
+    except subprocess.CalledProcessError as e:
+        err_tail = e.stderr.strip()[-500:] if e.stderr else ""
+        netconvert_status = f"netconvert failed with exit code {e.returncode}: {err_tail}"
     except Exception as e:
         netconvert_status = str(e)
 

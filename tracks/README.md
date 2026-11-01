@@ -6,7 +6,7 @@ This network provides the foundational physical infrastructure for the railway s
 
 ## Project Structure
 
-`
+```text
 .
 ├── scripts/
 │   ├── generator/                # Modular Procedural Rail Engine package
@@ -38,14 +38,14 @@ This network provides the foundational physical infrastructure for the railway s
 ├── README.md                     # Comprehensive architecture and downstream usage guide
 ├── requirements.txt              # Tracks dependencies (matplotlib, numpy, networkx)
 └── .gitignore                    # Git ignore specifications
-`
+```
 
 ## How to Build the Network
 
 ### Procedural Country-Scale Generator (50 to 600+ Stations)
 To generate a national-scale railway network with continuous 4-track mainlines, planar mesh routing, and suburban commuter clusters:
 
-`ash
+```bash
 # Benchmark Country Scale (50 stations):
 python tracks/scripts/generate_country_network.py --stations 50
 
@@ -54,15 +54,15 @@ python tracks/scripts/generate_country_network.py --stations 200
 
 # Full National Scale (500 to 600+ stations):
 python tracks/scripts/generate_country_network.py --stations 500 --seed 123
-`
+```
 
 ### Classic Core Corridor Generator
 To regenerate the classic baseline network:
 
-`ash
+```bash
 # From repository root:
 python tracks/scripts/generate_sumo_network.py
-`
+```
 
 ## Viewing the Network Visually
 

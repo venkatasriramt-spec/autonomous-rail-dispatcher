@@ -136,13 +136,29 @@ def build_corridor_track(
         )
 
     # CASE B: Paired Universal Crossover (Überleitstelle)
-    if corridor.has_crossover:
-        fw_edges, bw_edges, a_from, a_to = build_universal_crossover(
-            edges_root, nodes_root, conns_root, corridor.id,
-            node_from['id'], node_to['id'], fw_pts, bw_pts,
-            dists, total_len, prof, corridor.profile
-        )
-        return fw_edges, bw_edges, a_from, a_to
+    min_xov_len = 380.0 + 200.0  # 380m footprint + minimum 100m approaches on both sides
+    if corridor.has_crossover and total_len >= min_xov_len:
+        if corridor.num_tracks == 4:
+            fast_fw, fast_bw, a_from, a_to = build_universal_crossover(
+                edges_root, nodes_root, conns_root, f"{corridor.id}_fast",
+                node_from['id'], node_to['id'], fw_pts, bw_pts,
+                dists, total_len, prof, corridor.profile
+            )
+            prof_slow = TRACK_PROFILES["regional"]
+            slow_fw_pts = smooth_offset_shape(base_pts, 6.5)
+            slow_bw_pts = smooth_offset_shape(base_pts, -6.5)
+            slow_fw, _ = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T3", node_from['id'], node_to['id'], slow_fw_pts, prof_slow)
+            _, slow_bw = generate_bidi_blocks(edges_root, nodes_root, f"{corridor.id}_slow_T4", node_from['id'], node_to['id'], slow_bw_pts, prof_slow)
+            all_fw = fast_fw + slow_fw
+            all_bw = fast_bw + list(reversed(slow_bw))
+            return all_fw, all_bw, a_from, a_to
+        else:
+            fw_edges, bw_edges, a_from, a_to = build_universal_crossover(
+                edges_root, nodes_root, conns_root, corridor.id,
+                node_from['id'], node_to['id'], fw_pts, bw_pts,
+                dists, total_len, prof, corridor.profile
+            )
+            return fw_edges, bw_edges, a_from, a_to
 
     # CASE C: Standard 2-Track Line (No crossovers or loops)
     if corridor.num_tracks == 2:

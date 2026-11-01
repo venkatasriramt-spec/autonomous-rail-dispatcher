@@ -47,7 +47,8 @@ def main():
     cfg = GeneratorConfig(
         num_stations=args.stations,
         seed=args.seed,
-        quad_track_hs_ratio=args.quad_ratio
+        quad_track_hs_ratio=args.quad_ratio,
+        preserve_historic_core=not args.no_preserve_core
     )
 
     summary = export_sumo_network(cfg, output_dir)
