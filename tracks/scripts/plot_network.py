@@ -154,9 +154,11 @@ if yard_xs:
 
 if regcity_xs:
     ax.scatter(regcity_xs, regcity_ys, color='#38bdf8', s=65, edgecolor='#ffffff', linewidth=1.1, zorder=6)
-    # Label top regional cities
-    for x, y, name in regcity_labels[:30]:
-        ax.text(x, y + 2000, name, color='#e0f2fe', fontsize=6.5, fontweight='bold', ha='center', va='bottom', zorder=7,
+    # Label top regional cities, prioritizing major interchanges and Ringkreuz hubs
+    priority_labels = [l for l in regcity_labels if any(k in l[2] for k in ["Ringkreuz", "Interchange", "Crossroads", "Gateway", "Grand"])]
+    other_labels = [l for l in regcity_labels if l not in priority_labels]
+    for x, y, name in (priority_labels + other_labels)[:40]:
+        ax.text(x, y + 2000, name, color='#e0f2fe', fontsize=7.0, fontweight='bold', ha='center', va='bottom', zorder=7,
                 bbox=dict(boxstyle='round,pad=0.2', facecolor='#0369a1', edgecolor='#38bdf8', alpha=0.85))
 
 if megacity_xs:

@@ -109,43 +109,61 @@ def generate_railway_topology(
     # 1. Authoritative Per-Corridor Specifications
     # Explicit mapping containing profile and baseline track count, using Settlement corridor_key
     CORRIDOR_SPECS: Dict[str, Dict[str, Any]] = {
-        # Trans-National 4-Track Quad Mainlines
-        "EW_Port_To_WestMetro": {"endpoints": ("Rivermouth_Port", "West_Metropolis"), "corridor_key": "c_ew_port", "profile": "high_speed", "quad_rank": 1},
-        "EW_WestMain": {"endpoints": ("West_Metropolis", "Capital_Central_EW"), "corridor_key": "c_ew_west", "profile": "high_speed", "quad_rank": 2},
-        "EW_EastMain": {"endpoints": ("Capital_Central_EW", "East_Lakes_Capital"), "corridor_key": "c_ew_east", "profile": "high_speed", "quad_rank": 3},
-        "EW_EastBorder": {"endpoints": ("East_Lakes_Capital", "East_Border_Terminal"), "corridor_key": "c_ew_border", "profile": "high_speed", "quad_rank": 4},
-        "NS_NorthMain": {"endpoints": ("Northport_Hub", "Capital_Central_NS"), "corridor_key": "c_ns_north", "profile": "high_speed", "quad_rank": 5},
-        "NS_SouthMain": {"endpoints": ("Capital_Central_NS", "South_Gateway"), "corridor_key": "c_ns_south", "profile": "high_speed", "quad_rank": 6},
+        # Trans-National 4-Track Quad Super-Trunk Spines
+        "Stadtbahn_West": {"endpoints": ("Capital_Ringbahn_9", "Capital_Central_EW"), "corridor_key": "c_stadtbahn_w", "profile": "high_speed", "quad_rank": 1},
+        "Stadtbahn_East": {"endpoints": ("Capital_Central_EW", "Capital_Ringbahn_1"), "corridor_key": "c_stadtbahn_e", "profile": "high_speed", "quad_rank": 2},
+        "NS_Spine_North": {"endpoints": ("Capital_Ringbahn_5", "Capital_Central_NS"), "corridor_key": "c_ns_spine_n", "profile": "high_speed", "quad_rank": 3},
+        "NS_Spine_South": {"endpoints": ("Capital_Central_NS", "Capital_Ringbahn_13"), "corridor_key": "c_ns_spine_s", "profile": "high_speed", "quad_rank": 4},
+
+        "EW_Port_To_WestMetro": {"endpoints": ("Rivermouth_Port", "West_Metropolis"), "corridor_key": "c_ew_port", "profile": "high_speed", "quad_rank": 5},
+        "EW_WestMain": {"endpoints": ("West_Metropolis", "Capital_Ringbahn_9"), "corridor_key": "c_ew_west", "profile": "high_speed", "quad_rank": 6},
+        "EW_East_Outer": {"endpoints": ("Capital_Ringbahn_1", "Junction_East_Crossroads"), "corridor_key": "c_ew_east_out", "profile": "high_speed", "quad_rank": 7},
+        "EW_East_Border": {"endpoints": ("Junction_East_Crossroads", "East_Lakes_Capital"), "corridor_key": "c_ew_east_border", "profile": "high_speed", "quad_rank": 8},
+        "EW_EastBorder": {"endpoints": ("East_Lakes_Capital", "East_Border_Terminal"), "corridor_key": "c_ew_border", "profile": "high_speed", "quad_rank": 9},
+
+        "NS_North_Outer": {"endpoints": ("Northport_Hub", "Junction_North_Crossroads"), "corridor_key": "c_ns_north_out", "profile": "high_speed", "quad_rank": 10},
+        "NS_North_Mid": {"endpoints": ("Junction_North_Crossroads", "Capital_Ringbahn_5"), "corridor_key": "c_ns_north_mid", "profile": "high_speed", "quad_rank": 11},
+        "NS_South_Mid": {"endpoints": ("Capital_Ringbahn_13", "Junction_South_Crossroads"), "corridor_key": "c_ns_south_mid", "profile": "high_speed", "quad_rank": 12},
+        "NS_South_Outer": {"endpoints": ("Junction_South_Crossroads", "South_Gateway"), "corridor_key": "c_ns_south_out", "profile": "high_speed", "quad_rank": 13},
 
         # Alpine Transit & Southeast River Valley Trunks
-        "Alpine_HighPass": {"endpoints": ("Alpine_Summit", "Alpine_Junction"), "corridor_key": "c_alpine_pass", "profile": "high_speed", "quad_rank": 7},
-        "Alpine_Descent": {"endpoints": ("Alpine_Junction", "Capital_Central_EW"), "corridor_key": "c_alpine_descent", "profile": "high_speed", "quad_rank": 8},
-        "River_Valley_Main": {"endpoints": ("Capital_Central_EW", "Southeast_River_City"), "corridor_key": "c_river_valley", "profile": "high_speed", "quad_rank": 9},
-        "Suncoast_Line": {"endpoints": ("Southeast_River_City", "Suncoast_Metropolis"), "corridor_key": "c_suncoast", "profile": "high_speed", "quad_rank": 10},
+        "Alpine_HighPass": {"endpoints": ("Alpine_Summit", "Alpine_Junction"), "corridor_key": "c_alpine_pass", "profile": "high_speed", "quad_rank": 14},
+        "Alpine_Descent_North": {"endpoints": ("Alpine_Junction", "Junction_Alpine_Midland"), "corridor_key": "c_alpine_desc_n", "profile": "high_speed", "quad_rank": 15},
+        "Alpine_Descent_South": {"endpoints": ("Junction_Alpine_Midland", "Capital_Ringbahn_9"), "corridor_key": "c_alpine_desc_s", "profile": "high_speed", "quad_rank": 16},
+        "River_Valley_Main": {"endpoints": ("Capital_Ringbahn_13", "Southeast_River_City"), "corridor_key": "c_river_valley", "profile": "high_speed", "quad_rank": 17},
+        "Suncoast_Line": {"endpoints": ("Southeast_River_City", "Suncoast_Metropolis"), "corridor_key": "c_suncoast", "profile": "high_speed", "quad_rank": 18},
 
         # Northern Maritime Coast
-        "NorthCoast_West": {"endpoints": ("Alpine_Junction", "Bayside_City"), "corridor_key": "c_nc_west", "profile": "regional", "quad_rank": 11},
-        "NorthCoast_Mid": {"endpoints": ("Bayside_City", "Northport_Hub"), "corridor_key": "c_nc_mid", "profile": "regional", "quad_rank": 12},
-        "NorthCoast_East": {"endpoints": ("Northport_Hub", "Northeast_Junction"), "corridor_key": "c_nc_east", "profile": "regional", "quad_rank": 13},
+        "NorthCoast_West": {"endpoints": ("Alpine_Junction", "Bayside_City"), "corridor_key": "c_nc_west", "profile": "regional", "quad_rank": 19},
+        "NorthCoast_Mid": {"endpoints": ("Bayside_City", "Northport_Hub"), "corridor_key": "c_nc_mid", "profile": "regional", "quad_rank": 20},
+        "NorthCoast_East": {"endpoints": ("Northport_Hub", "Northeast_Junction"), "corridor_key": "c_nc_east", "profile": "regional", "quad_rank": 21},
 
         # Western Foothills & Southwest Maritime Coast
-        "West_Foothill_Trunk": {"endpoints": ("Alpine_Junction", "West_Metropolis"), "corridor_key": "c_wf_trunk", "profile": "regional", "quad_rank": 14},
-        "Southwest_Coast_Arc": {"endpoints": ("West_Metropolis", "South_Gateway"), "corridor_key": "c_sw_arc", "profile": "regional", "quad_rank": 15},
+        "West_Foothill_Trunk": {"endpoints": ("Alpine_Junction", "West_Metropolis"), "corridor_key": "c_wf_trunk", "profile": "regional", "quad_rank": 22},
+        "Southwest_Coast_North": {"endpoints": ("West_Metropolis", "Junction_Southwest_Coast"), "corridor_key": "c_sw_coast_n", "profile": "regional", "quad_rank": 23},
+        "Southwest_Coast_South": {"endpoints": ("Junction_Southwest_Coast", "South_Gateway"), "corridor_key": "c_sw_coast_s", "profile": "regional", "quad_rank": 24},
 
         # Eastern Lakes & South Coast
-        "East_Lake_Trunk": {"endpoints": ("Northeast_Junction", "East_Lakes_Capital"), "corridor_key": "c_el_trunk", "profile": "regional", "quad_rank": 16},
-        "East_Central_Connector": {"endpoints": ("East_Lakes_Capital", "Southeast_River_City"), "corridor_key": "c_ec_conn", "profile": "regional", "quad_rank": 17},
-        "South_Maritime_Coast": {"endpoints": ("South_Gateway", "Suncoast_Metropolis"), "corridor_key": "c_sm_coast", "profile": "regional", "quad_rank": 18},
+        "East_Lake_Trunk": {"endpoints": ("Northeast_Junction", "East_Lakes_Capital"), "corridor_key": "c_el_trunk", "profile": "regional", "quad_rank": 25},
+        "East_Central_Connector": {"endpoints": ("East_Lakes_Capital", "Southeast_River_City"), "corridor_key": "c_ec_conn", "profile": "regional", "quad_rank": 26},
+        "South_Maritime_Coast": {"endpoints": ("South_Gateway", "Suncoast_Metropolis"), "corridor_key": "c_sm_coast", "profile": "regional", "quad_rank": 27},
 
         # Secondary Inter-Regional Diagonals
-        "Diagonal_Bay_To_Capital": {"endpoints": ("Bayside_City", "Capital_Central_NS"), "corridor_key": "c_diag_bay", "profile": "regional", "quad_rank": 19},
-        "Diagonal_Neustadt_To_Capital": {"endpoints": ("Northeast_Junction", "Capital_Central_EW"), "corridor_key": "c_diag_neu", "profile": "regional", "quad_rank": 20},
-        "Diagonal_Capital_To_Suncoast": {"endpoints": ("Capital_Central_NS", "Suncoast_Metropolis"), "corridor_key": "c_diag_sun", "profile": "regional", "quad_rank": 21},
+        "Diagonal_Bay_To_Capital": {"endpoints": ("Bayside_City", "Capital_Ringbahn_5"), "corridor_key": "c_diag_bay", "profile": "regional", "quad_rank": 28},
+        "Diagonal_Neustadt_To_Capital": {"endpoints": ("Northeast_Junction", "Capital_Ringbahn_1"), "corridor_key": "c_diag_neu", "profile": "regional", "quad_rank": 29},
+        "Diagonal_Capital_To_Suncoast": {"endpoints": ("Capital_Ringbahn_13", "Suncoast_Metropolis"), "corridor_key": "c_diag_sun", "profile": "regional", "quad_rank": 30},
 
         # Trans-Valley Midland & Southern Plains
-        "Midland_Trans_Valley": {"endpoints": ("West_Metropolis", "Northeast_Junction"), "corridor_key": "c_mid_val", "profile": "regional", "quad_rank": 22},
-        "Southern_Plains_Trunk": {"endpoints": ("Rivermouth_Port", "Suncoast_Metropolis"), "corridor_key": "c_sp_trunk", "profile": "regional", "quad_rank": 23},
-        "Eastern_Meridian_Main": {"endpoints": ("Northeast_Junction", "Southeast_River_City"), "corridor_key": "c_em_main", "profile": "regional", "quad_rank": 24},
+        "Midland_West": {"endpoints": ("West_Metropolis", "Junction_Alpine_Midland"), "corridor_key": "c_mid_w", "profile": "regional", "quad_rank": 31},
+        "Midland_Central": {"endpoints": ("Junction_Alpine_Midland", "Junction_North_Crossroads"), "corridor_key": "c_mid_c", "profile": "regional", "quad_rank": 32},
+        "Midland_East": {"endpoints": ("Junction_North_Crossroads", "Northeast_Junction"), "corridor_key": "c_mid_e", "profile": "regional", "quad_rank": 33},
+
+        "Southern_Plains_West": {"endpoints": ("Rivermouth_Port", "Junction_Southwest_Coast"), "corridor_key": "c_sp_w", "profile": "regional", "quad_rank": 34},
+        "Southern_Plains_Mid": {"endpoints": ("Junction_Southwest_Coast", "Junction_South_Crossroads"), "corridor_key": "c_sp_m", "profile": "regional", "quad_rank": 35},
+        "Southern_Plains_East": {"endpoints": ("Junction_South_Crossroads", "Suncoast_Metropolis"), "corridor_key": "c_sp_e", "profile": "regional", "quad_rank": 36},
+
+        "Eastern_Meridian_North": {"endpoints": ("Northeast_Junction", "Junction_East_Crossroads"), "corridor_key": "c_em_n", "profile": "regional", "quad_rank": 37},
+        "Eastern_Meridian_South": {"endpoints": ("Junction_East_Crossroads", "Southeast_River_City"), "corridor_key": "c_em_s", "profile": "regional", "quad_rank": 38},
     }
 
     # 2. Regional Branch Corridors (Explicit regional profile and 2-track assignment)
@@ -185,7 +203,7 @@ def generate_railway_topology(
         }
 
     # Number of corridors upgraded to 4-track according to cfg.quad_track_hs_ratio
-    trunk_keys = [k for k, v in CORRIDOR_SPECS.items() if v.get("quad_rank", 999) <= 24]
+    trunk_keys = [k for k, v in CORRIDOR_SPECS.items() if v.get("quad_rank", 999) <= 38]
     max_quad_corridors = int(round(len(trunk_keys) * cfg.quad_track_hs_ratio))
 
     # Link each defined corridor sequentially
@@ -215,6 +233,20 @@ def generate_railway_topology(
             v_id = sequence[i+1]
             cid = f"corr_{prefix}_{i+1}"
             add_corridor_seg(cid, u_id, v_id, profile=prof, tracks=tracks, has_xov=(i % 2 == 1 and tracks == 4))
+
+    # 2.1 Regional Redundancy Loops (Connecting proximate dead-end branch termini into circular loops)
+    REGIONAL_LOOPS: List[Tuple[str, str, str, str]] = [
+        ("Loop_Alpine_Peaks", "Branch_Glacier_Peak_Terminus", "Branch_Matterhorn_View_Terminus", "regional"),
+        ("Loop_Northport_Harbor", "Branch_DeepSea_Container_Dock_Terminus", "Branch_Naval_Shipyard_Terminus", "freight"),
+        ("Loop_Rivermouth_Industrial", "Branch_Estuary_Oil_Refinery_Terminus", "Branch_Petrochemical_Dock_Terminus", "freight"),
+        ("Loop_Suncoast_Riviera", "Branch_Riviera_Promenade_Terminus", "Branch_Cape_Lighthouse_Terminus", "regional"),
+        ("Loop_Highlands_Vineyards", "Branch_Southern_Highlands_Terminus", "Branch_Vineyard_Hills_Terminus", "regional"),
+        ("Loop_Southern_Border_Forest", "Branch_Eastern_Pine_Forest_Terminus", "Branch_Continental_Border_Post_Terminus", "regional"),
+        ("Loop_Northern_Lakes_Customs", "Branch_Crystal_Lake_Resort_Terminus", "Branch_Customs_Logistics_Park_Terminus", "regional"),
+        ("Loop_Delta_Wetlands", "Branch_Rhone_Delta_Wetlands_Terminus", "Branch_SaltMarsh_Terminal_Terminus", "regional"),
+    ]
+    for loop_id, u_term, v_term, prof in REGIONAL_LOOPS:
+        add_corridor_seg(loop_id, u_term, v_term, profile=prof, tracks=2)
 
     # 3. Capital Orbital Ringbahn (Cyclic closed loop)
     ring_stns = [s for s in settlements if s.id.startswith("Capital_Ringbahn_")]

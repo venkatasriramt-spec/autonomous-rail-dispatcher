@@ -66,6 +66,55 @@ ORGANIC_MEGACITIES: List[Dict] = [
     {"id": "East_Border_Terminal", "name": "East Continental Gateway", "tier": "megacity", "x": 92000.0, "y": 22000.0, "z": 12.0, "angle": 15.0, "platforms": 8, "yards": 8, "thru_tracks": 0, "length": 850.0, "has_pockets": True, "num_pockets": 2},
 ]
 
+# Authoritative National Interchange Junction Stations (Resolving Planar Crossings)
+NATIONAL_INTERCHANGE_JUNCTIONS: List[Dict] = [
+    {
+        "id": "Junction_Alpine_Midland",
+        "name": "Altdorf-Midland Crossroads Interchange",
+        "tier": "regional_city",
+        "x": -32000.0, "y": 20000.0, "z": 28.0, "angle": 135.0,
+        "platforms": 6, "yards": 2, "thru_tracks": 2, "thru_speed": 83.33, "length": 700.0,
+        "has_pockets": True, "num_pockets": 2,
+        "corridor_key": "junc_alpine_midland"
+    },
+    {
+        "id": "Junction_North_Crossroads",
+        "name": "Nordmark Grand Interchange",
+        "tier": "regional_city",
+        "x": 2500.0, "y": 28000.0, "z": 20.0, "angle": 80.0,
+        "platforms": 8, "yards": 4, "thru_tracks": 2, "thru_speed": 83.33, "length": 750.0,
+        "has_pockets": True, "num_pockets": 2,
+        "corridor_key": "junc_north_cross"
+    },
+    {
+        "id": "Junction_South_Crossroads",
+        "name": "South Delta Plains Interchange",
+        "tier": "regional_city",
+        "x": -11000.0, "y": -50000.0, "z": 10.0, "angle": 90.0,
+        "platforms": 6, "yards": 2, "thru_tracks": 2, "thru_speed": 83.33, "length": 700.0,
+        "has_pockets": True, "num_pockets": 2,
+        "corridor_key": "junc_south_cross"
+    },
+    {
+        "id": "Junction_East_Crossroads",
+        "name": "Donau-Lakes Crossroads Interchange",
+        "tier": "regional_city",
+        "x": 45000.0, "y": 8000.0, "z": 18.0, "angle": 10.0,
+        "platforms": 8, "yards": 4, "thru_tracks": 2, "thru_speed": 83.33, "length": 750.0,
+        "has_pockets": True, "num_pockets": 2,
+        "corridor_key": "junc_east_cross"
+    },
+    {
+        "id": "Junction_Southwest_Coast",
+        "name": "West Coast Estuary Interchange",
+        "tier": "regional_city",
+        "x": -78000.0, "y": -35000.0, "z": 8.0, "angle": -30.0,
+        "platforms": 6, "yards": 2, "thru_tracks": 2, "thru_speed": 44.44, "length": 700.0,
+        "has_pockets": True, "num_pockets": 2,
+        "corridor_key": "junc_sw_coast"
+    },
+]
+
 def build_catmull_rom_spline(pts: List[Tuple[float, float]], num_samples: int = 300) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Generates a smooth, natural spline through a list of 2D waypoints."""
     n = len(pts)
@@ -147,6 +196,19 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
             corridor_key=m["id"]
         ))
 
+    # 2. Register National Interchange Junction Stations (Resolving Planar Crossings)
+    for junc in NATIONAL_INTERCHANGE_JUNCTIONS:
+        jx = junc["x"] if preserve_historic_core else junc["x"] + float(np.random.uniform(-800, 800))
+        jy = junc["y"] if preserve_historic_core else junc["y"] + float(np.random.uniform(-800, 800))
+        register_settlement(Settlement(
+            id=junc["id"], name=junc["name"], tier=junc["tier"],
+            x=round(jx, 1), y=round(jy, 1), z=junc["z"], angle=junc["angle"],
+            platforms=junc["platforms"], yards=junc["yards"],
+            thru_tracks=junc["thru_tracks"], thru_speed=junc.get("thru_speed", 83.33),
+            length=junc["length"], has_pockets=junc["has_pockets"],
+            num_pockets=junc["num_pockets"], corridor_key=junc["corridor_key"]
+        ))
+
     # Helper to add intermediate towns along an organic curving spline with smooth vertical gradient
     def populate_curved_line(
         control_pts: List[Tuple[float, float]],
@@ -155,7 +217,8 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
         corridor_key: str,
         is_hs: bool = False,
         z_start: Optional[float] = None,
-        z_end: Optional[float] = None
+        z_end: Optional[float] = None,
+        z_waypoints: Optional[List[float]] = None
     ):
         xs, ys, angles = build_catmull_rom_spline(control_pts, num_samples=300)
         total_samples = len(xs)
@@ -167,7 +230,13 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
             sid = f"{prefix}_{i}"
             is_reg = (i == count // 2 and count >= 5)
             tier = "regional_city" if is_reg else "town"
-            if z_start is not None and z_end is not None:
+            if z_waypoints is not None and len(z_waypoints) >= 2:
+                # Piecewise linear interpolation across z_waypoints matching control_pts spacing
+                t = i / (count + 1) * (len(z_waypoints) - 1)
+                seg_idx = min(int(t), len(z_waypoints) - 2)
+                seg_t = t - seg_idx
+                z = z_waypoints[seg_idx] + seg_t * (z_waypoints[seg_idx + 1] - z_waypoints[seg_idx])
+            elif z_start is not None and z_end is not None:
                 t = i / (count + 1)
                 z = z_start + t * (z_end - z_start)
             else:
@@ -200,50 +269,72 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
     halts_cap = max(2, int(round(rem_commuter * 0.35 / 5)))
     halts_other = max(1, int(round(rem_commuter * 0.65 / 15)))
 
-    # 2. Trans-National 4-Track Quad Mainlines
+    # 3. Trans-National 4-Track Quad Super-Trunk Mainlines
     populate_curved_line([(-88000.0, -32000.0), (-72000.0, -8000.0)], n_main_short, "EW_Port_To_WestMetro", "c_ew_port", is_hs=True, z_start=2.0, z_end=18.0)
-    populate_curved_line([(-72000.0, -8000.0), (-40000.0, -6000.0), (-8000.0, -4000.0)], n_main_long, "EW_WestMain", "c_ew_west", is_hs=True, z_start=18.0, z_end=12.0)
-    populate_curved_line([(-8000.0, -4000.0), (30000.0, 4000.0), (68000.0, 12000.0)], n_main_long, "EW_EastMain", "c_ew_east", is_hs=True, z_start=12.0, z_end=22.0)
+    populate_curved_line([(-72000.0, -8000.0), (-48000.0, -6000.0), (-25000.0, -4000.0)], n_main_mid, "EW_WestMain", "c_ew_west", is_hs=True, z_start=18.0, z_end=14.0)
+    populate_curved_line([(-25000.0, -4000.0), (-8000.0, -4000.0)], n_main_short, "Stadtbahn_West", "c_stadtbahn_w", is_hs=True, z_start=14.0, z_end=12.0)
+    populate_curved_line([(-8000.0, -4000.0), (9000.0, -4000.0)], n_main_short, "Stadtbahn_East", "c_stadtbahn_e", is_hs=True, z_start=12.0, z_end=14.0)
+    populate_curved_line([(9000.0, -4000.0), (28000.0, 2000.0), (45000.0, 8000.0)], n_main_mid, "EW_East_Outer", "c_ew_east_out", is_hs=True, z_start=14.0, z_end=18.0)
+    populate_curved_line([(45000.0, 8000.0), (58000.0, 10000.0), (68000.0, 12000.0)], n_main_short, "EW_East_Border", "c_ew_east_border", is_hs=True, z_start=18.0, z_end=22.0)
     populate_curved_line([(68000.0, 12000.0), (92000.0, 22000.0)], n_main_short, "EW_EastBorder", "c_ew_border", is_hs=True, z_start=22.0, z_end=12.0)
 
     # North-South Grand Spine
-    populate_curved_line([(12000.0, 72000.0), (4000.0, 35000.0), (-8000.0, -4000.0)], n_main_long, "NS_NorthMain", "c_ns_north", is_hs=True, z_start=4.0, z_end=26.0)
-    populate_curved_line([(-8000.0, -4000.0), (-10000.0, -40000.0), (-12000.0, -74000.0)], n_main_long, "NS_SouthMain", "c_ns_south", is_hs=True, z_start=26.0, z_end=3.0)
+    populate_curved_line([(12000.0, 72000.0), (6000.0, 48000.0), (2500.0, 28000.0)], n_main_mid, "NS_North_Outer", "c_ns_north_out", is_hs=True, z_start=4.0, z_end=20.0)
+    populate_curved_line([(2500.0, 28000.0), (-3000.0, 19000.0), (-8000.0, 11000.0)], n_main_mid, "NS_North_Mid", "c_ns_north_mid", is_hs=True, z_start=20.0, z_end=20.0)
+    populate_curved_line([(-8000.0, 11000.0), (-8000.0, -4000.0)], n_main_short, "NS_Spine_North", "c_ns_spine_n", is_hs=True, z_start=20.0, z_end=26.0)
+    populate_curved_line([(-8000.0, -4000.0), (-8000.0, -19000.0)], n_main_short, "NS_Spine_South", "c_ns_spine_s", is_hs=True, z_start=26.0, z_end=20.0)
+    populate_curved_line([(-8000.0, -19000.0), (-9500.0, -34000.0), (-11000.0, -50000.0)], n_main_mid, "NS_South_Mid", "c_ns_south_mid", is_hs=True, z_start=20.0, z_end=10.0)
+    populate_curved_line([(-11000.0, -50000.0), (-11500.0, -62000.0), (-12000.0, -74000.0)], n_main_short, "NS_South_Outer", "c_ns_south_out", is_hs=True, z_start=10.0, z_end=3.0)
 
-    # 3. Alpine Transit & Southeast River Valley Trunks
+    # 4. Alpine Transit & Southeast River Valley Trunks
     populate_curved_line([(-75000.0, 68000.0), (-56000.0, 48000.0)], n_main_short, "Alpine_HighPass", "c_alpine_pass", is_hs=True, z_start=145.0, z_end=85.0)
-    populate_curved_line([(-56000.0, 48000.0), (-32000.0, 20000.0), (-8000.0, -4000.0)], n_main_mid, "Alpine_Descent", "c_alpine_descent", is_hs=True, z_start=85.0, z_end=12.0)
-    populate_curved_line([(-8000.0, -4000.0), (18000.0, -14000.0), (42000.0, -25000.0)], n_main_mid, "River_Valley_Main", "c_river_valley", is_hs=True, z_start=12.0, z_end=14.0)
+    populate_curved_line([(-56000.0, 48000.0), (-44000.0, 34000.0), (-32000.0, 20000.0)], n_main_mid, "Alpine_Descent_North", "c_alpine_desc_n", is_hs=True, z_start=85.0, z_end=28.0)
+    populate_curved_line([(-32000.0, 20000.0), (-28000.0, 8000.0), (-25000.0, -4000.0)], n_main_mid, "Alpine_Descent_South", "c_alpine_desc_s", is_hs=True, z_start=28.0, z_end=14.0)
+    populate_curved_line([(-8000.0, -19000.0), (18000.0, -22000.0), (42000.0, -25000.0)], n_main_mid, "River_Valley_Main", "c_river_valley", is_hs=True, z_start=20.0, z_end=14.0)
     populate_curved_line([(42000.0, -25000.0), (52000.0, -42000.0), (58000.0, -58000.0)], n_main_mid, "Suncoast_Line", "c_suncoast", is_hs=True, z_start=14.0, z_end=5.0)
 
-    # 4. Northern Maritime Coastal Trunk
+    # 5. Northern Maritime Coastal Trunk
     populate_curved_line([(-56000.0, 48000.0), (-46000.0, 58000.0), (-35000.0, 64000.0)], n_main_short, "NorthCoast_West", "c_nc_west", z_start=85.0, z_end=8.0)
     populate_curved_line([(-35000.0, 64000.0), (-10000.0, 70000.0), (12000.0, 72000.0)], n_main_mid, "NorthCoast_Mid", "c_nc_mid", z_start=8.0, z_end=4.0)
     populate_curved_line([(12000.0, 72000.0), (32000.0, 62000.0), (48000.0, 46000.0)], n_main_mid, "NorthCoast_East", "c_nc_east", z_start=4.0, z_end=35.0)
 
-    # 5. Western Foothills & Southwest Maritime Coast
+    # 6. Western Foothills & Southwest Maritime Coast
     populate_curved_line([(-56000.0, 48000.0), (-66000.0, 20000.0), (-72000.0, -8000.0)], n_main_mid, "West_Foothill_Trunk", "c_wf_trunk", z_start=85.0, z_end=18.0)
-    populate_curved_line([(-72000.0, -8000.0), (-78000.0, -40000.0), (-50000.0, -62000.0), (-12000.0, -74000.0)], n_main_long, "Southwest_Coast_Arc", "c_sw_arc", z_start=18.0, z_end=3.0)
+    populate_curved_line([(-72000.0, -8000.0), (-76000.0, -22000.0), (-78000.0, -35000.0)], n_main_short, "Southwest_Coast_North", "c_sw_coast_n", z_start=18.0, z_end=8.0)
+    populate_curved_line([(-78000.0, -35000.0), (-60000.0, -58000.0), (-12000.0, -74000.0)], n_main_long, "Southwest_Coast_South", "c_sw_coast_s", z_start=8.0, z_end=3.0)
 
-    # 6. Eastern Lakes & South Coast
+    # 7. Eastern Lakes & South Coast
     populate_curved_line([(48000.0, 46000.0), (60000.0, 30000.0), (68000.0, 12000.0)], n_main_mid, "East_Lake_Trunk", "c_el_trunk", z_start=35.0, z_end=22.0)
     populate_curved_line([(68000.0, 12000.0), (56000.0, -8000.0), (42000.0, -25000.0)], n_main_mid, "East_Central_Connector", "c_ec_conn", z_start=22.0, z_end=14.0)
     populate_curved_line([(-12000.0, -74000.0), (22000.0, -68000.0), (58000.0, -58000.0)], n_main_mid, "South_Maritime_Coast", "c_sm_coast", z_start=3.0, z_end=5.0)
 
-    # 7. Secondary Inter-Regional Diagonal Cross-Links
-    populate_curved_line([(-35000.0, 64000.0), (-22000.0, 30000.0), (-8000.0, -4000.0)], n_main_mid, "Diagonal_Bay_To_Capital", "c_diag_bay", z_start=8.0, z_end=26.0)
-    populate_curved_line([(48000.0, 46000.0), (22000.0, 20000.0), (-8000.0, -4000.0)], n_main_mid, "Diagonal_Neustadt_To_Capital", "c_diag_neu", z_start=35.0, z_end=12.0)
-    populate_curved_line([(-8000.0, -4000.0), (22000.0, -32000.0), (58000.0, -58000.0)], n_main_mid, "Diagonal_Capital_To_Suncoast", "c_diag_sun", z_start=26.0, z_end=5.0)
+    # 8. Secondary Inter-Regional Diagonal Cross-Links
+    populate_curved_line([(-35000.0, 64000.0), (-20000.0, 32000.0), (-8000.0, 11000.0)], n_main_mid, "Diagonal_Bay_To_Capital", "c_diag_bay", z_waypoints=[8.0, 36.0, 20.0])
+    populate_curved_line([(48000.0, 46000.0), (28000.0, 16000.0), (9000.0, -4000.0)], n_main_mid, "Diagonal_Neustadt_To_Capital", "c_diag_neu", z_start=35.0, z_end=14.0)
+    populate_curved_line([(-8000.0, -19000.0), (22000.0, -38000.0), (58000.0, -58000.0)], n_main_mid, "Diagonal_Capital_To_Suncoast", "c_diag_sun", z_start=20.0, z_end=5.0)
 
-    # 8. Trans-Valley Midland & Southern Plains Corridors
-    populate_curved_line([(-72000.0, -8000.0), (-40000.0, 16000.0), (-12000.0, 24000.0), (18000.0, 32000.0), (48000.0, 46000.0)], n_main_long, "Midland_Trans_Valley", "c_mid_val", z_start=18.0, z_end=35.0)
-    populate_curved_line([(-88000.0, -32000.0), (-50000.0, -42000.0), (-12000.0, -50000.0), (22000.0, -48000.0), (58000.0, -58000.0)], n_main_long, "Southern_Plains_Trunk", "c_sp_trunk", z_start=2.0, z_end=5.0)
-    populate_curved_line([(48000.0, 46000.0), (45000.0, 10000.0), (42000.0, -25000.0)], n_main_mid, "Eastern_Meridian_Main", "c_em_main", z_start=35.0, z_end=14.0)
+    # 9. Trans-Valley Midland & Southern Plains Corridors
+    populate_curved_line([(-72000.0, -8000.0), (-52000.0, 6000.0), (-32000.0, 20000.0)], n_main_mid, "Midland_West", "c_mid_w", z_start=18.0, z_end=28.0)
+    populate_curved_line([(-32000.0, 20000.0), (-14000.0, 24000.0), (2500.0, 28000.0)], n_main_mid, "Midland_Central", "c_mid_c", z_waypoints=[28.0, 14.0, 20.0])
+    populate_curved_line([(2500.0, 28000.0), (26000.0, 37000.0), (48000.0, 46000.0)], n_main_mid, "Midland_East", "c_mid_e", z_start=20.0, z_end=35.0)
 
-    # 9. Capital Metropolitan Orbital Ringbahn (Always generated completely without truncation)
+    populate_curved_line([(-88000.0, -32000.0), (-78000.0, -35000.0)], n_main_short, "Southern_Plains_West", "c_sp_w", z_start=2.0, z_end=8.0)
+    populate_curved_line([(-78000.0, -35000.0), (-45000.0, -42000.0), (-11000.0, -50000.0)], n_main_long, "Southern_Plains_Mid", "c_sp_m", z_start=8.0, z_end=10.0)
+    populate_curved_line([(-11000.0, -50000.0), (22000.0, -48000.0), (58000.0, -58000.0)], n_main_long, "Southern_Plains_East", "c_sp_e", z_start=10.0, z_end=5.0)
+
+    populate_curved_line([(48000.0, 46000.0), (46000.0, 27000.0), (45000.0, 8000.0)], n_main_mid, "Eastern_Meridian_North", "c_em_n", z_start=35.0, z_end=18.0)
+    populate_curved_line([(45000.0, 8000.0), (43500.0, -8000.0), (42000.0, -25000.0)], n_main_mid, "Eastern_Meridian_South", "c_em_s", z_start=18.0, z_end=14.0)
+
+    # 9. Capital Metropolitan Orbital Ringbahn (Integrated with 4-Way Kreuz Interchange Hubs)
     cx, cy = -8000.0, -4000.0
     r_orbit_x, r_orbit_y = 17000.0, 15000.0
     NUM_ORBIT = 16
+    KREUZ_HUBS = {
+        0: ("Ringkreuz Ost (Ostkreuz Grand Interchange)", 90.0),
+        4: ("Ringkreuz Nord (Gesundbrunnen Grand Interchange)", 180.0),
+        8: ("Ringkreuz West (Westkreuz Grand Interchange)", 270.0),
+        12: ("Ringkreuz Süd (Südkreuz Grand Interchange)", 0.0),
+    }
     for i in range(NUM_ORBIT):
         theta = i * (2.0 * math.pi / NUM_ORBIT)
         ox = round(cx + r_orbit_x * math.cos(theta), 1)
@@ -252,15 +343,28 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
         dy = r_orbit_y * math.cos(theta)
         o_angle = round(math.degrees(math.atan2(dy, dx)), 1)
         sid = f"Capital_Ringbahn_{i+1}"
-        register_settlement(Settlement(
-            id=sid,
-            name=f"Capital Ringbahn Stn {i+1}",
-            tier="commuter_halt",
-            x=ox, y=oy, z=14.0,
-            angle=o_angle,
-            platforms=2, yards=0, thru_tracks=0, length=280.0,
-            corridor_key="c_capital_ringbahn"
-        ))
+        if i in KREUZ_HUBS:
+            k_name, _ = KREUZ_HUBS[i]
+            register_settlement(Settlement(
+                id=sid,
+                name=k_name,
+                tier="regional_city",
+                x=ox, y=oy, z=14.0,
+                angle=o_angle,
+                platforms=8, yards=4, thru_tracks=4, thru_speed=83.33,
+                length=750.0, has_pockets=True, num_pockets=2,
+                corridor_key="c_capital_ringbahn"
+            ))
+        else:
+            register_settlement(Settlement(
+                id=sid,
+                name=f"Capital Ringbahn Stn {i+1}",
+                tier="commuter_halt",
+                x=ox, y=oy, z=14.0,
+                angle=o_angle,
+                platforms=2, yards=0, thru_tracks=0, length=280.0,
+                corridor_key="c_capital_ringbahn"
+            ))
 
     # 10. Asymmetric Metropolitan Suburban Commuter Networks (S-Bahn)
     def build_commuter_corridor(hub_id: str, waypoints: List[Tuple[float, float]], halts_count: int, prefix: str):
@@ -283,12 +387,12 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
                 corridor_key=prefix
             ))
 
-    # Capital Commuter Lines
-    build_commuter_corridor("Capital_Central_EW", [(-8000.0, -4000.0), (-2000.0, 6000.0), (3000.0, 18000.0)], halts_cap, "CapSBahn_NorthAirport")
-    build_commuter_corridor("Capital_Central_EW", [(-8000.0, -4000.0), (4000.0, -1000.0), (16000.0, 2000.0)], halts_cap, "CapSBahn_EastSuburbs")
-    build_commuter_corridor("Capital_Central_NS", [(-8000.0, -4000.0), (-7000.0, -16000.0), (-5000.0, -25000.0)], halts_cap, "CapSBahn_SouthValley")
-    build_commuter_corridor("Capital_Central_EW", [(-8000.0, -4000.0), (-18000.0, -7000.0), (-28000.0, -10000.0)], halts_cap, "CapSBahn_WestForest")
-    build_commuter_corridor("Capital_Central_NS", [(-8000.0, -4000.0), (-14000.0, 8000.0), (-20000.0, 20000.0)], halts_cap, "CapSBahn_NorthwestLakes")
+    # Capital Commuter Lines radiating outward from the 4 Kreuz hubs
+    build_commuter_corridor("Capital_Ringbahn_5", [(-8000.0, 11000.0), (-3000.0, 19000.0), (2000.0, 27000.0)], halts_cap, "CapSBahn_NorthAirport")
+    build_commuter_corridor("Capital_Ringbahn_1", [(9000.0, -4000.0), (16000.0, -3000.0), (24000.0, -1000.0)], halts_cap, "CapSBahn_EastSuburbs")
+    build_commuter_corridor("Capital_Ringbahn_13", [(-8000.0, -19000.0), (-7000.0, -28000.0), (-5000.0, -37000.0)], halts_cap, "CapSBahn_SouthValley")
+    build_commuter_corridor("Capital_Ringbahn_9", [(-25000.0, -4000.0), (-33000.0, -6000.0), (-42000.0, -8000.0)], halts_cap, "CapSBahn_WestForest")
+    build_commuter_corridor("Capital_Ringbahn_7", [(-20020.8, 6606.6), (-26000.0, 14000.0), (-32000.0, 22000.0)], halts_cap, "CapSBahn_NorthwestLakes")
 
     # West Metropolis Commuter Lines
     build_commuter_corridor("West_Metropolis", [(-72000.0, -8000.0), (-74000.0, 4000.0), (-75000.0, 16000.0)], halts_other, "WestS_NorthIndustrial")
@@ -322,7 +426,7 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
         ("Alpine_Junction", [(-56000.0, 48000.0), (-45000.0, 48000.0), (-35000.0, 46000.0)], n_branch, "Branch_Lake_Lucerne_Valley"),
         ("Alpine_Junction", [(-56000.0, 48000.0), (-68000.0, 48000.0), (-78000.0, 44000.0)], n_branch, "Branch_SilverMine_Gorge"),
         ("Bayside_City", [(-35000.0, 64000.0), (-45000.0, 72000.0), (-55000.0, 78000.0)], n_branch, "Branch_NorthFjord_Peninsula"),
-        ("Bayside_City", [(-35000.0, 64000.0), (-24000.0, 68000.0), (-16000.0, 68000.0)], n_branch, "Branch_NorthBay_FishHarbor"),
+        ("Bayside_City", [(-35000.0, 64000.0), (-28000.0, 61000.0), (-20000.0, 60000.0)], n_branch, "Branch_NorthBay_FishHarbor"),
         ("Northport_Hub", [(12000.0, 72000.0), (14000.0, 82000.0), (15000.0, 90000.0)], n_branch, "Branch_DeepSea_Container_Dock"),
         ("Northport_Hub", [(12000.0, 72000.0), (4000.0, 82000.0), (-2000.0, 88000.0)], n_branch, "Branch_Naval_Shipyard"),
         ("Northeast_Junction", [(48000.0, 46000.0), (58000.0, 55000.0), (68000.0, 62000.0)], n_branch, "Branch_AmberCoast_Resort"),
@@ -335,7 +439,7 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
         ("South_Gateway", [(-12000.0, -74000.0), (-22000.0, -78000.0), (-32000.0, -80000.0)], n_branch, "Branch_SaltMarsh_Terminal"),
         ("Suncoast_Metropolis", [(58000.0, -58000.0), (70000.0, -58000.0), (82000.0, -56000.0)], n_branch, "Branch_Riviera_Promenade"),
         ("Suncoast_Metropolis", [(58000.0, -58000.0), (70000.0, -68000.0), (80000.0, -74000.0)], n_branch, "Branch_Cape_Lighthouse"),
-        ("Southeast_River_City", [(42000.0, -25000.0), (32000.0, -35000.0), (22000.0, -44000.0)], n_branch, "Branch_Southern_Highlands"),
+        ("Southeast_River_City", [(42000.0, -25000.0), (52000.0, -32000.0), (58000.0, -28000.0)], n_branch, "Branch_Southern_Highlands"),
         ("Southeast_River_City", [(42000.0, -25000.0), (52000.0, -22000.0), (62000.0, -18000.0)], n_branch, "Branch_Vineyard_Hills"),
         ("East_Lakes_Capital", [(68000.0, 12000.0), (78000.0, 8000.0), (88000.0, 4000.0)], n_branch, "Branch_Eastern_Pine_Forest"),
         ("East_Lakes_Capital", [(68000.0, 12000.0), (80000.0, 20000.0), (88000.0, 25000.0)], n_branch, "Branch_Crystal_Lake_Resort"),
@@ -399,10 +503,10 @@ def generate_procedural_geography(cfg: GeneratorConfig, preserve_historic_core: 
     if len(settlements) < target_stations:
         diff = target_stations - len(settlements)
         expansion_routes = [
-            ([(-72000.0, -8000.0), (-40000.0, -6000.0), (-8000.0, -4000.0)], "EW_WestMain_Ext", 18.0, 12.0),
-            ([(-8000.0, -4000.0), (30000.0, 4000.0), (68000.0, 12000.0)], "EW_EastMain_Ext", 12.0, 22.0),
-            ([(12000.0, 72000.0), (4000.0, 35000.0), (-8000.0, -4000.0)], "NS_NorthMain_Ext", 4.0, 26.0),
-            ([(-8000.0, -4000.0), (-10000.0, -40000.0), (-12000.0, -74000.0)], "NS_SouthMain_Ext", 26.0, 3.0),
+            ([(-72000.0, -8000.0), (-48000.0, -6000.0), (-25000.0, -4000.0)], "EW_WestMain_Ext", 18.0, 14.0),
+            ([(9000.0, -4000.0), (28000.0, 2000.0), (45000.0, 8000.0)], "EW_EastMain_Ext", 14.0, 18.0),
+            ([(12000.0, 72000.0), (6000.0, 48000.0), (2500.0, 28000.0)], "NS_NorthMain_Ext", 4.0, 20.0),
+            ([(-8000.0, -19000.0), (-9500.0, -34000.0), (-11000.0, -50000.0)], "NS_SouthMain_Ext", 20.0, 10.0),
         ]
         for i in range(diff):
             route_pts, r_prefix, z0, z1 = expansion_routes[i % len(expansion_routes)]

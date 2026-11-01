@@ -172,6 +172,45 @@ def export_sumo_network(cfg: GeneratorConfig, output_dir: str) -> Dict[str, Any]
         "corridors": [
             {"id": c.id, "from": c.from_id, "to": c.to_id, "tracks": c.num_tracks, "profile": c.profile}
             for c in corridors
+        ],
+        "stammstrecken": [
+            {
+                "id": "Stammstrecke_S1_NorthSouth",
+                "name": "S1 North-South Diameter Stammstrecke (Nord-Süd-Tunnel)",
+                "description": "Continuous cross-capital trunk linking North Airport and South Valley via Nordkreuz, Capital Central NS Viaduct, and Südkreuz",
+                "axis": "North-South",
+                "hubs": ["Capital_Ringbahn_5", "Capital_Central_NS", "Capital_Ringbahn_13"],
+                "outer_spokes": ["CapSBahn_NorthAirport", "CapSBahn_SouthValley"]
+            },
+            {
+                "id": "Stammstrecke_S2_EastWest",
+                "name": "S2 East-West Stadtbahn Diameter Stammstrecke",
+                "description": "Continuous cross-capital trunk linking West Forest and East Suburbs via Westkreuz, Capital Central EW Stadtbahn, and Ostkreuz",
+                "axis": "East-West",
+                "hubs": ["Capital_Ringbahn_9", "Capital_Central_EW", "Capital_Ringbahn_1"],
+                "outer_spokes": ["CapSBahn_WestForest", "CapSBahn_EastSuburbs"]
+            },
+            {
+                "id": "Ringbahn_S41_S42",
+                "name": "S41/S42 Capital Orbital Ringbahn Vollring",
+                "description": "Complete 360-degree orbital passenger belt line interconnecting all four cardinal Kreuz hubs and outer districts",
+                "axis": "Orbital",
+                "hubs": ["Capital_Ringbahn_1", "Capital_Ringbahn_5", "Capital_Ringbahn_9", "Capital_Ringbahn_13"],
+                "outer_spokes": []
+            }
+        ],
+        "regional_loops": [
+            {"id": loop_id, "terminus_a": u, "terminus_b": v, "profile": prof}
+            for loop_id, u, v, prof in [
+                ("Loop_Alpine_Peaks", "Branch_Glacier_Peak_Terminus", "Branch_Matterhorn_View_Terminus", "regional"),
+                ("Loop_Northport_Harbor", "Branch_DeepSea_Container_Dock_Terminus", "Branch_Naval_Shipyard_Terminus", "freight"),
+                ("Loop_Rivermouth_Industrial", "Branch_Estuary_Oil_Refinery_Terminus", "Branch_Petrochemical_Dock_Terminus", "freight"),
+                ("Loop_Suncoast_Riviera", "Branch_Riviera_Promenade_Terminus", "Branch_Cape_Lighthouse_Terminus", "regional"),
+                ("Loop_Highlands_Vineyards", "Branch_Southern_Highlands_Terminus", "Branch_Vineyard_Hills_Terminus", "regional"),
+                ("Loop_Southern_Border_Forest", "Branch_Eastern_Pine_Forest_Terminus", "Branch_Continental_Border_Post_Terminus", "regional"),
+                ("Loop_Northern_Lakes_Customs", "Branch_Crystal_Lake_Resort_Terminus", "Branch_Customs_Logistics_Park_Terminus", "regional"),
+                ("Loop_Delta_Wetlands", "Branch_Rhone_Delta_Wetlands_Terminus", "Branch_SaltMarsh_Terminal_Terminus", "regional"),
+            ]
         ]
     }
     with open(json_path, "w", encoding="utf-8") as f:

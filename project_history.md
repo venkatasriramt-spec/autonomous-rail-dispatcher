@@ -1375,3 +1375,60 @@ Transition from single-instance pinned simulation architecture (Model A) to comp
     - dense_network.add.xml (296 KB, passenger platform loops and <trainStop> entries)
     -  `tracks/network_data/railway_graph.json` (223 KB, complete topological metadata)
   - Rendered high-performance preview in `tracks/scripts/current_network_preview.png` (2.5s render time), visually confirming an authentic, living national railway map.
+
+---
+
+### 1 November 2026 — Zero-Conflict Rail Infrastructure (Interchange Hubs, Kreuz Integration, Regional Loops & Stammstrecken)
+
+#### Phase 25: Planar Crossing Resolution, Ringbahn Kreuz Hubs, Redundancy Loops & S-Bahn Stammstrecken
+- **Motivation:** Following Phase 24's organic curved railway synthesis, an operational graph audit identified flat line-intersection conflicts (unintegrated line crossings), lack of direct interchange where radial lines intersected the Capital Ringbahn, dead-end branch vulnerabilities without routing redundancy, and isolated radial S-Bahn commuter spokes terminating at central buffers. In world-class railway networks (e.g. Berlin, Tokyo, Munich, Vienna), intersecting lines meet at multi-level interchange hubs, branch termini are looped for circular operational flexibility, and suburban commuter spokes link through the urban center via through-running diameter lines (*Stammstrecken*).
+- **Architectural Enhancements:**
+  1. *Authoritative National Interchange Junction Stations & Grade-Separated Flyovers (`tracks/scripts/generator/geography.py`, `topology.py`):*
+     - Replaced open-country planar track crossings with 5 Authoritative National Interchange Junction Stations:
+       - `Junction_Alpine_Midland` (Altdorf-Midland Crossroads Interchange, 6 platforms, 2 pocket tracks)
+       - `Junction_North_Crossroads` (Nordmark Grand Interchange, 8 platforms, 4 pocket tracks)
+       - `Junction_South_Crossroads` (South Delta Plains Interchange, 6 platforms, 2 pocket tracks)
+       - `Junction_East_Crossroads` (Donau-Lakes Crossroads Interchange, 8 platforms, 4 pocket tracks)
+       - `Junction_Southwest_Coast` (West Coast Estuary Interchange, 6 platforms, 2 pocket tracks)
+     - Implemented grade-separated viaduct flyovers where lines bypass without stopping (e.g. `Diagonal_Bay_To_Capital` flying over `Midland_Central` with $\Delta z = 14.12\text{ m}$ clearance).
+     - Rerouted `Branch_Southern_Highlands` eastward into the mountain ridges, resolving overlap with the Suncoast high-speed corridor.
+  2. *Integration of Capital Ringbahn with 4-Way Kreuz Interchange Hubs:*
+     - Upgraded the 4 cardinal Ringbahn stations into multi-level 4-way interchange hubs modeled after Berlin's Ostkreuz, Nordkreuz (Gesundbrunnen), Westkreuz, and Südkreuz:
+       - `Ringkreuz Ost` (Ostkreuz Grand Interchange, $x=9000.0, y=-4000.0$)
+       - `Ringkreuz Nord` (Gesundbrunnen Grand Interchange, $x=-8000.0, y=11000.0$)
+       - `Ringkreuz West` (Westkreuz Grand Interchange, $x=-25000.0, y=-4000.0$)
+       - `Ringkreuz Süd` (Südkreuz Grand Interchange, $x=-8000.0, y=-19000.0$)
+     - Each Kreuz hub is equipped with 8 platforms, 4 pocket/yard tracks, 4 high-speed express through-tracks, and double terminal pockets.
+     - Radial trunk lines (West Metropolis, Alpine High-Speed Descent, East Lakes, Continental Border, Northport Hub, South Gateway, River Valley, and diagonals) route directly into these Kreuz hubs, eliminating all 14 previous unintegrated Ringbahn crossings.
+  3. *Regional Redundancy Loops for Dead-End Branches:*
+     - Connected 8 proximate dead-end branch termini into continuous circular regional loop corridors:
+       - `Loop_Alpine_Peaks` (`Branch_Glacier_Peak_Terminus` $\leftrightarrow$ `Branch_Matterhorn_View_Terminus`)
+       - `Loop_Northport_Harbor` (`Branch_DeepSea_Container_Dock_Terminus` $\leftrightarrow$ `Branch_Naval_Shipyard_Terminus`)
+       - `Loop_Rivermouth_Industrial` (`Branch_Estuary_Oil_Refinery_Terminus` $\leftrightarrow$ `Branch_Petrochemical_Dock_Terminus`)
+       - `Loop_Suncoast_Riviera` (`Branch_Riviera_Promenade_Terminus` $\leftrightarrow$ `Branch_Cape_Lighthouse_Terminus`)
+       - `Loop_Highlands_Vineyards` (`Branch_Southern_Highlands_Terminus` $\leftrightarrow$ `Branch_Vineyard_Hills_Terminus`)
+       - `Loop_Southern_Border_Forest` (`Branch_Eastern_Pine_Forest_Terminus` $\leftrightarrow$ `Branch_Continental_Border_Post_Terminus`)
+       - `Loop_Northern_Lakes_Customs` (`Branch_Crystal_Lake_Resort_Terminus` $\leftrightarrow$ `Branch_Customs_Logistics_Park_Terminus`)
+       - `Loop_Delta_Wetlands` (`Branch_Rhone_Delta_Wetlands_Terminus` $\leftrightarrow$ `Branch_SaltMarsh_Terminal_Terminus`)
+     - Eliminated forced dead-end turnarounds, allowing continuous round-trip loop operation and disaster-recovery rerouting.
+  4. *Through-Running S-Bahn Diameter Lines (Stammstrecken):*
+     - Reconfigured commuter radials to radiate directly from the 4 Kreuz hubs, linked across the central core by dedicated 4-track trunk lines:
+       - **S1 North-South Stammstrecke (Nord-Süd-Tunnel):** North Airport $\longleftrightarrow$ Nordkreuz $\longleftrightarrow$ Capital Central NS Viaduct ($z=26\text{ m}$) $\longleftrightarrow$ Südkreuz $\longleftrightarrow$ South Valley.
+       - **S2 East-West Stadtbahn Stammstrecke:** West Forest $\longleftrightarrow$ Westkreuz $\longleftrightarrow$ Capital Central EW Stadtbahn ($z=12\text{ m}$) $\longleftrightarrow$ Ostkreuz $\longleftrightarrow$ East Suburbs.
+       - **S41/S42 Vollring:** 16-station continuous orbital passenger ring connecting all 4 Kreuz hubs.
+     - Full topological and service metadata serialized into `railway_graph.json`.
+- **Verification & Deliverables:**
+  - Synthesized exactly 500 settlements and 528 inter-station corridors:
+    - 14 Megacity Hubs
+    - 71 Regional Cities (including 5 National Junction Interchanges and 4 Grand Kreuz Hubs)
+    - 260 Intermediate Towns
+    - 147 Suburban S-Bahn Commuter Halts
+    - 8 Freight Marshalling Yards
+  - Interlocking graph verified with 0 flat planar crossing frog conflicts.
+  - Deliverables generated in `tracks/network_data/`:
+    - `dense_network.nod.xml` (748 KB)
+    - `dense_network.edg.xml` (13.76 MB, 18,750 track segments)
+    - `dense_network.con.xml` (2.46 MB)
+    - `dense_network.add.xml` (317 KB)
+    - `railway_graph.json` (231 KB)
+  - Rendered high-resolution preview in `tracks/scripts/current_network_preview.png`, confirming prioritized labeling of all Kreuz hubs and interchanges.
