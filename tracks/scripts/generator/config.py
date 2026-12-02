@@ -4,7 +4,7 @@ Configuration models and physics track profiles for procedural railway world gen
 """
 
 from dataclasses import dataclass, field
-from typing import Dict, Any
+from typing import Dict
 
 TRACK_PROFILES: Dict[str, Dict[str, str]] = {
     "high_speed": {

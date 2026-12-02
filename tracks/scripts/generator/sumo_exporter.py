@@ -12,8 +12,8 @@ from xml.dom import minidom
 from typing import List, Dict, Any, Tuple, Set
 
 from .config import GeneratorConfig
-from .geography import generate_procedural_geography, Settlement
-from .topology import generate_railway_topology, RailwayCorridor
+from .geography import generate_procedural_geography
+from .topology import generate_railway_topology
 from .stations import Station, build_procedural_station
 from .corridors import build_corridor_track
 from .junctions import build_terminal_pockets

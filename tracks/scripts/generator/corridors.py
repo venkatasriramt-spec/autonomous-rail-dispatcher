@@ -11,7 +11,6 @@ from typing import List, Tuple, Dict, Any, Optional
 from .config import TRACK_PROFILES
 from .track_geometry import (
     Point3D,
-    Vector2D,
     generate_natural_rail_spline,
     smooth_offset_shape,
     compute_graduated_block_splits,

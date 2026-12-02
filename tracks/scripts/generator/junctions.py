@@ -6,18 +6,16 @@ and dead-end buffer stop pocket reversal infrastructure.
 
 import math
 import xml.etree.ElementTree as ET
-from typing import List, Tuple, Dict, Any, Optional
+from typing import List, Tuple, Dict
 
 from .config import TRACK_PROFILES
 from .track_geometry import (
     Point3D,
-    Vector2D,
     sample_point_at_distance,
     slice_points_by_distance,
     generate_natural_rail_spline,
     smooth_offset_shape,
-    compute_graduated_block_splits,
-    compute_min_radius
+    compute_graduated_block_splits
 )
 
 def build_universal_crossover(

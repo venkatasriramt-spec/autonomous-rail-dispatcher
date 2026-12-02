@@ -11,7 +11,6 @@ Outputs:
 """
 
 import os
-import sys
 import json
 import xml.etree.ElementTree as ET
 from pathlib import Path

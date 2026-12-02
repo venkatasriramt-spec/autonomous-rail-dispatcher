@@ -7,7 +7,7 @@ and commuter networks. Ensures zero S-bends or corkscrews.
 """
 
 import math
-from typing import List, Dict, Tuple, Optional, Set
+from typing import List, Dict, Tuple, Optional, Set, Any
 
 from .config import GeneratorConfig
 from .geography import Settlement

@@ -8,7 +8,7 @@ and 0-degree collinear throat alignment).
 
 import math
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import List, Dict, Optional, Tuple
 
 from .config import GeneratorConfig
