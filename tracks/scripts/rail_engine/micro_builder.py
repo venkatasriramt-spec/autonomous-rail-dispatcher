@@ -207,6 +207,8 @@ class MicroNetworkBuilder:
         platform_id: Optional[str] = None,
         is_terminal_platform: bool = False,
         signalled: bool = True,
+        is_crossover_bay: bool = False,
+        neutral_section: bool = False,
     ) -> Tuple[str, str]:
         assert u in self.nodes and v in self.nodes, f"Missing nodes for {base_id}: {u}, {v}"
         # Snap endpoints strictly to node coordinates to eliminate rounding drift
@@ -261,6 +263,8 @@ class MicroNetworkBuilder:
             "corridor_id": corridor_id,
             "platform_id": platform_id,
             "is_terminal_platform": is_terminal_platform,
+            "is_crossover_bay": is_crossover_bay,
+            "neutral_section": neutral_section,
         }
 
         self.edges[efw_id] = {
@@ -478,10 +482,10 @@ class MicroNetworkBuilder:
 
         # Station core track layout (flat 0% grade, truly parallel!)
         # Tuple: (track_id, role, offset_m, profile_name, elec)
+        # Keep dual_15_25kV on core platforms/yards/thru at border hubs so 15kV, 25kV, and multi-system trains
+        # can operate cleanly under switchable overhead catenary.
         core_specs: List[Tuple[str, str, float, str, str]] = []
-        base_elec = "25kV_AC" if stn.electrification == "25kV_AC" else (
-            "none" if stn.electrification == "none" else "15kV_AC"
-        )
+        base_elec = stn.electrification
 
         if stn.tier == "freight_yard" or stn.platforms == 0:
             spread = 4.8
@@ -490,8 +494,9 @@ class MicroNetworkBuilder:
                 core_specs.append((f"yard_{k+1}", "yard", round(start_off + k * spread, 3), "yard", base_elec))
         elif stn.thru_tracks == 2:
             thru_prof = TRACK_PROFILES[stn.thru_profile]
-            core_specs.append(("thru_R", "thru", -2.35, thru_prof.name, thru_prof.electrification if base_elec != "none" else "none"))
-            core_specs.append(("thru_L", "thru", +2.35, thru_prof.name, thru_prof.electrification if base_elec != "none" else "none"))
+            thru_elec = "dual_15_25kV" if base_elec == "dual_15_25kV" else (thru_prof.electrification if base_elec != "none" else "none")
+            core_specs.append(("thru_R", "thru", -2.35, thru_prof.name, thru_elec))
+            core_specs.append(("thru_L", "thru", +2.35, thru_prof.name, thru_elec))
             # Flanking platforms alternating Right / Left
             r_off, l_off = -8.0, +8.0
             for p in range(stn.platforms):
@@ -1567,7 +1572,7 @@ class MicroNetworkBuilder:
                 platforms=st_spec.platforms,
                 yards=st_spec.yards,
                 thru_tracks=st_spec.thru_tracks if corr.num_tracks >= 2 else 0,
-                thru_profile=corr.profile if corr.num_tracks == 4 else "regional_fast",
+                thru_profile=corr.profile,
                 platform_length_m=st_spec.platform_length_m,
                 is_terminal=False,
                 num_pockets=st_spec.num_pockets,
@@ -1917,8 +1922,8 @@ class MicroNetworkBuilder:
                 first_R = r_pre[0]
                 first_L = l_pre[0]
 
-            r_mid = self._add_edge_pair(f"{span_id}_x{xi}_Rmid", n1A, n1D, self._slice_offset(sp_3d, sp_dists, sA, sD, -h, nL_start, nL_end), prof, "mainline", corr.region_id, "fw", corridor_id=corr.id)
-            l_mid = self._add_edge_pair(f"{span_id}_x{xi}_Lmid", n2B, n2C, self._slice_offset(sp_3d, sp_dists, sB, sC, +h, nL_start, nL_end), prof, "mainline", corr.region_id, "bw", corridor_id=corr.id)
+            r_mid = self._add_edge_pair(f"{span_id}_x{xi}_Rmid", n1A, n1D, self._slice_offset(sp_3d, sp_dists, sA, sD, -h, nL_start, nL_end), prof, "mainline", corr.region_id, "fw", corridor_id=corr.id, is_crossover_bay=True)
+            l_mid = self._add_edge_pair(f"{span_id}_x{xi}_Lmid", n2B, n2C, self._slice_offset(sp_3d, sp_dists, sB, sC, +h, nL_start, nL_end), prof, "mainline", corr.region_id, "bw", corridor_id=corr.id, is_crossover_bay=True)
             x1 = self._add_edge_pair(f"{span_id}_x{xi}_xov1", n1A, n2B, generate_quintic_turnout_offset(sp_3d, sp_dists, sA, sB, -h, +h), t_prof, "crossover", corr.region_id, "bidi", override_speed=x_spec.diverging_speed_mps, override_elec=prof.electrification, corridor_id=corr.id)
             x2 = self._add_edge_pair(f"{span_id}_x{xi}_xov2", n2C, n1D, generate_quintic_turnout_offset(sp_3d, sp_dists, sC, sD, +h, -h), t_prof, "crossover", corr.region_id, "bidi", override_speed=x_spec.diverging_speed_mps, override_elec=prof.electrification, corridor_id=corr.id)
 
@@ -2083,16 +2088,16 @@ class MicroNetworkBuilder:
 
             # Internal straight spans inside crossover zone
             cg = f"{span_id}_qx{xi}"
-            e0_mid = self._add_edge_pair(f"{span_id}_qx{xi}_0AH", n0_A, n0_H, self._slice_offset(sp_3d, sp_dists, s0, s7, offs_u[0], nL_start, nL_end), prof_slow, "slow", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id)
-            e3_mid = self._add_edge_pair(f"{span_id}_qx{xi}_3AH", n3_A, n3_H, self._slice_offset(sp_3d, sp_dists, s0, s7, offs_u[3], nL_start, nL_end), prof_slow, "slow", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id)
+            e0_mid = self._add_edge_pair(f"{span_id}_qx{xi}_0AH", n0_A, n0_H, self._slice_offset(sp_3d, sp_dists, s0, s7, offs_u[0], nL_start, nL_end), prof_slow, "slow", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
+            e3_mid = self._add_edge_pair(f"{span_id}_qx{xi}_3AH", n3_A, n3_H, self._slice_offset(sp_3d, sp_dists, s0, s7, offs_u[3], nL_start, nL_end), prof_slow, "slow", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
 
-            e1_BC = self._add_edge_pair(f"{span_id}_qx{xi}_1BC", n1_B, n1_C, self._slice_offset(sp_3d, sp_dists, s1, s2, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id)
-            e1_CF = self._add_edge_pair(f"{span_id}_qx{xi}_1CF", n1_C, n1_F, self._slice_offset(sp_3d, sp_dists, s2, s5, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id)
-            e1_FG = self._add_edge_pair(f"{span_id}_qx{xi}_1FG", n1_F, n1_G, self._slice_offset(sp_3d, sp_dists, s5, s6, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id)
+            e1_BC = self._add_edge_pair(f"{span_id}_qx{xi}_1BC", n1_B, n1_C, self._slice_offset(sp_3d, sp_dists, s1, s2, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
+            e1_CF = self._add_edge_pair(f"{span_id}_qx{xi}_1CF", n1_C, n1_F, self._slice_offset(sp_3d, sp_dists, s2, s5, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
+            e1_FG = self._add_edge_pair(f"{span_id}_qx{xi}_1FG", n1_F, n1_G, self._slice_offset(sp_3d, sp_dists, s5, s6, offs_u[1], nL_start, nL_end), prof_fast, "fast", corr.region_id, "fw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
 
-            e2_BD = self._add_edge_pair(f"{span_id}_qx{xi}_2BD", n2_B, n2_D, self._slice_offset(sp_3d, sp_dists, s1, s3, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id)
-            e2_DE = self._add_edge_pair(f"{span_id}_qx{xi}_2DE", n2_D, n2_E, self._slice_offset(sp_3d, sp_dists, s3, s4, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id)
-            e2_EG = self._add_edge_pair(f"{span_id}_qx{xi}_2EG", n2_E, n2_G, self._slice_offset(sp_3d, sp_dists, s4, s6, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id)
+            e2_BD = self._add_edge_pair(f"{span_id}_qx{xi}_2BD", n2_B, n2_D, self._slice_offset(sp_3d, sp_dists, s1, s3, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
+            e2_DE = self._add_edge_pair(f"{span_id}_qx{xi}_2DE", n2_D, n2_E, self._slice_offset(sp_3d, sp_dists, s3, s4, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
+            e2_EG = self._add_edge_pair(f"{span_id}_qx{xi}_2EG", n2_E, n2_G, self._slice_offset(sp_3d, sp_dists, s4, s6, offs_u[2], nL_start, nL_end), prof_fast, "fast", corr.region_id, "bw", override_elec=elec, corridor_id=corr.id, is_crossover_bay=True)
 
             # Diagonal crossover links:
             x_sf_R1 = self._add_edge_pair(f"{span_id}_qx{xi}_sfR1", n0_A, n1_B, generate_quintic_turnout_offset(sp_3d, sp_dists, s0, s1, -7.50, -2.35), prof_slow, "crossover", corr.region_id, "bidi", override_speed=22.22, override_elec=elec, corridor_id=corr.id)
@@ -2245,6 +2250,22 @@ class MicroNetworkBuilder:
                 b_idx += 1
         return blocks
 
+    def _annotate_traction_boundaries(self) -> None:
+        """Marks neutral / Systemtrennstelle gates wherever track electrification changes across a transition."""
+        for tr in self.transitions:
+            ef = self.edges[tr["from_edge"]]
+            et = self.edges[tr["to_edge"]]
+            e1, e2 = ef["electrification"], et["electrification"]
+            if e1 != e2:
+                tr["neutral_section"] = True
+                tr["traction_transition"] = f"{e1}->{e2}"
+                for edge in (ef, et):
+                    if edge["role"] not in ("platform", "yard", "pocket") and edge["electrification"] != "dual_15_25kV":
+                        edge["neutral_section"] = True
+                        rev = edge.get("reverse_edge_id")
+                        if rev and rev in self.edges:
+                            self.edges[rev]["neutral_section"] = True
+
     def build(self) -> Dict[str, Any]:
         # 1. Build all macro stations (knowing track counts & profiles of attached corridors)
         for stn in self.plan.stations.values():
@@ -2264,7 +2285,8 @@ class MicroNetworkBuilder:
         for corr in self.plan.corridors:
             self.build_corridor(corr)
 
-        # 4. Compile signal blocks
+        # 4. Annotate electrical neutral/phase-break sections & compile signal blocks
+        self._annotate_traction_boundaries()
         blocks = self._compile_signal_blocks()
 
         # Compute bounding box

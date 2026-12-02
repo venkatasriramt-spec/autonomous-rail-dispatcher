@@ -48,7 +48,7 @@ tracks/
 ## Verified National Graph Metrics
 
 - **Macro Topology:** `149` stations (platforms, sidings, yards), `29` flying wyes, `106` named corridors
-- **Microscopic Graph:** `10,071` nodes, `22,594` directed edges, `702` interlocked switches, `8,791` signals, `20,682` block sections, `26,332` legal movement transitions
+- **Microscopic Graph:** `10,065` nodes, `22,582` directed edges, `702` interlocked switches, `8,779` signals, `20,670` block sections, `26,320` legal movement transitions
 - **Physics & Safety:** `max_turn_angle_deg = 3.69°`, `max_grade_pct = 2.4%`, `606` grade-separated crossings, `0` flat crossings, `149/149` reachable stations, `136/136` reachable electrified stations
 - **Preset Zero-Shot Splits (`network_data/slices/`):** `alpine_east_holdout`, `alpine_zero_shot`, and `coastal_industrial_split` (`train` / `val` / `test` JSONs with `boundary_portal` staging nodes)
 

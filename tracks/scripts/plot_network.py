@@ -138,9 +138,9 @@ def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> Non
                     ha="center", va="bottom", zorder=10,
                     bbox=dict(boxstyle="round,pad=0.2", facecolor="#9f1239", edgecolor="#fda4af", alpha=0.9))
 
-    # Region labels
+    # Region labels (positioned clear of upper-left legend & zoom insets)
     region_anchors = {
-        "ALPINE HIGHLANDS\n(Held-Out Test)": (-72000, 88000),
+        "ALPINE HIGHLANDS\n(Held-Out Test)": (-44000, 86000),
         "NORTH MARITIME": (5000, 84000),
         "WEST INDUSTRIAL": (-82000, 5000),
         "CAPITAL METRO": (-8000, 14500),
@@ -201,7 +201,7 @@ def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> Non
     for sp in ax.spines.values():
         sp.set_color("#334155")
 
-    plt.tight_layout()
+    fig.subplots_adjust(left=0.04, right=0.98, top=0.92, bottom=0.05)
     plt.savefig(out_img, facecolor="#060913", edgecolor="none")
     print(f"[+] Rendered preview in {time.time() - t0:.2f}s to {out_img}")
 

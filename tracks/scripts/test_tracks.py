@@ -53,7 +53,15 @@ class TestTracksEngine(unittest.TestCase):
         self.assertIn("tunnel", structs)
         self.assertIn("bridge", structs)
         self.assertIn("at_grade", structs)
-        self.assertEqual(elecs, {"15kV_AC", "25kV_AC", "none"})
+        self.assertEqual(elecs, {"15kV_AC", "25kV_AC", "dual_15_25kV", "none"})
+        neutral_edges = [e for e in self.net["edges"].values() if e.get("neutral_section")]
+        self.assertGreater(len(neutral_edges), 0)
+        bcp_thru = [e for e in self.net["edges"].values() if e.get("station_id") == "Border_Customs_Pass" and e["role"] == "thru"]
+        self.assertGreater(len(bcp_thru), 0)
+        for e in bcp_thru:
+            self.assertEqual(e["electrification"], "25kV_AC")
+            self.assertEqual(e["signal_system"], "ETCS_L2")
+            self.assertAlmostEqual(e["max_speed_mps"], 83.33, places=1)
 
     def test_passing_loops_and_kopfbahnhoefe(self) -> None:
         loops = [e for e in self.net["edges"].values() if e["role"] == "passing_loop"]

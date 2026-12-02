@@ -20,7 +20,7 @@ Invariants enforced by audit_macro_plan():
 """
 
 from dataclasses import dataclass, field
-from typing import List, Tuple, Dict, Optional
+from typing import Any, List, Tuple, Dict, Optional
 import math
 
 from .terrain import CountryTerrain, DEFAULT_TERRAIN
@@ -113,7 +113,7 @@ class NationalMacroPlan:
     stations: Dict[str, StationSpec]
     junctions: Dict[str, JunctionSpec]
     corridors: List[CorridorSpec]
-    turmbahnhof_transfers: List[Dict[str, str]]
+    turmbahnhof_transfers: List[Dict[str, Any]]
 
 
 def _angle_deg(dx: float, dy: float) -> float:
@@ -124,7 +124,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
     stations: Dict[str, StationSpec] = {}
     junctions: Dict[str, JunctionSpec] = {}
     corridors: List[CorridorSpec] = []
-    transfers: List[Dict[str, str]] = []
+    transfers: List[Dict[str, Any]] = []
 
     def add_stn(s: StationSpec) -> None:
         assert s.id not in stations, f"Duplicate station id: {s.id}"
@@ -156,7 +156,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
     ))
     transfers.append({
         "group": "Capital_Central", "lower": "Capital_Central_EW", "upper": "Capital_Central_NS",
-        "type": "turmbahnhof_pedestrian_interchange"
+        "type": "turmbahnhof_pedestrian_interchange", "walk_time_s": 240,
     })
 
     # Capital Central Inner Flying Wyes
@@ -243,7 +243,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
             ))
             transfers.append({
                 "group": k_label, "lower": sid, "upper": rad_id,
-                "type": "turmbahnhof_pedestrian_interchange"
+                "type": "turmbahnhof_pedestrian_interchange", "walk_time_s": 180,
             })
         else:
             add_stn(StationSpec(
@@ -533,7 +533,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Depot_Capital", name="Rummelsburg Marshalling & ICE Depot",
         tier="freight_yard", region_id="capital_metro",
         x=18000.0, y=-15000.0, z=14.0, angle_deg=-118.0,
-        platforms=0, yards=8, platform_length_m=620.0, is_terminal=False
+        platforms=0, yards=8, platform_length_m=720.0, is_terminal=False
     ))
     add_corr(CorridorSpec(
         id="Chord_Ost_To_DepotCap", name="Rummelsburg Yard North Lead",
@@ -573,9 +573,9 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         region_id="west_industrial", x=-81500.0, y=-10500.0, z=10.0,
         legs=[
             WyeLegSpec("east", 12.0, 4, "high_speed", 1600.0),
-            WyeLegSpec("sw", -124.0, 4, "high_speed", 1600.0),
+            WyeLegSpec("sw", -94.0, 4, "high_speed", 1600.0),
             WyeLegSpec("north", 78.0, 2, "regional", 1400.0),
-            WyeLegSpec("yard_sw", -155.0, 2, "freight", 1400.0),
+            WyeLegSpec("yard_sw", -140.0, 2, "freight", 1400.0),
             WyeLegSpec("sbahn_nw", 155.0, 2, "commuter", 1200.0),
         ],
         connected_pairs=[("east", "sw"), ("sw", "north"), ("east", "yard_sw"), ("east", "sbahn_nw")]
@@ -585,8 +585,8 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         region_id="west_industrial", x=-79500.0, y=-34500.0, z=6.0,
         legs=[
             WyeLegSpec("nw", 156.0, 2, "regional_fast", 1400.0),
-            WyeLegSpec("ne", 65.0, 4, "high_speed", 1500.0),
-            WyeLegSpec("yard_n", 105.0, 2, "freight", 1400.0),
+            WyeLegSpec("ne", 82.0, 4, "high_speed", 1500.0),
+            WyeLegSpec("yard_n", 115.0, 2, "freight", 1400.0),
             WyeLegSpec("se", -25.0, 2, "freight", 1500.0),
             WyeLegSpec("south_w", -115.0, 1, "freight_diesel", 1200.0),
             WyeLegSpec("south_e", -58.0, 1, "freight_diesel", 1200.0),
@@ -607,13 +607,13 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Depot_West_Steel", name="Ruhr Heavy Steel & Coal Yard",
         tier="freight_yard", region_id="west_industrial",
         x=-51000.0, y=5000.0, z=20.0, angle_deg=48.0,
-        platforms=0, yards=10, platform_length_m=700.0, is_terminal=False
+        platforms=0, yards=10, platform_length_m=760.0, is_terminal=False
     ))
     add_stn(StationSpec(
         id="Depot_Rhine_Port", name="Rhine-Mouth Intermodal Marshalling Yard",
         tier="freight_yard", region_id="west_industrial",
         x=-84000.0, y=-23500.0, z=5.0, angle_deg=-75.0,
-        platforms=0, yards=8, platform_length_m=660.0, is_terminal=False
+        platforms=0, yards=8, platform_length_m=740.0, is_terminal=False
     ))
 
     # West Metropolis Suburban S-Bahn Line
@@ -638,7 +638,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Ruhr_Mining_Term", name="Ruhr Coal & Ore Basin Terminal",
         tier="town", region_id="west_industrial",
         x=-44000.0, y=-22000.0, z=22.0, angle_deg=-42.0,
-        platforms=2, yards=4, platform_length_m=440.0, is_terminal=True, electrification="none"
+        platforms=2, yards=4, platform_length_m=680.0, is_terminal=True, electrification="none"
     ))
     add_corr(CorridorSpec(
         id="Spur_Ruhr_Mining", name="Ruhr Diesel Heavy Ore Branch",
@@ -655,13 +655,13 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Port_Oil_Refinery", name="Estuary Oil Refinery Dock",
         tier="town", region_id="west_industrial",
         x=-91000.0, y=-47000.0, z=3.0, angle_deg=-70.0,
-        platforms=1, yards=4, platform_length_m=420.0, is_terminal=False, electrification="none"
+        platforms=1, yards=4, platform_length_m=640.0, is_terminal=False, electrification="none"
     ))
     add_stn(StationSpec(
         id="Port_Chem_Dock", name="Petrochemical Freight Quay",
         tier="town", region_id="west_industrial",
         x=-75000.0, y=-49000.0, z=3.0, angle_deg=48.0,
-        platforms=1, yards=4, platform_length_m=420.0, is_terminal=False, electrification="none"
+        platforms=1, yards=4, platform_length_m=640.0, is_terminal=False, electrification="none"
     ))
     add_corr(CorridorSpec(
         id="Loop_Port_West", name="Estuary Refinery West Spur",
@@ -793,7 +793,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Depot_Alpine_Ore", name="Altdorf Alpine Freight & Banker Yard",
         tier="freight_yard", region_id="alpine_highlands",
         x=-59000.0, y=35000.0, z=54.0, angle_deg=45.0,
-        platforms=0, yards=6, platform_length_m=580.0, is_terminal=False
+        platforms=0, yards=6, platform_length_m=700.0, is_terminal=False
     ))
 
     # Alpine Connections
@@ -812,7 +812,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         profile="freight", num_tracks=2, line_group="gar",
         stops=[
             IntermediateStopSpec("Tangermünde_Elbe", "Tangermünde", 0.34, "town", 2, 1, 0, 340.0),
-            IntermediateStopSpec("Stendal_Freight", "Stendal Güterbf", 0.68, "town", 2, 2, 0, 420.0),
+            IntermediateStopSpec("Stendal_Freight", "Stendal Güterbf", 0.68, "town", 2, 2, 0, 680.0),
         ]
     ))
     add_corr(CorridorSpec(
@@ -976,7 +976,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Depot_Northport", name="Nordhafen Container Classification Yard",
         tier="freight_yard", region_id="north_maritime",
         x=24000.0, y=66000.0, z=4.5, angle_deg=-30.0,
-        platforms=0, yards=8, platform_length_m=660.0, is_terminal=False
+        platforms=0, yards=8, platform_length_m=740.0, is_terminal=False
     ))
 
     # Northport S-Bahn Baltic Resort Branch
@@ -1067,7 +1067,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="GAR_Midland_WestHalf", name="Midland GAR Freight (Alpine-Prignitz)",
         region_id="north_maritime", from_node="Wye_Alpine_Midland:east", to_node="Wye_Kremmen:sw",
         profile="freight", num_tracks=2, line_group="gar",
-        stops=[IntermediateStopSpec("Kyritz_Freight", "Kyritz Güterbf", 0.50, "town", 2, 2, 0, 420.0)]
+        stops=[IntermediateStopSpec("Kyritz_Freight", "Kyritz Güterbf", 0.50, "town", 2, 2, 0, 680.0)]
     ))
     add_corr(CorridorSpec(
         id="GAR_Midland_EastHalf", name="Midland GAR Freight (Prignitz-Nordmark)",
@@ -1226,13 +1226,13 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="Depot_East_Lakes", name="East Lakes Automotive & Grain Yard",
         tier="freight_yard", region_id="south_east_delta",
         x=52000.0, y=-6000.0, z=18.0, angle_deg=-130.0,
-        platforms=0, yards=8, platform_length_m=640.0, is_terminal=False
+        platforms=0, yards=8, platform_length_m=740.0, is_terminal=False
     ))
     add_stn(StationSpec(
         id="Depot_South_Delta", name="South Delta Chemical & Bulk Yard",
         tier="freight_yard", region_id="south_east_delta",
         x=-3500.0, y=-58500.0, z=6.0, angle_deg=-95.0,
-        platforms=0, yards=8, platform_length_m=640.0, is_terminal=False
+        platforms=0, yards=8, platform_length_m=740.0, is_terminal=False
     ))
 
     # East Lakes S-Bahn Shore Line
@@ -1266,7 +1266,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="GAR_Midland_East", name="Midland GAR Freight (Nordmark-Neustadt)",
         region_id="south_east_delta", from_node="Wye_Nordmark:east", to_node="Wye_Neustadt_West:west",
         profile="freight", num_tracks=2, line_group="gar",
-        stops=[IntermediateStopSpec("Pasewalk_Freight", "Pasewalk Güterbf", 0.50, "town", 2, 2, 0, 420.0)]
+        stops=[IntermediateStopSpec("Pasewalk_Freight", "Pasewalk Güterbf", 0.50, "town", 2, 2, 0, 680.0)]
     ))
     add_corr(CorridorSpec(
         id="Diagonal_Ostkreuz_Neustadt", name="Capital-Neustadt Regional Line",
@@ -1310,7 +1310,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="EW_East_Border_25kV", name="Continental Border High-Speed (25kV AC)",
         region_id="south_east_delta", from_node="East_Lakes_Capital:front", to_node="East_Border_Terminal:back",
         profile="high_speed_25kv", num_tracks=2, line_group="mainline",
-        stops=[IntermediateStopSpec("Border_Customs_Pass", "Oderbrücke Grenzbf", 0.52, "town", 2, 2, 2, 400.0)]
+        stops=[IntermediateStopSpec("Border_Customs_Pass", "Oderbrücke Grenzbf", 0.52, "town", 2, 2, 2, 640.0)]
     ))
 
     # Eastern GAR Meridian + Lakes-Donau Connectors
@@ -1318,13 +1318,13 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         id="GAR_East_North", name="Eastern Meridian GAR (Neustadt-Oder)",
         region_id="south_east_delta", from_node="Neustadt_Crossroads:front", to_node="Wye_East_Crossroads:north",
         profile="freight", num_tracks=2, line_group="gar",
-        stops=[IntermediateStopSpec("Schwedt_Hafen", "Schwedt Industriebf", 0.50, "town", 2, 2, 0, 420.0)]
+        stops=[IntermediateStopSpec("Schwedt_Hafen", "Schwedt Industriebf", 0.50, "town", 2, 2, 0, 680.0)]
     ))
     add_corr(CorridorSpec(
         id="GAR_East_South", name="Eastern Meridian GAR (Oder-Donau)",
         region_id="south_east_delta", from_node="Wye_East_Crossroads:south", to_node="Wye_Donau_NW:north",
         profile="freight", num_tracks=2, line_group="gar",
-        stops=[IntermediateStopSpec("Eisenhüttenstadt", "Eisenhüttenstadt Steel", 0.50, "town", 2, 2, 0, 420.0)]
+        stops=[IntermediateStopSpec("Eisenhüttenstadt", "Eisenhüttenstadt Steel", 0.50, "town", 2, 2, 0, 680.0)]
     ))
     add_corr(CorridorSpec(
         id="Lakes_To_DepotEast", name="East Lakes-Automotive Yard Link",
@@ -1393,7 +1393,7 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         profile="freight", num_tracks=2, line_group="gar",
         stops=[
             IntermediateStopSpec("Paderborn_Plains", "Paderborn", 0.24, "town", 2, 1, 0, 360.0),
-            IntermediateStopSpec("Kassel_Freight", "Kassel Güterbf", 0.50, "town", 2, 2, 0, 420.0),
+            IntermediateStopSpec("Kassel_Freight", "Kassel Güterbf", 0.50, "town", 2, 2, 0, 680.0),
             IntermediateStopSpec("Erfurt_Plains", "Erfurt Süd", 0.76, "regional_city", 4, 2, 0, 420.0),
         ]
     ))
@@ -1402,8 +1402,8 @@ def build_national_macro_plan(terrain: CountryTerrain = DEFAULT_TERRAIN) -> Nati
         region_id="south_east_delta", from_node="Wye_South_Crossroads:east", to_node="Wye_Suncoast_North:west",
         profile="freight", num_tracks=2, line_group="gar",
         stops=[
-            IntermediateStopSpec("Gera_Freight", "Gera", 0.35, "town", 2, 2, 0, 420.0),
-            IntermediateStopSpec("Zwickau_Plains", "Zwickau Süd", 0.70, "town", 2, 2, 0, 420.0),
+            IntermediateStopSpec("Gera_Freight", "Gera", 0.35, "town", 2, 2, 0, 680.0),
+            IntermediateStopSpec("Zwickau_Plains", "Zwickau Süd", 0.70, "town", 2, 2, 0, 680.0),
         ]
     ))
     add_corr(CorridorSpec(
