@@ -14,6 +14,7 @@
     #app { position: relative; width: 100%; height: 100%; }
     #rail-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
     #rail-canvas:active { cursor: grabbing; }
+    #rail-canvas:focus-visible { outline: 2px solid #00f0ff; outline-offset: -2px; }
 
     .glass-panel {
       background: rgba(15, 23, 42, 0.86);
@@ -54,11 +55,15 @@
       max-height: 260px; overflow-y: auto; display: none; z-index: 25;
     }
     .search-item {
+      width: 100%; background: transparent; border: none; color: inherit;
+      font-family: inherit; text-align: left;
       padding: 8px 10px; font-size: 12px; cursor: pointer;
       display: flex; justify-content: space-between; align-items: center;
       border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     }
-    .search-item:hover { background: rgba(0, 240, 255, 0.15); }
+    .search-item:hover, .search-item.active, .search-item:focus-visible {
+      background: rgba(0, 240, 255, 0.18); outline: none;
+    }
     .search-item-tier { font-size: 10px; text-transform: uppercase; color: #94a3b8; }
 
     .controls-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -67,10 +72,13 @@
       background: rgba(30, 41, 59, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 6px; color: #cbd5e1;
-      font-size: 11px; font-weight: 500; cursor: pointer; outline: none;
+      font-size: 11px; font-weight: 500; cursor: pointer;
     }
     .ctrl-btn:hover { background: rgba(0, 240, 255, 0.18); color: #00f0ff; border-color: rgba(0, 240, 255, 0.45); }
     .ctrl-btn.active { background: rgba(0, 240, 255, 0.22); color: #00f0ff; border-color: #00f0ff; }
+    .ctrl-btn:focus-visible, .ctrl-select:focus-visible, .cam-btn:focus-visible {
+      outline: 2px solid #00f0ff; outline-offset: 2px; border-color: #00f0ff;
+    }
 
     .floating-camera-tools {
       position: absolute; bottom: 20px; right: 20px;
@@ -147,6 +155,11 @@
       border: 1px solid #00f0ff; cursor: pointer;
     }
     .file-btn:hover { background: rgba(0, 240, 255, 0.3); }
+    .file-btn:focus-visible { outline: 2px solid #00f0ff; outline-offset: 2px; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+    }
     .code-cmd {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 11px; color: #e2e8f0; background: rgba(15, 23, 42, 0.9);
@@ -169,17 +182,18 @@
       </div>
 
       <div class="search-container">
-        <input type="text" id="station-search" class="search-input" placeholder="Search station or hub..." autocomplete="off" />
-        <div id="search-results" class="search-results glass-panel"></div>
+        <input type="text" id="station-search" class="search-input" placeholder="Search station or hub..." autocomplete="off"
+               role="combobox" aria-expanded="false" aria-controls="search-results" aria-autocomplete="list" />
+        <div id="search-results" class="search-results glass-panel" role="listbox"></div>
       </div>
 
       <div class="controls-row">
-        <select id="color-mode" class="ctrl-select" onchange="requestRender()">
+        <select id="color-mode" class="ctrl-select" aria-label="Color mode" onchange="requestRender()">
           <option value="class">Color: Track Class</option>
           <option value="electrification">Color: Electrification (15kV / 25kV / Diesel)</option>
           <option value="structure">Color: Civil Structure (Grade / Bridge / Tunnel)</option>
         </select>
-        <select id="region-filter" class="ctrl-select" onchange="requestRender()">
+        <select id="region-filter" class="ctrl-select" aria-label="Region filter" onchange="requestRender()">
           <option value="all">Region: All 5 Regions</option>
           <option value="capital_metro">Capital Metro</option>
           <option value="west_industrial">West Industrial</option>
@@ -195,7 +209,7 @@
       </div>
     </header>
 
-    <canvas id="rail-canvas"></canvas>
+    <canvas id="rail-canvas" tabindex="0" aria-label="Interactive railway network map"></canvas>
 
     <div class="floating-camera-tools">
       <button class="cam-btn" onclick="zoomIn()" title="Zoom In (+)">+</button>
@@ -241,10 +255,10 @@
           Preparing switch ladders, flying wyes, signals, bridges, and tunnels
         </p>
         <div id="loader-actions" class="loader-actions">
-          <label class="file-btn">
+          <button type="button" id="geom-file-btn" class="file-btn">
             Select network_data/network_geometry.json
-            <input type="file" id="geom-file-input" accept=".json,application/json" style="display: none;" />
-          </label>
+          </button>
+          <input type="file" id="geom-file-input" accept=".json,application/json" class="sr-only" tabindex="-1" />
           <div style="font-size: 11px; color: #94a3b8; margin-top: 4px; line-height: 1.4;">
             Or serve the repo over HTTP and open <strong>http://localhost:8000/network_viewer.html</strong>:
           </div>
@@ -266,9 +280,15 @@
     let rafPending = false;
 
     const transform = { scale: 0.005, offsetX: 0, offsetY: 0 };
+    let cameraAnimToken = 0;
     let isDragging = false;
     let dragStart = { x: 0, y: 0 };
+    let lastDrag = { x: 0, y: 0 };
     let didDrag = false;
+
+    function cancelCameraAnimation() {
+      cameraAnimToken++;
+    }
 
     const canvas = document.getElementById('rail-canvas');
     const ctx = canvas.getContext('2d');
@@ -396,7 +416,9 @@
       resizeCanvas();
       window.addEventListener('resize', () => { resizeCanvas(); requestRender(); });
 
+      const fileBtn = document.getElementById('geom-file-btn');
       const fileInput = document.getElementById('geom-file-input');
+      fileBtn.addEventListener('click', () => fileInput.click());
       fileInput.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
@@ -436,6 +458,7 @@
     }
 
     function resetView() {
+      cancelCameraAnimation();
       if (!geometry || !geometry.bounds) return;
       const [minX, minY, maxX, maxY] = geometry.bounds;
       const dataW = Math.max(1, maxX - minX);
@@ -616,9 +639,17 @@
       ctx.restore();
     }
 
+    function panBy(dx, dy) {
+      cancelCameraAnimation();
+      transform.offsetX += dx;
+      transform.offsetY += dy;
+      requestRender();
+    }
+
     function zoomIn() { zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1.45); }
     function zoomOut() { zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / 1.45); }
     function zoomAt(sx, sy, factor) {
+      cancelCameraAnimation();
       const wb = screenToWorld(sx, sy);
       transform.scale = Math.min(Math.max(transform.scale * factor, 0.001), 3.0);
       const wa = screenToWorld(sx, sy);
@@ -628,18 +659,20 @@
     }
 
     function flyTo(wx, wy, targetScale) {
+      const token = ++cameraAnimToken;
       const s0 = transform.scale, x0 = transform.offsetX, y0 = transform.offsetY;
       const x1 = window.innerWidth / 2 - wx * targetScale;
       const y1 = window.innerHeight / 2 + wy * targetScale;
       const t0 = performance.now(), dur = 450;
       function step(now) {
+        if (token !== cameraAnimToken) return;
         const p = Math.min(1, (now - t0) / dur);
         const e = 0.5 - Math.cos(p * Math.PI) / 2;
         transform.scale = s0 + (targetScale - s0) * e;
         transform.offsetX = x0 + (x1 - x0) * e;
         transform.offsetY = y0 + (y1 - y0) * e;
         render();
-        if (p < 1) requestAnimationFrame(step);
+        if (p < 1 && token === cameraAnimToken) requestAnimationFrame(step);
       }
       requestAnimationFrame(step);
     }
@@ -692,17 +725,20 @@
       }, { passive: false });
 
       canvas.addEventListener('mousedown', e => {
+        cancelCameraAnimation();
+        canvas.focus({ preventScroll: true });
         isDragging = true; didDrag = false;
         dragStart = { x: e.clientX, y: e.clientY };
+        lastDrag = { x: e.clientX, y: e.clientY };
       });
       window.addEventListener('mousemove', e => {
         const wp = screenToWorld(e.clientX, e.clientY);
         document.getElementById('coord-display').textContent = `X: ${wp.x.toFixed(1)} m | Y: ${wp.y.toFixed(1)} m`;
         if (isDragging) {
-          const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
-          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) didDrag = true;
+          const dx = e.clientX - lastDrag.x, dy = e.clientY - lastDrag.y;
+          if (Math.abs(e.clientX - dragStart.x) > 3 || Math.abs(e.clientY - dragStart.y) > 3) didDrag = true;
           transform.offsetX += dx; transform.offsetY += dy;
-          dragStart = { x: e.clientX, y: e.clientY };
+          lastDrag = { x: e.clientX, y: e.clientY };
           requestRender();
         }
       });
@@ -720,10 +756,19 @@
         }
       });
       window.addEventListener('keydown', e => {
-        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        const tag = e.target && e.target.tagName;
+        if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) || (e.target && e.target.isContentEditable)) return;
+        if (e.target && e.target.closest && e.target.closest('.search-container') && ['ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(e.key)) return;
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        if (tag === 'BUTTON' && e.key === ' ') return;
+        const panStep = e.shiftKey ? 180 : 60;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); panBy(panStep, 0); return; }
+        if (e.key === 'ArrowRight') { e.preventDefault(); panBy(-panStep, 0); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); panBy(0, panStep); return; }
+        if (e.key === 'ArrowDown') { e.preventDefault(); panBy(0, -panStep); return; }
         if (e.key === '+' || e.key === '=') zoomIn();
         if (e.key === '-' || e.key === '_') zoomOut();
-        if (e.key === ' ') resetView();
+        if (e.key === ' ') { e.preventDefault(); resetView(); }
         if (e.key === 'Escape') closeHud();
       });
     }
@@ -731,35 +776,115 @@
     function setupSearch() {
       const input = document.getElementById('station-search');
       const results = document.getElementById('search-results');
+      let activeIdx = -1;
+
+      function closeResults() {
+        results.style.display = 'none';
+        input.setAttribute('aria-expanded', 'false');
+        input.removeAttribute('aria-activedescendant');
+        activeIdx = -1;
+      }
+
+      function selectStationById(sid) {
+        const s = stations.find(x => x.id === sid);
+        if (s) {
+          input.value = s.name;
+          closeResults();
+          flyTo(s.x, s.y, 0.08);
+          showStationHud(s);
+        }
+      }
+
+      function updateActiveOption(nextIdx, moveFocus = false) {
+        const opts = results.querySelectorAll('.search-item[data-sid]');
+        if (opts.length === 0) return;
+        activeIdx = Math.max(0, Math.min(opts.length - 1, nextIdx));
+        opts.forEach((el, i) => {
+          const on = (i === activeIdx);
+          el.classList.toggle('active', on);
+          el.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        const cur = opts[activeIdx];
+        input.setAttribute('aria-activedescendant', cur.id);
+        cur.scrollIntoView({ block: 'nearest' });
+        if (moveFocus && document.activeElement !== input) input.focus();
+      }
+
       input.addEventListener('input', () => {
         const q = input.value.trim().toLowerCase();
-        if (!q) { results.style.display = 'none'; return; }
+        if (!q) { closeResults(); return; }
         const matches = stations.filter(s => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).slice(0, 10);
+        activeIdx = -1;
+        input.removeAttribute('aria-activedescendant');
         if (matches.length === 0) {
-          results.innerHTML = '<div class="search-item" style="color:#64748b;">No matching stations</div>';
+          results.innerHTML = '<div class="search-item" role="status" style="color:#64748b;cursor:default;">No matching stations</div>';
         } else {
-          results.innerHTML = matches.map(s =>
-            `<div class="search-item" data-sid="${escapeHtml(s.id)}">
+          results.innerHTML = matches.map((s, idx) =>
+            `<button type="button" tabindex="-1" class="search-item" role="option" aria-selected="false" id="search-opt-${idx}" data-sid="${escapeHtml(s.id)}">
               <span>${escapeHtml(s.name)}</span>
               <span class="search-item-tier">${escapeHtml(s.region_id)}</span>
-            </div>`
+            </button>`
           ).join('');
           results.querySelectorAll('.search-item[data-sid]').forEach(el => {
-            el.addEventListener('click', () => {
-              const s = stations.find(x => x.id === el.dataset.sid);
-              if (s) {
-                input.value = s.name;
-                results.style.display = 'none';
-                flyTo(s.x, s.y, 0.08);
-                showStationHud(s);
-              }
-            });
+            el.addEventListener('mousedown', e => e.preventDefault());
+            el.addEventListener('click', () => selectStationById(el.dataset.sid));
           });
         }
         results.style.display = 'block';
+        input.setAttribute('aria-expanded', 'true');
       });
+
+      input.addEventListener('keydown', e => {
+        const opts = results.querySelectorAll('.search-item[data-sid]');
+        if (e.key === 'Tab') {
+          closeResults();
+          return;
+        }
+        if (e.key === 'Escape') {
+          closeResults();
+          return;
+        }
+        if (opts.length === 0 || results.style.display === 'none') return;
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          updateActiveOption(activeIdx < 0 ? 0 : activeIdx + 1, false);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          updateActiveOption(activeIdx <= 0 ? opts.length - 1 : activeIdx - 1, false);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          const chosen = opts[activeIdx >= 0 ? activeIdx : 0];
+          if (chosen) selectStationById(chosen.dataset.sid);
+        }
+      });
+
+      results.addEventListener('keydown', e => {
+        const opts = Array.from(results.querySelectorAll('.search-item[data-sid]'));
+        if (e.key === 'Tab') {
+          closeResults();
+          return;
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          closeResults();
+          input.focus();
+        } else if (e.key === 'ArrowDown' && opts.length > 0) {
+          e.preventDefault();
+          input.focus();
+          updateActiveOption(activeIdx < 0 ? 0 : activeIdx + 1, false);
+        } else if (e.key === 'ArrowUp' && opts.length > 0) {
+          e.preventDefault();
+          input.focus();
+          updateActiveOption(activeIdx <= 0 ? opts.length - 1 : activeIdx - 1, false);
+        } else if (e.key === 'Enter' && opts.length > 0) {
+          e.preventDefault();
+          const chosen = opts[activeIdx >= 0 ? activeIdx : 0];
+          if (chosen) selectStationById(chosen.dataset.sid);
+        }
+      });
+
       window.addEventListener('click', e => {
-        if (!e.target.closest('.search-container')) results.style.display = 'none';
+        if (!e.target.closest('.search-container')) closeResults();
       });
     }
 

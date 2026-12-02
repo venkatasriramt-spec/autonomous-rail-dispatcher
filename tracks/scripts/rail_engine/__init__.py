@@ -29,6 +29,8 @@ from .geometry import (
     generate_tangent_spline,
     generate_quintic_turnout_offset,
     solve_vertical_profile,
+    seg_intersect_2d,
+    segment_intersection_min_dz,
 )
 from .national_map import (
     StationSpec,
@@ -37,6 +39,7 @@ from .national_map import (
     IntermediateStopSpec,
     CorridorSpec,
     NationalMacroPlan,
+    get_port_pose,
     build_national_macro_plan,
     audit_macro_plan,
 )
@@ -71,12 +74,15 @@ __all__ = [
     "generate_tangent_spline",
     "generate_quintic_turnout_offset",
     "solve_vertical_profile",
+    "seg_intersect_2d",
+    "segment_intersection_min_dz",
     "StationSpec",
     "WyeLegSpec",
     "JunctionSpec",
     "IntermediateStopSpec",
     "CorridorSpec",
     "NationalMacroPlan",
+    "get_port_pose",
     "build_national_macro_plan",
     "audit_macro_plan",
     "MicroNetworkBuilder",

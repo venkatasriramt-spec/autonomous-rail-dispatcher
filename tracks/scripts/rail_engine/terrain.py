@@ -92,8 +92,10 @@ class CountryTerrain:
         # Coastal attenuation (North coast, SW estuary, South Delta & Suncoast)
         if y > 58000.0:
             coast_factor = max(0.08, 1.0 - (y - 58000.0) / 22000.0)
-            if x > -46000.0:
-                z *= coast_factor
+            # Smooth C1 transition across [-50000, -42000] around x=-46000 (1.0 inland -> coast_factor coastal)
+            t_coast = max(0.0, min(1.0, (x - (-50000.0)) / 8000.0))
+            blend = t_coast * t_coast * (3.0 - 2.0 * t_coast)
+            z *= 1.0 + (coast_factor - 1.0) * blend
         if y < -55000.0:
             south_factor = max(0.10, 1.0 - (-55000.0 - y) / 24000.0)
             z *= south_factor

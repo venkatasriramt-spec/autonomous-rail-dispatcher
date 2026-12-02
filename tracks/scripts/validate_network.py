@@ -21,13 +21,12 @@ from rail_engine import (
     slice_network_by_regions,
     PerturbationConfig,
     apply_procedural_perturbations,
+    segment_intersection_min_dz,
 )
 
 
-def _seg_intersect_2d(a, b, c, d):
-    def ccw(p1, p2, p3):
-        return (p3[1] - p1[1]) * (p2[0] - p1[0]) > (p2[1] - p1[1]) * (p3[0] - p1[0])
-    return ccw(a, c, d) != ccw(b, c, d) and ccw(a, b, c) != ccw(a, b, d)
+_GEOM_EPS = 1e-9
+_seg_intersection_min_dz = segment_intersection_min_dz
 
 
 def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[str, Any]:
@@ -49,7 +48,7 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
         rev = e.get("reverse_edge_id")
         if not rev or rev not in edges:
             errors.append(f"Edge {eid} missing valid reverse_edge_id")
-        elif edges[rev]["reverse_edge_id"] != eid:
+        elif edges[rev].get("reverse_edge_id") != eid:
             errors.append(f"Edge {eid} reverse symmetry broken")
         if e["length_m"] <= 0.5:
             errors.append(f"Edge {eid} too short ({e['length_m']}m)")
@@ -58,7 +57,9 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
     in_deg = Counter()
     out_deg = Counter()
     adj = defaultdict(list)
+    rev_adj = defaultdict(list)
     adj_elec = defaultdict(list)
+    rev_elec = defaultdict(list)
     max_turn_angle = 0.0
 
     for tr in transitions:
@@ -71,20 +72,28 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
         out_deg[f] += 1
         in_deg[t] += 1
         adj[f].append(t)
+        rev_adj[t].append(f)
         if edges[f]["electrification"] != "none" and edges[t]["electrification"] != "none":
             adj_elec[f].append(t)
+            rev_elec[t].append(f)
         if "reversal" not in tr["type"]:
             if tr["turn_angle_deg"] > max_turn_angle:
                 max_turn_angle = tr["turn_angle_deg"]
             if tr["turn_angle_deg"] > 20.0:
                 errors.append(f"Sharp non-reversal kink {tr['turn_angle_deg']} deg at {nid}: {f}->{t}")
 
-    dead_out = [eid for eid in edges if out_deg[eid] == 0]
-    dead_in = [eid for eid in edges if in_deg[eid] == 0]
+    dead_out = [eid for eid, e in edges.items() if e.get("routable", True) and out_deg[eid] == 0]
+    dead_in = [eid for eid, e in edges.items() if e.get("routable", True) and in_deg[eid] == 0]
+    unexpected_routable = [
+        eid for eid, e in edges.items()
+        if not e.get("routable", True) and (out_deg[eid] > 0 or in_deg[eid] > 0)
+    ]
     if dead_out:
         errors.append(f"{len(dead_out)} dead-end outgoing edges (e.g. {dead_out[:5]})")
     if dead_in:
         errors.append(f"{len(dead_in)} dead-end incoming edges (e.g. {dead_in[:5]})")
+    if unexpected_routable:
+        errors.append(f"{len(unexpected_routable)} non-routable edges have transitions (e.g. {unexpected_routable[:5]})")
 
     # 3. Signals separated from switches
     for sg in signals:
@@ -131,9 +140,9 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
     stn_ids = {s["id"] for s in stations}
     seed_edge = None
     for s in stations:
-        cand = s.get("platform_edge_ids") or s.get("yard_edge_ids") or []
+        cand = list(s.get("platform_edge_ids") or ()) + list(s.get("yard_edge_ids") or ())
         for eid in cand:
-            if eid in edges and edges[eid]["electrification"] != "none":
+            if eid in edges and edges[eid].get("routable", True) and edges[eid]["electrification"] != "none":
                 seed_edge = eid
                 break
         if seed_edge:
@@ -141,37 +150,41 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
     if not seed_edge and edges:
         seed_edge = next(iter(edges.keys()))
 
-    seen = set()
-    if seed_edge:
-        seen = {seed_edge}
+    def _bfs_stations(graph):
+        if not seed_edge:
+            return set()
+        seen_edges = {seed_edge}
         q = deque([seed_edge])
         while q:
             u = q.popleft()
-            for v in adj.get(u, []):
-                if v not in seen:
-                    seen.add(v)
+            for v in graph.get(u, []):
+                if v not in seen_edges:
+                    seen_edges.add(v)
                     q.append(v)
-    reached_stns = {edges[e]["station_id"] for e in seen if edges[e].get("station_id")}
+        return {edges[e]["station_id"] for e in seen_edges if edges[e].get("station_id")}
+
+    reached_stns = _bfs_stations(adj)
     unreached = sorted(stn_ids - reached_stns)
     if unreached:
         errors.append(f"{len(unreached)} unreachable stations from {seed_edge}: {unreached[:10]}")
+    no_return = sorted(stn_ids - _bfs_stations(rev_adj))
+    if no_return:
+        errors.append(f"{len(no_return)} stations cannot return to {seed_edge}: {no_return[:10]}")
 
-    # Check electrified connectivity across electrified stations
+    # Check mutual electrified connectivity across electrified stations
     elec_stns = {s["id"] for s in stations if s["electrification"] != "none"}
-    seen_e = set()
     if seed_edge and edges[seed_edge]["electrification"] != "none":
-        seen_e = {seed_edge}
-        q = deque([seed_edge])
-        while q:
-            u = q.popleft()
-            for v in adj_elec.get(u, []):
-                if v not in seen_e:
-                    seen_e.add(v)
-                    q.append(v)
-    reached_elec = {edges[e]["station_id"] for e in seen_e if edges[e].get("station_id")}
+        reached_elec = _bfs_stations(adj_elec)
+        return_elec = _bfs_stations(rev_elec)
+    else:
+        reached_elec = set()
+        return_elec = set()
     unreached_elec = sorted(elec_stns - reached_elec)
     if unreached_elec:
         errors.append(f"{len(unreached_elec)} electrified stations unreachable on electrified rails: {unreached_elec[:10]}")
+    no_return_elec = sorted(elec_stns - return_elec)
+    if no_return_elec:
+        errors.append(f"{len(no_return_elec)} electrified stations cannot return on electrified rails: {no_return_elec[:10]}")
 
     # 6. Planar 2D intersection check (verify vertical clearance >= 6.0m wherever two non-adjacent tracks cross!)
     flat_crossings = []
@@ -192,33 +205,32 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
             id1, u1, v1, x1a, y1a, x1b, y1b, p1 = fw_edges[i]
             for j in range(i + 1, len(fw_edges)):
                 id2, u2, v2, x2a, y2a, x2b, y2b, p2 = fw_edges[j]
-                if x2a > x1b:
+                if x2a > x1b + _GEOM_EPS:
                     break
-                if y1b < y2a or y2b < y1a:
+                if y1b < y2a - _GEOM_EPS or y2b < y1a - _GEOM_EPS:
                     continue
                 if u1 in (u2, v2) or v1 in (u2, v2):
                     continue
-                # Check segment intersections
-                crossed = False
+                # Check all segment pairs between the two edges
+                pair_crossed = False
+                pair_min_dz = float("inf")
                 for a_i in range(len(p1) - 1):
                     a, b = p1[a_i], p1[a_i + 1]
                     for b_i in range(len(p2) - 1):
                         c, d = p2[b_i], p2[b_i + 1]
-                        if _seg_intersect_2d(a, b, c, d):
-                            z1 = 0.5 * (a[2] + b[2])
-                            z2 = 0.5 * (c[2] + d[2])
-                            dz = abs(z1 - z2)
-                            if dz < 5.5:
-                                flat_crossings.append((id1, id2, round(dz, 2)))
-                            else:
-                                grade_separated_crossings += 1
-                            crossed = True
-                            break
-                    if crossed:
-                        break
+                        dz = _seg_intersection_min_dz(a, b, c, d)
+                        if dz is not None:
+                            pair_crossed = True
+                            if dz < pair_min_dz:
+                                pair_min_dz = dz
+                if pair_crossed:
+                    if pair_min_dz < 6.0:
+                        flat_crossings.append((id1, id2, round(pair_min_dz, 2)))
+                    else:
+                        grade_separated_crossings += 1
 
     if flat_crossings:
-        errors.append(f"{len(flat_crossings)} un-separated flat track crossings (dz < 5.5m): {flat_crossings[:8]}")
+        errors.append(f"{len(flat_crossings)} un-separated flat track crossings (dz < 6.0m): {flat_crossings[:8]}")
 
     return {
         "valid": len(errors) == 0,
@@ -247,6 +259,7 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
 def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
     """Tests all zero-shot region presets and procedural episode perturbations."""
     slice_reports = {}
+    sp_errors: List[str] = []
     for preset_name, split_map in TRAIN_VAL_TEST_PRESETS.items():
         for split_name, regs in split_map.items():
             sub = slice_network_by_regions(net, regs, slice_name=f"{preset_name}_{split_name}")
@@ -256,9 +269,12 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
             for tr in sub["transitions"]:
                 out_deg[tr["from_edge"]] += 1
                 in_deg[tr["to_edge"]] += 1
-            dead_o = [e for e in sub["edges"] if out_deg[e] == 0]
-            dead_i = [e for e in sub["edges"] if in_deg[e] == 0]
-            slice_reports[f"{preset_name}:{split_name}"] = {
+            dead_o = [eid for eid, e in sub["edges"].items() if e.get("routable", True) and out_deg[eid] == 0]
+            dead_i = [eid for eid, e in sub["edges"].items() if e.get("routable", True) and in_deg[eid] == 0]
+            slice_key = f"{preset_name}:{split_name}"
+            if dead_o or dead_i:
+                sp_errors.append(f"Slice {slice_key} has dead edges: dead_out={len(dead_o)}, dead_in={len(dead_i)}")
+            slice_reports[slice_key] = {
                 "regions": list(regs),
                 "stations": len(sub["stations"]),
                 "edges": len(sub["edges"]),
@@ -274,19 +290,39 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
         res = validate_graph(p_net, check_crossings=False)
         # Note: closed maintenance edges still appear in `edges` with active=False; verify active reachability!
         active_adj = defaultdict(list)
+        active_rev_adj = defaultdict(list)
         for tr in p_net["transitions"]:
             if p_net["edges"][tr["from_edge"]]["active"] and p_net["edges"][tr["to_edge"]]["active"]:
                 active_adj[tr["from_edge"]].append(tr["to_edge"])
-        start_e = next(eid for eid, e in p_net["edges"].items() if e["active"] and e["station_id"] == "Capital_Central_EW")
-        seen = {start_e}
-        q = deque([start_e])
-        while q:
-            u = q.popleft()
-            for v in active_adj[u]:
-                if v not in seen:
-                    seen.add(v)
-                    q.append(v)
-        active_stns = {p_net["edges"][e]["station_id"] for e in seen if p_net["edges"][e]["station_id"]}
+                active_rev_adj[tr["to_edge"]].append(tr["from_edge"])
+        start_e = next(
+            (eid for eid, e in p_net["edges"].items() if e["active"] and e.get("station_id") == "Capital_Central_EW"),
+            None,
+        )
+        if not start_e:
+            start_e = next((eid for eid, e in p_net["edges"].items() if e["active"] and e.get("station_id")), None)
+
+        def _active_bfs_stations(graph):
+            if not start_e:
+                return set()
+            seen = {start_e}
+            q = deque([start_e])
+            while q:
+                u = q.popleft()
+                for v in graph[u]:
+                    if v not in seen:
+                        seen.add(v)
+                        q.append(v)
+            return {p_net["edges"][e]["station_id"] for e in seen if p_net["edges"][e].get("station_id")}
+
+        active_stns = _active_bfs_stations(active_adj)
+        active_return_stns = _active_bfs_stations(active_rev_adj)
+        if not res["valid"]:
+            sp_errors.append(f"Perturbation seed={seed} failed base_valid: {res['errors'][:3]}")
+        if len(active_stns) < len(p_net["stations"]):
+            sp_errors.append(f"Perturbation seed={seed} lost active reachability: {len(active_stns)}/{len(p_net['stations'])}")
+        if len(active_return_stns) < len(p_net["stations"]):
+            sp_errors.append(f"Perturbation seed={seed} lost active return reachability: {len(active_return_stns)}/{len(p_net['stations'])}")
         pert_reports.append({
             "seed": seed,
             "closed_edges": len(rep.closed_edges),
@@ -295,10 +331,16 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
             "degraded_quad_spans": len(rep.degraded_quad_spans),
             "closed_platforms": len(rep.closed_platforms),
             "active_reachable_stations": f"{len(active_stns)}/{len(p_net['stations'])}",
+            "active_return_stations": f"{len(active_return_stns)}/{len(p_net['stations'])}",
             "base_valid": res["valid"],
         })
 
-    return {"slices": slice_reports, "perturbations": pert_reports}
+    return {
+        "valid": len(sp_errors) == 0,
+        "errors": sp_errors,
+        "slices": slice_reports,
+        "perturbations": pert_reports,
+    }
 
 
 if __name__ == "__main__":
@@ -310,7 +352,9 @@ if __name__ == "__main__":
         network = json.load(f)
     res = validate_graph(network, check_crossings=True)
     print(json.dumps(res, indent=2))
+    if not res["valid"]:
+        sys.exit(1)
     sp = validate_slicing_and_perturbations(network)
     print(json.dumps(sp, indent=2))
-    if not res["valid"]:
+    if not sp["valid"]:
         sys.exit(1)

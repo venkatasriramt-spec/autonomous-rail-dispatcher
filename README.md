@@ -10,21 +10,19 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 
 ```
 .
-├── tracks/                       # Physical Track Infrastructure & Network Generation
-│   ├── network_data/             # Generated SUMO XML sources & topology metadata
-│   │   ├── dense_network.nod.xml # Nodes (stations, throats, signals, crossovers, buffers)
-│   │   ├── dense_network.edg.xml # Track edges, lanes, speed limits & physics params
-│   │   ├── dense_network.con.xml # Explicit interlocking & block signal connections
-│   │   ├── dense_network.add.xml # Platform definitions (<trainStop>)
-│   │   ├── railway_graph.json    # Structured network metadata (stations, corridors, GAR)
-│   │   └── network_geometry.json # Exported 2D geometry cache for visualization
-│   ├── scripts/                  # Procedural network engine & visualization tools
-│   │   ├── generator/            # Modular RailWorld engine (config, geography, topology, stations, corridors, junctions, exporter)
-│   │   ├── generate_country_network.py # Main procedural CLI (50 to 600+ stations)
-│   │   ├── plot_network.py             # Full-network 2D overview renderer
-│   │   ├── export_network_geometry.py  # 2D lane/station geometry exporter
+├── tracks/                       # Physical Track Infrastructure & Custom-Physics Graph Engine
+│   ├── network_data/             # Canonical rail graph JSONs, UI geometry cache & regional slices
+│   │   ├── rail_network.json     # Canonical custom-physics rail graph (nodes, edges, switches, signals, blocks)
+│   │   ├── network_geometry.json # Lightweight UI & viewer geometry/metadata cache
+│   │   └── slices/               # Zero-shot train/val/test regional subgraph JSONs
+│   ├── scripts/                  # Rail engine compiler, validator, tests & preview tools
+│   │   ├── rail_engine/          # Modular physics/graph engine (standards, terrain, geometry, national_map, micro_builder, slicing, perturbations)
+│   │   ├── build_network.py      # Compiles, validates & exports rail_network.json, network_geometry.json & slices
+│   │   ├── validate_network.py   # Graph, civil-grade, 3D crossing, reachability, slice & perturbation validator
+│   │   ├── plot_network.py       # High-resolution 2D national network preview + Capital/Alpine zoom insets
+│   │   ├── test_tracks.py        # Automated unittest suite
 │   │   └── current_network_preview.png # Rendered national network preview
-│   ├── network_viewer.html       # Standalone HTML5 canvas track viewer
+│   ├── network_viewer.html       # Batched HTML5 Canvas track viewer (class, electrification & structure overlays)
 │   ├── README.md                 # Detailed tracks subsystem documentation
 │   └── requirements.txt          # Tracks plotting dependencies (matplotlib, numpy)
 │
@@ -120,9 +118,9 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ## 2. Subsystems Overview
 
 ### A. Tracks Infrastructure Subsystem (`tracks/`)
-- **Country-Scale Procedural Synthesis:** Generates a 500-station, 528-corridor national railway network across a 5-tier hierarchy (14 megacities, 71 regional cities, 260 towns, 147 S-Bahn halts, 8 freight yards) with continuous 4-track quad mainlines, a 16-station orbital Ringbahn with 4 Kreuz interchanges, 8 regional redundancy loops, S-Bahn Stammstrecken, and a Freight Outer Bypass (*Güteraußenring* / GAR).
-- **Physical Engineering Realism:** Models cubic Bezier splines, 300 km/h high-speed corridors, grade-separated central hub levels (`Capital_Central_EW` at $z=12\text{ m}$ and `Capital_Central_NS` at $z=26\text{ m}$), 380 m paired universal crossovers, graduated block signalling, and 29 True *Kopfbahnhöfe* terminals with 226 physical buffer stop nodes.
-- **Scale & Interlocking:** Outputs **7,835 nodes**, **20,784 track lanes**, and **32,637 explicit interlocking/block connections** in `tracks/network_data/`, plus `railway_graph.json` and `network_geometry.json`.
+- **Curated 5-Region Custom-Physics Network:** Builds a deterministic 149-station, 106-corridor, 29-flying-wye national railway graph across a 5-tier hierarchy (14 megacities, 27 regional cities, 52 towns, 49 commuter/S-Bahn halts, 7 freight yards) spanning `capital_metro`, `west_industrial`, `north_maritime`, `alpine_highlands`, and `south_east_delta` — with continuous 4-track quad mainlines, a 16-station orbital Ringbahn with 4 *Kreuz* interchanges, S-Bahn *Stammstrecken*, a Freight Outer Bypass (*Güteraußenring* / GAR), single-track mountain passing loops (*Ausweichstellen*), zero-shot regional slicing (`slices/`), and procedural episode perturbations.
+- **Physical Engineering Realism:** Models Straight+Circular-Arc and $C^2$ quintic clothoid turnouts, 300 km/h ETCS Level 2 high-speed corridors, grade-separated central hub levels (`Capital_Central_EW` at $z=12\text{ m}$ and `Capital_Central_NS` at $z=24\text{ m}$), 15kV AC / 25kV AC / dual-voltage border catenary (`East_Lakes_Capital`) / unelectrified diesel spurs, universal paired crossovers, graduated signal blocks (`KS_4ASPECT`, `HL_3ASPECT`, `ETCS_L2`, `SHUNT`), and 17 True *Kopfbahnhöfe* terminals with 124 physical buffer stop nodes.
+- **Scale & Interlocking:** Outputs **9,977 nodes**, **22,388 directed edges** (`1,888` switches, `8,743` signals, `20,476` block sections, and `26,160` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
 - *For detailed track documentation, see [tracks/README.md](tracks/README.md).*
 
 ### B. Fleet & Timetabling Subsystem (`trains/`)
@@ -179,9 +177,9 @@ While the railway network graph is entirely synthetic and fictional, its schedul
 ## 3. Quick-Start Guide
 
 ### Prerequisites
-- **Python 3.10+**
-- **Eclipse SUMO** (Simulation of Urban MObility, v1.18.0+) with `sumo`, `netconvert`, and `duarouter` available on system `PATH`.
-- **Node.js (v18+) & npm** (for building and running the modern React 19 frontend).
+- **Python 3.10+** (required for all modules, including the custom-physics `tracks/` v2 compiler & validator).
+- **Eclipse SUMO (v1.18.0+, optional / legacy v1 workflow only):** Required for Steps 3–8 (`sumo`, `netconvert`, `duarouter` on `PATH`), along with legacy `dense_network.*.xml` inputs.
+- **Node.js (v18+) & npm (optional / legacy web stack only):** Required for Step 9 (`frontend/` React 19 dashboard). The standalone custom-physics track viewer (`tracks/network_viewer.html`) runs directly in any modern browser via `python -m http.server` or its local file picker.
 
 ### Installation
 ```bash
@@ -195,41 +193,56 @@ cd frontend && npm install && cd ..
 
 ## 4. Operational Workflow & Execution Pipeline
 
-The complete pipeline from track synthesis to simulation verification can be run sequentially:
+This monorepo currently has two separate runnable tracks of tooling:
 
-### Step 1: Generate Physical Tracks
+### A. Active Custom-Physics Track Pipeline (`tracks/` v2)
+Self-contained custom-physics & interlocking workflow (requires only **Python 3.10+**; does **not** invoke SUMO):
+
+#### Step 1: Compile, Validate & Slice Physical Tracks
 ```bash
-python tracks/scripts/generate_country_network.py --stations 500
+python tracks/scripts/build_network.py --export-slices
 ```
-*Outputs network XML source files (`dense_network.{nod,edg,con,add}.xml`) and `railway_graph.json` into `tracks/network_data/`, and invokes `netconvert` if installed on `PATH`.*
+*Compiles and validates `rail_network.json`, `network_geometry.json`, and zero-shot regional split JSONs into `tracks/network_data/`.*
 
-### Step 2: Render Network Preview & Export 2D Geometry (Optional)
+#### Step 2: Validate, Test & Preview Network (Optional)
 ```bash
+python tracks/scripts/validate_network.py         # Full physics, crossing, slice & perturbation validation
+python -m unittest tracks/scripts/test_tracks.py -v
 python tracks/scripts/plot_network.py             # High-resolution 2D national network preview
-python tracks/scripts/export_network_geometry.py  # Exports 2D lane/station geometry JSON
+python -m http.server 8000 --directory tracks     # Interactive HTML5 Canvas viewer at /network_viewer.html
 ```
 
-### Step 3: Generate Timetable & Sync Database
+---
+
+### B. Legacy SUMO v1 Simulation, Dispatcher & Web Stack Workflow
+> **Prerequisite (Not Yet Migrated from SUMO v1):** The downstream `trains/`, `dispatcher/`, `backend/`, and `frontend/` directories have not yet been migrated to consume `tracks/network_data/rail_network.json`. `tracks/scripts/build_network.py` no longer generates `tracks/network_data/dense_network.net.xml` or `dense_network.add.xml`, and no automatic JSON-to-SUMO converter is included in `tracks/`. To run Steps 3–9 below, you must have Eclipse SUMO installed (`sumo`, `netconvert`, `duarouter` on `PATH`), restore the matching legacy v1 `dense_network.net.xml` and `dense_network.add.xml` files from pre-v2 Git commit `fbb8349` into `tracks/network_data/` (required directly by `trains/sumo_config/train_simulation.sumocfg`, `dispatcher/`, and `backend/`, since `TRACKS_DIR` is only checked by `trains/scripts/`), and install `frontend/` dependencies for Step 9:
+>
+> ```bash
+> git show fbb8349:tracks/network_data/dense_network.net.xml > tracks/network_data/dense_network.net.xml
+> git show fbb8349:tracks/network_data/dense_network.add.xml > tracks/network_data/dense_network.add.xml
+> ```
+
+#### Step 3: Generate Timetable & Sync Database
 ```bash
 python3 trains/scripts/generate_master_timetable.py
 python3 trains/scripts/export_to_db.py
 ```
 *Generates `trains/data/timetable.json`, `trains/data/rakes_roster.json`, and populates `trains/data/trains.db`.*
 
-### Step 4: Compile Microscopic SUMO Routes
+#### Step 4: Compile Microscopic SUMO Routes
 ```bash
 # Compile both continuous rakes and discrete services routes:
 python3 trains/scripts/export_to_sumo.py --mode both
 ```
-*Executes `duarouter` against `tracks/network_data/dense_network.net.xml` and generates verified route files in `trains/sumo_config/`.*
+*Executes `duarouter` against `tracks/network_data/dense_network.net.xml` (restored from legacy v1 assets) and generates verified route files in `trains/sumo_config/`.*
 
-### Step 5: Validate Timetable Feasibility
+#### Step 5: Validate Timetable Feasibility
 ```bash
 python3 trains/scripts/validate_timetable.py --mode both
 ```
 *Audits physical runtimes ($T_{\text{planned}} \ge T_{\min}$), route distance adherence ($\Delta d \le 0.05\text{ km}$), turnaround intervals, and stabling synchronization.*
 
-### Step 6: Execute Headless Simulation & Safety Audit
+#### Step 6: Execute Headless Simulation & Safety Audit
 ```bash
 # Verify 24-hour simulation for Monday in continuous rakes mode:
 python3 trains/scripts/verify_simulation.py 86400 -m rakes -d mon
@@ -238,7 +251,7 @@ python3 trains/scripts/verify_simulation.py 86400 -m rakes -d mon
 python3 trains/scripts/verify_simulation.py 86400 -m rakes --all-days
 ```
 
-### Step 7: Train & Evaluate Autonomous Dispatcher AI
+#### Step 7: Train & Evaluate Autonomous Dispatcher AI
 ```bash
 # Automated end-to-end retraining & 6-model benchmark suite:
 python3 dispatcher/training/train_and_benchmark_all.py
@@ -268,12 +281,12 @@ python3 dispatcher/evaluation/visualize_weekly_audit.py --json dispatcher/logs/e
 python3 dispatcher/evaluation/visualize_marl.py
 ```
 
-### Step 8: Interactive Inspection in SUMO GUI
+#### Step 8: Interactive Inspection in SUMO GUI
 ```bash
 sumo-gui -c trains/sumo_config/train_simulation.sumocfg
 ```
 
-### Step 9: Launch Full-Stack Web Simulation Platform
+#### Step 9: Launch Full-Stack Web Simulation Platform
 ```bash
 # Terminal 1: Start FastAPI & WebSocket Server (Port 8000)
 python3 backend/run_server.py --port 8000 --host 127.0.0.1

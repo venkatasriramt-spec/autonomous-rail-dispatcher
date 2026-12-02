@@ -24,7 +24,7 @@ from typing import Any, List, Tuple, Dict, Optional
 import math
 
 from .terrain import CountryTerrain, DEFAULT_TERRAIN
-from .geometry import Point2D
+from .geometry import Point2D, segment_intersection_min_dz
 
 
 @dataclass
@@ -1474,11 +1474,15 @@ def get_port_pose(plan: NationalMacroPlan, port_ref: str) -> Tuple[float, float,
         s = plan.stations[nid]
         rad = math.radians(s.angle_deg)
         ux, uy = math.cos(rad), math.sin(rad)
+        attached_tracks = next(
+            (c.num_tracks for c in plan.corridors if c.from_node == port_ref or c.to_node == port_ref),
+            2,
+        )
         if pname == "front":
             assert not s.is_terminal, f"Cannot attach corridor to front (buffer end) of terminal {nid}"
-            return (s.x, s.y, s.z, (ux, uy), 2)
+            return (s.x, s.y, s.z, (ux, uy), attached_tracks)
         elif pname == "back":
-            return (s.x, s.y, s.z, (-ux, -uy), 2)
+            return (s.x, s.y, s.z, (-ux, -uy), attached_tracks)
         raise ValueError(f"Unknown station port {port_ref}")
     elif nid in plan.junctions:
         j = plan.junctions[nid]
@@ -1502,42 +1506,125 @@ def audit_macro_plan(plan: NationalMacroPlan) -> Dict[str, List[str]]:
 
         x0, y0, _, v0, _ = get_port_pose(plan, c.from_node)
         x1, y1, _, v1_out, _ = get_port_pose(plan, c.to_node)
-        dx, dy = x1 - x0, y1 - y0
-        L = math.hypot(dx, dy)
-        if L > 1e-3:
-            ux, uy = dx / L, dy / L
-            dot0 = v0[0] * ux + v0[1] * uy
-            dot1 = (-v1_out[0]) * ux + (-v1_out[1]) * uy
+        pts_2d = [(x0, y0)] + list(c.waypoints) + [(x1, y1)]
+        legs = [
+            (pts_2d[k + 1][0] - pts_2d[k][0], pts_2d[k + 1][1] - pts_2d[k][1])
+            for k in range(len(pts_2d) - 1)
+        ]
+        first_leg = next(((dx, dy) for dx, dy in legs if math.hypot(dx, dy) > 1e-3), None)
+        last_leg = next(((dx, dy) for dx, dy in reversed(legs) if math.hypot(dx, dy) > 1e-3), None)
+        if first_leg is not None and last_leg is not None:
+            l0 = math.hypot(*first_leg)
+            l1 = math.hypot(*last_leg)
+            u0x, u0y = first_leg[0] / l0, first_leg[1] / l0
+            u1x, u1y = last_leg[0] / l1, last_leg[1] / l1
+            dot0 = v0[0] * u0x + v0[1] * u0y
+            dot1 = (-v1_out[0]) * u1x + (-v1_out[1]) * u1y
             if dot0 < 0.25 or dot1 < 0.25:
                 issues["alignment_warnings"].append(
                     f"Corridor {c.id} ({c.from_node}->{c.to_node}): dot0={dot0:.2f}, dot1={dot1:.2f}"
                 )
 
-    def ccw(a, b, c_):
-        return (c_[1] - a[1]) * (b[0] - a[0]) > (b[1] - a[1]) * (c_[0] - a[0])
-
-    def seg_cross(a, b, c_, d):
-        return ccw(a, c_, d) != ccw(b, c_, d) and ccw(a, b, c_) != ccw(a, b, d)
-
-    polys: List[Tuple[str, List[Tuple[float, float]]]] = []
+    polys: List[Tuple[str, List[Tuple[float, float, float]], List[Optional[str]]]] = []
     for c in plan.corridors:
-        x0, y0, _, _, _ = get_port_pose(plan, c.from_node)
-        x1, y1, _, _, _ = get_port_pose(plan, c.to_node)
-        pts = [(x0, y0)] + list(c.waypoints) + [(x1, y1)]
-        polys.append((c.id, pts))
+        x0, y0, z0, _, _ = get_port_pose(plan, c.from_node)
+        x1, y1, z1, _, _ = get_port_pose(plan, c.to_node)
+        raw_xy = [(x0, y0)] + list(c.waypoints) + [(x1, y1)]
+        cum = [0.0]
+        for k in range(len(raw_xy) - 1):
+            cum.append(cum[-1] + math.hypot(raw_xy[k + 1][0] - raw_xy[k][0], raw_xy[k + 1][1] - raw_xy[k][1]))
+        tot = cum[-1]
+        pts = [
+            (px, py, z0 + (z1 - z0) * (cum[k] / tot if tot > 1e-6 else 0.0))
+            for k, (px, py) in enumerate(raw_xy)
+        ]
+        nids: List[Optional[str]] = [c.from_node.split(":")[0]] + [None] * max(0, len(pts) - 2) + [c.to_node.split(":")[0]]
+        polys.append((c.id, pts, nids))
+
+    # Narrow intentional Turmbahnhof grade-separated crossings strictly to the named Kreuz interchange hubs
+    grade_sep_ringbahn_hubs = {
+        frozenset({"Ringbahn_Seg_1", "Ostkreuz_To_OuterWye"}): ("Ringbahn_1", "Ostkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_4", "Nordkreuz_To_OuterWye"}): ("Ringbahn_5", "Nordkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_5", "Nordkreuz_To_OuterWye"}): ("Ringbahn_5", "Nordkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_8_post", "Westkreuz_To_OuterWye"}): ("Ringbahn_9", "Westkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_9", "Westkreuz_To_OuterWye"}): ("Ringbahn_9", "Westkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_12", "Südkreuz_To_OuterWye"}): ("Ringbahn_13", "Südkreuz_Radial"),
+        frozenset({"Ringbahn_Seg_13", "Südkreuz_To_OuterWye"}): ("Ringbahn_13", "Südkreuz_Radial"),
+    }
+
+    def is_intended_turmbahnhof_crossing(c1: str, c2: str, ix: float, iy: float, dz: float) -> bool:
+        hub_pair = grade_sep_ringbahn_hubs.get(frozenset({c1, c2}))
+        if not hub_pair or dz < 6.0:
+            return False
+        ring_id, rad_id = hub_pair
+        st_ring = plan.stations.get(ring_id)
+        st_rad = plan.stations.get(rad_id)
+        if not st_ring or not st_rad:
+            return False
+        hub_radius = max(st_ring.platform_length_m, st_rad.platform_length_m) * 0.75 + 285.0
+        return (
+            math.hypot(ix - st_ring.x, iy - st_ring.y) <= hub_radius
+            and math.hypot(ix - st_rad.x, iy - st_rad.y) <= hub_radius
+        )
+
+    def _is_stacked_turmbahnhof_touch(n1: Optional[str], n2: Optional[str], dz: float) -> bool:
+        if dz < 6.0 or not n1 or not n2 or n1 == n2:
+            return False
+        s1 = plan.stations.get(n1)
+        s2 = plan.stations.get(n2)
+        return (
+            s1 is not None
+            and s2 is not None
+            and s1.turmbahnhof_group is not None
+            and s1.turmbahnhof_group == s2.turmbahnhof_group
+        )
 
     for i in range(len(polys)):
-        c1, p1 = polys[i]
+        c1, p1, nids1 = polys[i]
         for j in range(i + 1, len(polys)):
-            c2, p2 = polys[j]
-            # Ignore intentional Turmbahnhof grade-separated crossings inside Capital Core
-            if ("Ringbahn" in c1 and any(k in c2 for k in ("Ostkreuz", "Westkreuz", "Nordkreuz", "Südkreuz", "CapCenter", "Cap_", "Stadtbahn", "NS_Spine"))) or \
-               ("Ringbahn" in c2 and any(k in c1 for k in ("Ostkreuz", "Westkreuz", "Nordkreuz", "Südkreuz", "CapCenter", "Cap_", "Stadtbahn", "NS_Spine"))):
-                continue
+            c2, p2, nids2 = polys[j]
             for a_i in range(len(p1) - 1):
+                a, b = p1[a_i], p1[a_i + 1]
                 for b_i in range(len(p2) - 1):
-                    if p1[a_i] == p2[b_i] or p1[a_i] == p2[b_i + 1] or p1[a_i + 1] == p2[b_i] or p1[a_i + 1] == p2[b_i + 1]:
+                    c_, d = p2[b_i], p2[b_i + 1]
+                    dz_min = segment_intersection_min_dz(a, b, c_, d)
+                    if dz_min is None:
                         continue
-                    if seg_cross(p1[a_i], p1[a_i + 1], p2[b_i], p2[b_i + 1]):
-                        issues["crossings"].append(f"{c1} crosses {c2}")
+
+                    # Exempt shared macro nodes only on non-overlapping touches
+                    shared_node_pair = None
+                    coincident_nids = None
+                    for pa, na in ((a, nids1[a_i]), (b, nids1[a_i + 1])):
+                        for pc, nc in ((c_, nids2[b_i]), (d, nids2[b_i + 1])):
+                            if math.hypot(pa[0] - pc[0], pa[1] - pc[1]) <= 1e-6:
+                                if na is not None and na == nc:
+                                    shared_node_pair = na
+                                elif na is not None and nc is not None:
+                                    coincident_nids = (na, nc)
+
+                    denom = (b[0] - a[0]) * (d[1] - c_[1]) - (b[1] - a[1]) * (d[0] - c_[0])
+                    if abs(denom) <= 1e-6:
+                        use_x = max(abs(b[0] - a[0]), abs(d[0] - c_[0])) >= max(abs(b[1] - a[1]), abs(d[1] - c_[1]))
+                        r1 = sorted((a[0], b[0])) if use_x else sorted((a[1], b[1]))
+                        r2 = sorted((c_[0], d[0])) if use_x else sorted((c_[1], d[1]))
+                        overlap_len = min(r1[1], r2[1]) - max(r1[0], r2[0])
+                        if overlap_len <= 1e-6:
+                            if shared_node_pair is not None:
+                                continue
+                            if coincident_nids is not None and _is_stacked_turmbahnhof_touch(*coincident_nids, dz_min):
+                                continue
+                        if dz_min >= 6.0:
+                            continue
+                        issues["crossings"].append(f"{c1} overlaps {c2} (dz={dz_min:.2f}m)")
+                    else:
+                        if shared_node_pair is not None:
+                            continue
+                        if coincident_nids is not None and _is_stacked_turmbahnhof_touch(*coincident_nids, dz_min):
+                            continue
+                        t = max(0.0, min(1.0, ((c_[0] - a[0]) * (d[1] - c_[1]) - (c_[1] - a[1]) * (d[0] - c_[0])) / denom))
+                        ix = a[0] + t * (b[0] - a[0])
+                        iy = a[1] + t * (b[1] - a[1])
+                        if is_intended_turmbahnhof_crossing(c1, c2, ix, iy, dz_min):
+                            continue
+                        issues["crossings"].append(f"{c1} crosses {c2} (dz={dz_min:.2f}m)")
     return issues

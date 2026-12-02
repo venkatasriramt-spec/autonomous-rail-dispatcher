@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import sys
+import tempfile
 import time
 from typing import Dict, Any
 
@@ -160,16 +161,36 @@ def main() -> None:
     for k, srep in sp_res["slices"].items():
         print(f"    - Slice {k}: {srep['stations']} stns, {srep['edges']} edges, portals={srep['boundary_portals']}, comps={srep['components']}, dead=({srep['dead_out']},{srep['dead_in']})")
     for prep in sp_res["perturbations"]:
-        print(f"    - Perturb seed={prep['seed']}: closed={prep['closed_edges']}, TSR={prep['tsr_edges']}, 1-trk={prep['forced_single_track_spans']}, quad->dual={prep['degraded_quad_spans']}, reachable={prep['active_reachable_stations']}")
+        print(f"    - Perturb seed={prep['seed']}: closed={prep['closed_edges']}, TSR={prep['tsr_edges']}, 1-trk={prep['forced_single_track_spans']}, quad->dual={prep['degraded_quad_spans']}, reachable={prep['active_reachable_stations']}, valid={prep['base_valid']}")
+    if not sp_res["valid"]:
+        for err in sp_res["errors"]:
+            print(f"    [X] SLICE/PERTURB ERROR: {err}")
+        sys.exit(1)
 
-    # Write rail_network.json & network_geometry.json
+    # Generate geometry cache and stage both files atomically before replacing existing outputs
     net_path = os.path.join(out_dir, "rail_network.json")
     geom_path = os.path.join(out_dir, "network_geometry.json")
-    with open(net_path, "w", encoding="utf-8") as f:
-        json.dump(net, f)
     geom_cache = build_geometry_cache(net)
-    with open(geom_path, "w", encoding="utf-8") as f:
-        json.dump(geom_cache, f)
+
+    def _write_json_pair_atomic(pairs: list[tuple[str, Any]]) -> None:
+        staged: list[tuple[str, str]] = []
+        try:
+            for target_path, payload in pairs:
+                target_dir = os.path.dirname(os.path.abspath(target_path))
+                os.makedirs(target_dir, exist_ok=True)
+                fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=target_dir)
+                staged.append((tmp_path, target_path))
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(payload, f)
+            for tmp_path, target_path in staged:
+                os.replace(tmp_path, target_path)
+        except Exception:
+            for tmp_path, _ in staged:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            raise
+
+    _write_json_pair_atomic([(net_path, net), (geom_path, geom_cache)])
 
     print(f"[+] Wrote {net_path} ({os.path.getsize(net_path):,} bytes)")
     print(f"[+] Wrote {geom_path} ({os.path.getsize(geom_path):,} bytes)")
@@ -179,10 +200,12 @@ def main() -> None:
         os.makedirs(slices_dir, exist_ok=True)
         for preset_name in TRAIN_VAL_TEST_PRESETS:
             splits = generate_preset_splits(net, preset_name)
-            for split_name, sub_net in splits.items():
-                sp_path = os.path.join(slices_dir, f"{preset_name}_{split_name}.json")
-                with open(sp_path, "w", encoding="utf-8") as f:
-                    json.dump(sub_net, f)
+            slice_pairs = [
+                (os.path.join(slices_dir, f"{preset_name}_{split_name}.json"), sub_net)
+                for split_name, sub_net in splits.items()
+            ]
+            _write_json_pair_atomic(slice_pairs)
+            for sp_path, _ in slice_pairs:
                 print(f"[+] Exported slice {sp_path} ({os.path.getsize(sp_path):,} bytes)")
 
     print(f"[+] Total build & validation time: {time.time() - t0:.2f}s")

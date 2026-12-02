@@ -290,6 +290,10 @@ REGIONS: Dict[str, Dict[str, str]] = {
 }
 
 
+# Preset train/val/test regional partitions:
+# - `test` is a strictly held-out unseen-geography evaluation split (disjoint from `train` and `val`).
+# - `val` is intentionally an in-sample geography subset of `train` (used to validate unseen episode
+#   perturbation seeds, timetables, or hyperparameters on seen regions while keeping contiguous 5-region connectivity).
 TRAIN_VAL_TEST_PRESETS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "alpine_east_holdout": {
         "train": ("west_industrial", "north_maritime", "capital_metro"),
