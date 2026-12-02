@@ -104,15 +104,12 @@ tmp/
 temp/
 scratch/
 
-# Logs and simulation dumps / SUMO temporary configs
+# Logs and simulation dumps
 *.log
 *.dump
 *.out
-*.neteditcfg
-*.netc.cfg
 
-# Generated preview images & visualizations
-# (Generated on demand via scripts/plot_*.py: plot_network, plot_bilevel_hub, plot_station_layout, plot_crossover, plot_passing_loop, plot_terminal_pockets)
+# Generated preview images & visualizations (on-demand via scripts/plot_network.py)
 *.png
 *.jpg
 *.jpeg
@@ -120,9 +117,9 @@ scratch/
 *.pdf
 
 # ==============================================================================
-# NOTE ON XML FILES:
-# DO NOT ignore *.xml files!
-# The primary deliverable of this repository is the compiled SUMO railway track
-# infrastructure (network_data/*.xml), which is explicitly version-controlled.
+# NOTE ON NETWORK DATA DELIVERABLES:
+# DO NOT ignore network_data/*.json!
+# The compiled canonical railway infrastructure graph (rail_network.json,
+# network_geometry.json, and region slices) is version-controlled in network_data/.
 # ==============================================================================
 

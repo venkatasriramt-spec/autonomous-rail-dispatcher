@@ -1,206 +1,210 @@
-import xml.etree.ElementTree as ET
+#!/usr/bin/env python3
+"""
+plot_network.py
+High-resolution visual verification renderer for the Curated Dense National Rail Network.
+Reads canonical metadata from network_geometry.json (zero XML parsing or substring hacks),
+renders tunnels, bridges, rivers, regions, buffer stops, and includes zoomed inset panels
+for Capital Metro and Alpine Gotthard Pass.
+"""
+
+import json
+import os
+import time
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
-import os
-import json
-import time
+from mpl_toolkits.axes_grid1.inset_locator import inset_axes
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-NETWORK_DATA_DIR = os.path.join(SCRIPT_DIR, '..', 'network_data')
-EDG_FILE = os.path.join(NETWORK_DATA_DIR, 'dense_network.edg.xml')
-NOD_FILE = os.path.join(NETWORK_DATA_DIR, 'dense_network.nod.xml')
-JSON_FILE = os.path.join(NETWORK_DATA_DIR, 'railway_graph.json')
-OUTPUT_IMG = os.path.join(SCRIPT_DIR, 'current_network_preview.png')
+NETWORK_DATA_DIR = os.path.join(SCRIPT_DIR, "..", "network_data")
+GEOM_FILE = os.path.join(NETWORK_DATA_DIR, "network_geometry.json")
+OUTPUT_IMG = os.path.join(SCRIPT_DIR, "current_network_preview.png")
 
-t0 = time.time()
 
-# 1. Load authoritative graph metadata
-if not os.path.exists(JSON_FILE):
-    raise FileNotFoundError(f"Authoritative graph metadata not found at {JSON_FILE}")
+def _draw_lanes(ax, lanes, lw_scale: float = 1.0, show_details: bool = False) -> None:
+    buckets = {
+        "tunnel_casing": {"lines": [], "color": "#94a3b8", "lw": 2.6 * lw_scale, "ls": "--", "alpha": 0.55, "z": 1},
+        "bridge_casing": {"lines": [], "color": "#f8fafc", "lw": 3.0 * lw_scale, "ls": "-", "alpha": 0.35, "z": 2},
+        "yard": {"lines": [], "color": "#a3e635", "lw": 1.2 * lw_scale, "ls": "-", "alpha": 0.85, "z": 3},
+        "passing_loop": {"lines": [], "color": "#bef264", "lw": 1.6 * lw_scale, "ls": "-", "alpha": 0.95, "z": 5},
+        "branch": {"lines": [], "color": "#fbbf24", "lw": 1.2 * lw_scale, "ls": "-.", "alpha": 0.88, "z": 3},
+        "freight": {"lines": [], "color": "#fb923c", "lw": 1.4 * lw_scale, "ls": "-", "alpha": 0.85, "z": 3},
+        "commuter": {"lines": [], "color": "#e879f9", "lw": 1.3 * lw_scale, "ls": "-", "alpha": 0.88, "z": 4},
+        "regional": {"lines": [], "color": "#4ade80", "lw": 1.3 * lw_scale, "ls": "-", "alpha": 0.85, "z": 4},
+        "regional_fast": {"lines": [], "color": "#38bdf8", "lw": 1.3 * lw_scale, "ls": "-", "alpha": 0.85, "z": 4},
+        "high_speed": {"lines": [], "color": "#00f0ff", "lw": 1.9 * lw_scale, "ls": "-", "alpha": 0.95, "z": 5},
+        "high_speed_25kv": {"lines": [], "color": "#c084fc", "lw": 2.0 * lw_scale, "ls": "-", "alpha": 0.95, "z": 5},
+        "platform": {"lines": [], "color": "#facc15", "lw": 2.0 * lw_scale, "ls": "-", "alpha": 0.95, "z": 6},
+        "crossover": {"lines": [], "color": "#f59e0b", "lw": 1.7 * lw_scale, "ls": "-", "alpha": 0.95, "z": 6},
+        "pocket": {"lines": [], "color": "#f43f5e", "lw": 1.8 * lw_scale, "ls": "-", "alpha": 0.95, "z": 6},
+    }
 
-try:
-    with open(JSON_FILE, 'r', encoding='utf-8') as f:
-        meta = json.load(f)
-except Exception as e:
-    raise RuntimeError(f"Failed to read or parse authoritative metadata {JSON_FILE}: {e}")
+    for lane in lanes:
+        pts = [[p[0], p[1]] for p in lane["coordinates"]]
+        if len(pts) < 2:
+            continue
+        role = lane["role"]
+        tc = lane["track_class"]
+        struct = lane["structure"]
 
-stations_meta = meta.get('stations', [])
-if not stations_meta:
-    raise ValueError(f"No station metadata found in {JSON_FILE}; station layer cannot be rendered.")
+        if struct == "tunnel":
+            buckets["tunnel_casing"]["lines"].append(pts)
+        elif struct == "bridge":
+            buckets["bridge_casing"]["lines"].append(pts)
 
-num_stns = meta.get('num_stations', len(stations_meta))
-num_corrs = meta.get('num_corridors', len(meta.get('corridors', [])))
-
-# 2. Parse node coordinates and buffer stops for geometry lookup and rendering
-node_coords = {}
-buf_xs, buf_ys = [], []
-if os.path.exists(NOD_FILE):
-    for event, elem in ET.iterparse(NOD_FILE, events=('end',)):
-        if elem.tag == 'node':
-            nid = elem.get('id', '')
-            nx = float(elem.get('x', 0.0))
-            ny = float(elem.get('y', 0.0))
-            node_coords[nid] = (nx, ny)
-            if 'buf' in nid:
-                buf_xs.append(nx)
-                buf_ys.append(ny)
-            elem.clear()
-
-print(f"[*] Starting high-performance render for {num_stns} stations and {num_corrs} corridors...")
-fig, ax = plt.subplots(figsize=(24, 24), dpi=220)
-ax.set_facecolor('#060913')
-
-# 3. Group polyline segments by track category for batch LineCollection rendering
-category_lines = {
-    'hs': {'lines': [], 'color': '#00f0ff', 'lw': 1.6, 'alpha': 0.90, 'zorder': 4},
-    'thru': {'lines': [], 'color': '#38bdf8', 'lw': 1.8, 'alpha': 0.95, 'zorder': 4},
-    'plat': {'lines': [], 'color': '#facc15', 'lw': 1.8, 'alpha': 0.95, 'zorder': 4},
-    'crossover': {'lines': [], 'color': '#f59e0b', 'lw': 2.0, 'alpha': 1.0, 'zorder': 5},
-    'passing_loop': {'lines': [], 'color': '#a3e635', 'lw': 2.2, 'alpha': 1.0, 'zorder': 5},
-    'pocket': {'lines': [], 'color': '#f43f5e', 'lw': 2.2, 'alpha': 1.0, 'zorder': 5},
-    'commuter': {'lines': [], 'color': '#e879f9', 'lw': 1.2, 'alpha': 0.85, 'zorder': 3},
-    'regional': {'lines': [], 'color': '#4ade80', 'lw': 1.2, 'alpha': 0.80, 'zorder': 3},
-    'yard': {'lines': [], 'color': '#fb923c', 'lw': 1.3, 'alpha': 0.85, 'zorder': 2},
-    'spur': {'lines': [], 'color': '#a855f7', 'lw': 1.0, 'alpha': 0.75, 'zorder': 2},
-}
-
-print(f"[*] Stream parsing {os.path.basename(EDG_FILE)} ({os.path.getsize(EDG_FILE):,} bytes)...")
-edge_count = 0
-for event, elem in ET.iterparse(EDG_FILE, events=('end',)):
-    if elem.tag == 'edge':
-        eid = elem.get('id', '')
-        shape = elem.get('shape', '')
-        if shape:
-            pts = [list(map(float, p.split(',')[:2])) for p in shape.split()]
+        if role == "platform":
+            cat = "platform"
+        elif role == "yard":
+            cat = "yard"
+        elif role == "pocket":
+            cat = "pocket"
+        elif role == "crossover":
+            cat = "crossover"
+        elif role == "passing_loop":
+            cat = "passing_loop"
+        elif tc in ("branch", "freight_diesel"):
+            cat = "branch"
+        elif tc in buckets:
+            cat = tc
         else:
-            frm = elem.get('from', '')
-            to = elem.get('to', '')
-            if frm in node_coords and to in node_coords:
-                pts = [list(node_coords[frm]), list(node_coords[to])]
-            else:
-                pts = []
+            cat = "regional"
+        buckets[cat]["lines"].append(pts)
 
-        if len(pts) >= 2:
-            if 'pocket' in eid:
-                cat = 'pocket'
-            elif 'siding' in eid or 'lead' in eid:
-                cat = 'passing_loop'
-            elif 'xov' in eid:
-                cat = 'crossover'
-            elif 'fast' in eid or 'c1_' in eid or 'bypass' in eid:
-                cat = 'hs'
-            elif 'thru' in eid:
-                cat = 'thru'
-            elif 'plat' in eid:
-                cat = 'plat'
-            elif 'yard' in eid:
-                cat = 'yard'
-            elif 'commuter' in eid:
-                cat = 'commuter'
-            elif 'slow' in eid or any(k in eid for k in ['c2_', 'c3_', 'c4_', 'corridor_', 'mesh_']):
-                cat = 'regional'
-            else:
-                cat = 'spur'
-
-            category_lines[cat]['lines'].append(pts)
-            edge_count += 1
-        elem.clear()
-
-print(f"[*] Parsed {edge_count:,} track segments in {time.time() - t0:.1f}s. Adding hardware-accelerated LineCollections...")
-for cat_name, cat_data in category_lines.items():
-    if cat_data['lines']:
+    for bname, b in buckets.items():
+        if not b["lines"]:
+            continue
+        if not show_details and bname in ("crossover", "yard", "pocket") and lw_scale < 1.0:
+            pass
         lc = LineCollection(
-            cat_data['lines'],
-            colors=cat_data['color'],
-            linewidths=cat_data['lw'],
-            alpha=cat_data['alpha'],
-            zorder=cat_data['zorder']
+            b["lines"], colors=b["color"], linewidths=b["lw"],
+            linestyles=b["ls"], alpha=b["alpha"], zorder=b["z"],
         )
         ax.add_collection(lc)
 
-# 4. Render buffer stops
-if buf_xs:
-    ax.scatter(buf_xs, buf_ys, color='#e11d48', s=14, marker='s', edgecolor='#ffffff', linewidth=0.4, zorder=6)
 
-# 4. Plot hierarchical settlements from metadata
-megacity_xs, megacity_ys, megacity_labels = [], [], []
-regcity_xs, regcity_ys, regcity_labels = [], [], []
-town_xs, town_ys = [], []
-commuter_xs, commuter_ys = [], []
-yard_xs, yard_ys = [], []
+def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> None:
+    t0 = time.time()
+    with open(geom_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
 
-for s in stations_meta:
-    tier = s.get('tier', 'town')
-    x, y, name = s['x'], s['y'], s['name']
+    stations = data["stations"]
+    lanes = data["lanes"]
+    bufs = data.get("buffer_stops", [])
+    rivers = data.get("rivers", {})
 
-    if tier == 'megacity':
-        megacity_xs.append(x); megacity_ys.append(y); megacity_labels.append((x, y, name))
-    elif tier == 'regional_city':
-        regcity_xs.append(x); regcity_ys.append(y); regcity_labels.append((x, y, name))
-    elif tier == 'commuter_halt':
-        commuter_xs.append(x); commuter_ys.append(y)
-    elif tier == 'freight_yard':
-        yard_xs.append(x); yard_ys.append(y)
-    else:
-        town_xs.append(x); town_ys.append(y)
+    fig, ax = plt.subplots(figsize=(24, 22), dpi=220)
+    ax.set_facecolor("#060913")
 
-if commuter_xs:
-    ax.scatter(commuter_xs, commuter_ys, color='#e879f9', s=12, alpha=0.85, zorder=5)
-if town_xs:
-    ax.scatter(town_xs, town_ys, color='#facc15', s=16, alpha=0.90, zorder=5)
-if yard_xs:
-    ax.scatter(yard_xs, yard_ys, color='#fb923c', s=35, marker='D', edgecolor='#ffffff', linewidth=0.7, zorder=6)
+    # Rivers background
+    for rname, rpts in rivers.items():
+        rxs = [p[0] for p in rpts]
+        rys = [p[1] for p in rpts]
+        ax.plot(rxs, rys, color="#0ea5e9", linewidth=4.5, alpha=0.22, zorder=0)
 
-if regcity_xs:
-    ax.scatter(regcity_xs, regcity_ys, color='#38bdf8', s=65, edgecolor='#ffffff', linewidth=1.1, zorder=6)
-    # Label top regional cities, prioritizing major interchanges and Ringkreuz hubs
-    priority_labels = [l for l in regcity_labels if any(k in l[2] for k in ["Ringkreuz", "Interchange", "Crossroads", "Gateway", "Grand"])]
-    other_labels = [l for l in regcity_labels if l not in priority_labels]
-    for x, y, name in (priority_labels + other_labels)[:40]:
-        ax.text(x, y + 2000, name, color='#e0f2fe', fontsize=7.0, fontweight='bold', ha='center', va='bottom', zorder=7,
-                bbox=dict(boxstyle='round,pad=0.2', facecolor='#0369a1', edgecolor='#38bdf8', alpha=0.85))
+    _draw_lanes(ax, lanes, lw_scale=1.0, show_details=True)
 
-if megacity_xs:
-    ax.scatter(megacity_xs, megacity_ys, color='#f43f5e', s=140, edgecolor='#ffffff', linewidth=1.6, zorder=7)
-    for x, y, name in megacity_labels:
-        ax.text(x, y + 2800, name, color='#ffffff', fontsize=8.5, fontweight='bold', ha='center', va='bottom', zorder=8,
-                bbox=dict(boxstyle='round,pad=0.25', facecolor='#be123c', edgecolor='#ffffff', alpha=0.92))
+    # Buffer stops
+    if bufs:
+        ax.scatter(
+            [b["x"] for b in bufs], [b["y"] for b in bufs],
+            color="#e11d48", s=16, marker="s", edgecolor="#ffffff", linewidth=0.4, zorder=7,
+        )
 
-print(f"[*] Visualized: {len(megacity_xs)} Megacities, {len(regcity_xs)} Regional Cities, {len(town_xs)} Towns, {len(commuter_xs)} S-Bahn Halts, {len(yard_xs)} Freight Yards.")
+    # Stations by tier
+    by_tier = {"megacity": [], "regional_city": [], "town": [], "commuter_halt": [], "freight_yard": []}
+    for s in stations:
+        by_tier.setdefault(s["tier"], []).append(s)
 
-# 5. Legend
-legend_elements = [
-    Line2D([0], [0], color='#00f0ff', lw=2.5, label='High-Speed Express Trunk (300 km/h, Continuous 4-Track)'),
-    Line2D([0], [0], color='#4ade80', lw=2, label='Regional Mainlines & Country Mesh (120-160 km/h)'),
-    Line2D([0], [0], color='#e879f9', lw=2, label='Metropolitan S-Bahn Commuter Radial Rings (100 km/h)'),
-    Line2D([0], [0], color='#38bdf8', lw=2.5, label='Station Express Through-Tracks (300/120 km/h)'),
-    Line2D([0], [0], color='#facc15', lw=2.5, label='Station Passenger Platforms & Stopping Loops (50 km/h)'),
-    Line2D([0], [0], color='#fb923c', lw=2, label='Classification Yards, Stabling & Logistics Bowls (20 km/h)'),
-    Line2D([0], [0], color='#f59e0b', lw=3, label='Universal Crossover Interlockings (160/80 km/h)'),
-    Line2D([0], [0], color='#a3e635', lw=3, label='Freight Passing Loops (Überholgleis, 60 km/h)'),
-    Line2D([0], [0], color='#f43f5e', lw=3, label='Terminal Turn-Around Pocket Tracks (50 km/h)'),
-    Line2D([0], [0], marker='s', color='w', markerfacecolor='#e11d48', markersize=7, label='Dead-End Buffer Stops (Kopfmachen)', linestyle='None'),
-    Line2D([0], [0], marker='o', color='w', markerfacecolor='#f43f5e', markersize=10, label=f'Tier 1: Megacity Hubs ({len(megacity_xs)} stations)', linestyle='None'),
-    Line2D([0], [0], marker='o', color='w', markerfacecolor='#38bdf8', markersize=7, label=f'Tier 2: Regional Cities ({len(regcity_xs)} stations)', linestyle='None'),
-    Line2D([0], [0], marker='o', color='w', markerfacecolor='#facc15', markersize=5, label=f'Tier 3: Regional Towns ({len(town_xs)} stations)', linestyle='None'),
-    Line2D([0], [0], marker='o', color='w', markerfacecolor='#e879f9', markersize=4, label=f'Tier 4: S-Bahn Halts ({len(commuter_xs)} stations)', linestyle='None'),
-    Line2D([0], [0], marker='D', color='w', markerfacecolor='#fb923c', markersize=6, label=f'Tier 5: Freight Hump Yards ({len(yard_xs)} yards)', linestyle='None'),
-]
+    if by_tier["commuter_halt"]:
+        ax.scatter([s["x"] for s in by_tier["commuter_halt"]], [s["y"] for s in by_tier["commuter_halt"]],
+                   color="#e879f9", s=18, alpha=0.9, zorder=7)
+    if by_tier["town"]:
+        ax.scatter([s["x"] for s in by_tier["town"]], [s["y"] for s in by_tier["town"]],
+                   color="#facc15", s=24, alpha=0.92, zorder=7)
+    if by_tier["freight_yard"]:
+        ax.scatter([s["x"] for s in by_tier["freight_yard"]], [s["y"] for s in by_tier["freight_yard"]],
+                   color="#fb923c", s=65, marker="D", edgecolor="#ffffff", linewidth=0.8, zorder=8)
+        for s in by_tier["freight_yard"]:
+            ax.text(s["x"], s["y"] - 1800, s["id"], color="#fed7aa", fontsize=6.5, fontweight="bold",
+                    ha="center", va="top", zorder=9)
+    if by_tier["regional_city"]:
+        ax.scatter([s["x"] for s in by_tier["regional_city"]], [s["y"] for s in by_tier["regional_city"]],
+                   color="#38bdf8", s=70, edgecolor="#ffffff", linewidth=1.0, zorder=8)
+    if by_tier["megacity"]:
+        ax.scatter([s["x"] for s in by_tier["megacity"]], [s["y"] for s in by_tier["megacity"]],
+                   color="#f43f5e", s=150, edgecolor="#ffffff", linewidth=1.6, zorder=9)
+        for s in by_tier["megacity"]:
+            ax.text(s["x"], s["y"] + 2300, s["name"], color="#ffffff", fontsize=8.0, fontweight="bold",
+                    ha="center", va="bottom", zorder=10,
+                    bbox=dict(boxstyle="round,pad=0.2", facecolor="#9f1239", edgecolor="#fda4af", alpha=0.9))
 
-ax.legend(handles=legend_elements, loc='upper left', facecolor='#0b1120', edgecolor='#334155',
-          labelcolor='#f1f5f9', fontsize=8.5, framealpha=0.94)
+    # Region labels
+    region_anchors = {
+        "ALPINE HIGHLANDS\n(Held-Out Test)": (-72000, 88000),
+        "NORTH MARITIME": (5000, 84000),
+        "WEST INDUSTRIAL": (-82000, 5000),
+        "CAPITAL METRO": (-8000, 14500),
+        "SOUTH-EAST DELTA\n(25kV Border East)": (72000, 34000),
+    }
+    for label, (rx, ry) in region_anchors.items():
+        ax.text(rx, ry, label, color="#64748b", fontsize=11, fontweight="bold", ha="center", alpha=0.7, zorder=2)
 
-title_text = f'Procedural Country-Scale Railway Infrastructure [{num_stns} Stations | {num_corrs} Corridors]\n' \
-             f'[Continuous 4-Track Mainlines | S-Bahn Radial Mesh | Universal Crossovers | Dead-End Reversal Pockets]'
-ax.set_title(title_text, color='#f8fafc', fontsize=16, fontweight='bold', pad=18)
-ax.set_aspect('equal', 'box')
-ax.autoscale()
-ax.grid(True, color='#1e293b', linestyle='--', alpha=0.45)
-ax.tick_params(colors='#64748b', labelsize=8)
-for spine in ax.spines.values():
-    spine.set_color('#334155')
+    # Zoom Inset 1: Capital Central & Ringbahn
+    ax_cap = inset_axes(ax, width="24%", height="24%", loc="lower left", borderpad=2.2)
+    ax_cap.set_facecolor("#090f1e")
+    _draw_lanes(ax_cap, lanes, lw_scale=0.85, show_details=True)
+    ax_cap.set_xlim(-34000, 22000)
+    ax_cap.set_ylim(-27000, 20000)
+    ax_cap.set_aspect("equal")
+    ax_cap.set_title("Zoom: Capital Metro Turmbahnhöfe & Ringbahn", color="#f8fafc", fontsize=9, fontweight="bold")
+    ax_cap.tick_params(colors="#475569", labelsize=6)
+    for sp in ax_cap.spines.values():
+        sp.set_color("#38bdf8")
 
-plt.tight_layout()
-plt.savefig(OUTPUT_IMG, facecolor='#060913', edgecolor='none')
-print(f'[+] Successfully rendered national 500-station network in {time.time() - t0:.1f}s to: {OUTPUT_IMG}')
+    # Zoom Inset 2: Alpine Gotthard Base Tunnel vs Single-Track Panorama Pass
+    ax_alp = inset_axes(ax, width="24%", height="24%", loc="upper right", borderpad=2.2)
+    ax_alp.set_facecolor("#090f1e")
+    _draw_lanes(ax_alp, lanes, lw_scale=0.95, show_details=True)
+    ax_alp.set_xlim(-82000, -48000)
+    ax_alp.set_ylim(38000, 76000)
+    ax_alp.set_aspect("equal")
+    ax_alp.set_title("Zoom: Gotthard Base Tunnel & Panorama Passing Loops", color="#f8fafc", fontsize=9, fontweight="bold")
+    ax_alp.tick_params(colors="#475569", labelsize=6)
+    for sp in ax_alp.spines.values():
+        sp.set_color("#00f0ff")
+
+    legend_elements = [
+        Line2D([0], [0], color="#00f0ff", lw=2.5, label="High-Speed Trunk (300 km/h, 15kV AC, ETCS L2)"),
+        Line2D([0], [0], color="#c084fc", lw=2.5, label="International High-Speed Border (300 km/h, 25kV AC)"),
+        Line2D([0], [0], color="#38bdf8", lw=2.0, label="Regional Fast / Quad Slow Lines (160 km/h)"),
+        Line2D([0], [0], color="#4ade80", lw=2.0, label="Regional Mainlines & Alpine Panorama Pass (120 km/h)"),
+        Line2D([0], [0], color="#e879f9", lw=2.0, label="S-Bahn & Ringbahn Commuter Lines (100 km/h)"),
+        Line2D([0], [0], color="#fb923c", lw=2.0, label="GAR Heavy Freight Corridors (100 km/h, 12,000 t)"),
+        Line2D([0], [0], color="#fbbf24", lw=2.0, ls="-.", label="Non-Electrified Diesel Branches & Ore Spurs"),
+        Line2D([0], [0], color="#bef264", lw=2.5, label="Single-Track Passing Loops (Ausweichstellen)"),
+        Line2D([0], [0], color="#facc15", lw=2.5, label="Flat Station Platforms (0% grade)"),
+        Line2D([0], [0], color="#94a3b8", lw=2.5, ls="--", label="Tunnels (Gotthard Base Tunnel / Subsurface)"),
+        Line2D([0], [0], color="#f8fafc", lw=3.0, alpha=0.5, label="Flyover Bridges & River Viaducts"),
+    ]
+    ax.legend(handles=legend_elements, loc="upper left", facecolor="#0b1120", edgecolor="#334155",
+              labelcolor="#f1f5f9", fontsize=8.5, framealpha=0.94)
+
+    ax.set_title(
+        f"Curated Dense National Rail Infrastructure [{data['num_stations']} Stations | {data['num_junctions']} Flying Wyes | {data['num_edges']:,} Directed Edges]\n"
+        f"[5-Region Subgraph Slicing | Grade-Separated Flyovers | Single-Track Passing Loops | 15kV/25kV/Diesel]",
+        color="#f8fafc", fontsize=15, fontweight="bold", pad=16,
+    )
+    ax.set_aspect("equal", "box")
+    ax.autoscale()
+    ax.grid(True, color="#1e293b", linestyle="--", alpha=0.4)
+    ax.tick_params(colors="#64748b", labelsize=8)
+    for sp in ax.spines.values():
+        sp.set_color("#334155")
+
+    plt.tight_layout()
+    plt.savefig(out_img, facecolor="#060913", edgecolor="none")
+    print(f"[+] Rendered preview in {time.time() - t0:.2f}s to {out_img}")
+
+
+if __name__ == "__main__":
+    render_preview()
