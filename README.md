@@ -185,8 +185,6 @@ While the railway network graph is entirely synthetic and fictional, its schedul
 ```bash
 git clone https://github.com/venkatasriramt-spec/autonomous-rail-dispatcher.git
 cd autonomous-rail-dispatcher
-pip install -r requirements.txt
-cd frontend && npm install && cd ..
 ```
 
 ---
@@ -208,16 +206,19 @@ python tracks/scripts/build_network.py --export-slices
 ```bash
 python tracks/scripts/validate_network.py         # Full physics, crossing, slice & perturbation validation
 python -m unittest tracks/scripts/test_tracks.py -v
+pip install -r tracks/requirements.txt            # Needed only for optional matplotlib/numpy preview plotting
 python tracks/scripts/plot_network.py             # High-resolution 2D national network preview
-python -m http.server 8000 --directory tracks     # Interactive HTML5 Canvas viewer at /network_viewer.html
+python -m http.server 8000 --bind 127.0.0.1 --directory tracks  # Interactive HTML5 Canvas viewer at /network_viewer.html
 ```
 
 ---
 
 ### B. Legacy SUMO v1 Simulation, Dispatcher & Web Stack Workflow
-> **Prerequisite (Not Yet Migrated from SUMO v1):** The downstream `trains/`, `dispatcher/`, `backend/`, and `frontend/` directories have not yet been migrated to consume `tracks/network_data/rail_network.json`. `tracks/scripts/build_network.py` no longer generates `tracks/network_data/dense_network.net.xml` or `dense_network.add.xml`, and no automatic JSON-to-SUMO converter is included in `tracks/`. To run Steps 3–9 below, you must have Eclipse SUMO installed (`sumo`, `netconvert`, `duarouter` on `PATH`), restore the matching legacy v1 `dense_network.net.xml` and `dense_network.add.xml` files from pre-v2 Git commit `fbb8349` into `tracks/network_data/` (required directly by `trains/sumo_config/train_simulation.sumocfg`, `dispatcher/`, and `backend/`, since `TRACKS_DIR` is only checked by `trains/scripts/`), and install `frontend/` dependencies for Step 9:
+> **Prerequisite (Not Yet Migrated from SUMO v1):** The downstream `trains/`, `dispatcher/`, `backend/`, and `frontend/` directories have not yet been migrated to consume `tracks/network_data/rail_network.json`. `tracks/scripts/build_network.py` no longer generates `tracks/network_data/dense_network.net.xml` or `dense_network.add.xml`, and no automatic JSON-to-SUMO converter is included in `tracks/`. To run Steps 3–9 below, install the shared monorepo Python/Node dependencies, have Eclipse SUMO installed (`sumo`, `netconvert`, `duarouter` on `PATH`), and restore the matching legacy v1 `dense_network.net.xml` and `dense_network.add.xml` files from pre-v2 Git commit `fbb8349` into `tracks/network_data/` (required directly by `trains/sumo_config/train_simulation.sumocfg`, `dispatcher/`, and `backend/`, since `TRACKS_DIR` is only checked by `trains/scripts/`):
 >
 > ```bash
+> pip install -r requirements.txt
+> cd frontend && npm install && cd ..
 > git show fbb8349:tracks/network_data/dense_network.net.xml > tracks/network_data/dense_network.net.xml
 > git show fbb8349:tracks/network_data/dense_network.add.xml > tracks/network_data/dense_network.add.xml
 > ```

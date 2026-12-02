@@ -22,11 +22,16 @@ from rail_engine import (
     PerturbationConfig,
     apply_procedural_perturbations,
     segment_intersection_min_dz,
+    shared_edge_interior_min_dz,
 )
 
 
 _GEOM_EPS = 1e-9
 _seg_intersection_min_dz = segment_intersection_min_dz
+_EXPECTED_MULTI_COMPONENT_SPLITS = {
+    "alpine_east_holdout:test",
+    "coastal_industrial_split:test",
+}
 
 
 def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[str, Any]:
@@ -48,8 +53,12 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
         rev = e.get("reverse_edge_id")
         if not rev or rev not in edges:
             errors.append(f"Edge {eid} missing valid reverse_edge_id")
+        elif rev == eid:
+            errors.append(f"Edge {eid} has self-referential reverse_edge_id")
         elif edges[rev].get("reverse_edge_id") != eid:
             errors.append(f"Edge {eid} reverse symmetry broken")
+        elif edges[rev]["from_node"] != e["to_node"] or edges[rev]["to_node"] != e["from_node"]:
+            errors.append(f"Edge {eid} reverse endpoints mismatch with {rev}")
         if e["length_m"] <= 0.5:
             errors.append(f"Edge {eid} too short ({e['length_m']}m)")
 
@@ -82,8 +91,18 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
             if tr["turn_angle_deg"] > 20.0:
                 errors.append(f"Sharp non-reversal kink {tr['turn_angle_deg']} deg at {nid}: {f}->{t}")
 
-    dead_out = [eid for eid, e in edges.items() if e.get("routable", True) and out_deg[eid] == 0]
-    dead_in = [eid for eid, e in edges.items() if e.get("routable", True) and in_deg[eid] == 0]
+    dead_out = [
+        eid for eid, e in edges.items()
+        if e.get("routable", True)
+        and e.get("boundary_portal_role") != "external_sink"
+        and out_deg[eid] == 0
+    ]
+    dead_in = [
+        eid for eid, e in edges.items()
+        if e.get("routable", True)
+        and e.get("boundary_portal_role") != "external_source"
+        and in_deg[eid] == 0
+    ]
     unexpected_routable = [
         eid for eid, e in edges.items()
         if not e.get("routable", True) and (out_deg[eid] > 0 or in_deg[eid] > 0)
@@ -119,8 +138,8 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
             max_grade = g
         if g > 2.55:
             errors.append(f"Edge {eid} exceeds 2.55% grade ({g:.2f}%)")
-        if e["role"] in ("platform", "yard") and abs(e["grade_pct"]) > 0.05:
-            bad_station_grades.append((eid, e["grade_pct"]))
+        if e["role"] in ("platform", "yard") and abs(e["max_segment_grade_pct"]) > 0.05:
+            bad_station_grades.append((eid, e["max_segment_grade_pct"]))
         if e["track_class"] in ("high_speed", "high_speed_25kv") and e["role"] in ("fast", "mainline", "thru"):
             # Validate static alignment speed (ignore intentional procedural TSR reductions when tsr_restricted/closed)
             geom_mps = min(e.get("design_speed_mps", e["max_speed_mps"]), e.get("curve_speed_mps", e["max_speed_mps"]))
@@ -139,16 +158,22 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
     # 5. Reachability across all stations (full diesel/hybrid + electrified-only)
     stn_ids = {s["id"] for s in stations}
     seed_edge = None
+    first_routable_station_edge = None
     for s in stations:
         cand = list(s.get("platform_edge_ids") or ()) + list(s.get("yard_edge_ids") or ())
         for eid in cand:
-            if eid in edges and edges[eid].get("routable", True) and edges[eid]["electrification"] != "none":
-                seed_edge = eid
-                break
+            if eid in edges and edges[eid].get("routable", True):
+                if first_routable_station_edge is None:
+                    first_routable_station_edge = eid
+                if edges[eid]["electrification"] != "none":
+                    seed_edge = eid
+                    break
         if seed_edge:
             break
+    if not seed_edge:
+        seed_edge = first_routable_station_edge
     if not seed_edge and edges:
-        seed_edge = next(iter(edges.keys()))
+        seed_edge = next((eid for eid, e in edges.items() if e.get("routable", True)), next(iter(edges.keys())))
 
     def _bfs_stations(graph):
         if not seed_edge:
@@ -209,21 +234,10 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
                     break
                 if y1b < y2a - _GEOM_EPS or y2b < y1a - _GEOM_EPS:
                     continue
-                if u1 in (u2, v2) or v1 in (u2, v2):
-                    continue
-                # Check all segment pairs between the two edges
-                pair_crossed = False
-                pair_min_dz = float("inf")
-                for a_i in range(len(p1) - 1):
-                    a, b = p1[a_i], p1[a_i + 1]
-                    for b_i in range(len(p2) - 1):
-                        c, d = p2[b_i], p2[b_i + 1]
-                        dz = _seg_intersection_min_dz(a, b, c, d)
-                        if dz is not None:
-                            pair_crossed = True
-                            if dz < pair_min_dz:
-                                pair_min_dz = dz
-                if pair_crossed:
+                shared_nids = {u1, v1} & {u2, v2}
+                shared_pts_2d = [(nodes[nid]["x"], nodes[nid]["y"]) for nid in shared_nids]
+                pair_min_dz = shared_edge_interior_min_dz(p1, p2, shared_pts_2d)
+                if pair_min_dz is not None:
                     if pair_min_dz < 6.0:
                         flat_crossings.append((id1, id2, round(pair_min_dz, 2)))
                     else:
@@ -269,17 +283,32 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
             for tr in sub["transitions"]:
                 out_deg[tr["from_edge"]] += 1
                 in_deg[tr["to_edge"]] += 1
-            dead_o = [eid for eid, e in sub["edges"].items() if e.get("routable", True) and out_deg[eid] == 0]
-            dead_i = [eid for eid, e in sub["edges"].items() if e.get("routable", True) and in_deg[eid] == 0]
+            dead_o = [
+                eid for eid, e in sub["edges"].items()
+                if e.get("routable", True)
+                and e.get("boundary_portal_role") != "external_sink"
+                and out_deg[eid] == 0
+            ]
+            dead_i = [
+                eid for eid, e in sub["edges"].items()
+                if e.get("routable", True)
+                and e.get("boundary_portal_role") != "external_source"
+                and in_deg[eid] == 0
+            ]
             slice_key = f"{preset_name}:{split_name}"
             if dead_o or dead_i:
                 sp_errors.append(f"Slice {slice_key} has dead edges: dead_out={len(dead_o)}, dead_in={len(dead_i)}")
+            comp_sizes = [len(c) for c in sub["station_components"]]
+            if sub["stations"] and len(comp_sizes) != 1 and slice_key not in _EXPECTED_MULTI_COMPONENT_SPLITS:
+                sp_errors.append(
+                    f"Slice {slice_key} unexpectedly fragmented into {len(comp_sizes)} station components: {comp_sizes}"
+                )
             slice_reports[slice_key] = {
                 "regions": list(regs),
                 "stations": len(sub["stations"]),
                 "edges": len(sub["edges"]),
                 "boundary_portals": len(sub["boundary_portals"]),
-                "components": [len(c) for c in sub["station_components"]],
+                "components": comp_sizes,
                 "dead_out": len(dead_o),
                 "dead_in": len(dead_i),
             }

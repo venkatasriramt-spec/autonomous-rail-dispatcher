@@ -31,6 +31,7 @@ from .geometry import (
     solve_vertical_profile,
     seg_intersect_2d,
     segment_intersection_min_dz,
+    shared_edge_interior_min_dz,
 )
 from .national_map import (
     StationSpec,
@@ -76,6 +77,7 @@ __all__ = [
     "solve_vertical_profile",
     "seg_intersect_2d",
     "segment_intersection_min_dz",
+    "shared_edge_interior_min_dz",
     "StationSpec",
     "WyeLegSpec",
     "JunctionSpec",

@@ -43,6 +43,27 @@ def slice_network_by_regions(
     kept_edge_ids: Set[str] = set()
     boundary_nodes: Dict[str, Dict[str, Any]] = {}
     boundary_portals_meta: List[Dict[str, Any]] = []
+    meta_by_node: Dict[str, Dict[str, Any]] = {}
+
+    def _register_boundary_node(ext_nid: str, attached_nid: str) -> None:
+        if ext_nid in boundary_nodes:
+            return
+        bn = copy.deepcopy(all_nodes[ext_nid])
+        bn["original_type"] = bn["type"]
+        bn["type"] = "boundary_portal"
+        bn["remote_region_id"] = bn["region_id"]
+        bn["region_id"] = all_nodes[attached_nid]["region_id"]
+        boundary_nodes[ext_nid] = bn
+        meta = {
+            "node_id": ext_nid,
+            "attached_region": all_nodes[attached_nid]["region_id"],
+            "remote_region": all_nodes[ext_nid]["region_id"],
+            "x": bn["x"],
+            "y": bn["y"],
+            "z": bn["z"],
+        }
+        boundary_portals_meta.append(meta)
+        meta_by_node[ext_nid] = meta
 
     for eid, e in all_edges.items():
         u, v = e["from_node"], e["to_node"]
@@ -56,21 +77,14 @@ def slice_network_by_regions(
             rev = e.get("reverse_edge_id")
             if rev and rev in all_edges:
                 kept_edge_ids.add(rev)
-            if v not in boundary_nodes:
-                bn = copy.deepcopy(all_nodes[v])
-                bn["original_type"] = bn["type"]
-                bn["type"] = "boundary_portal"
-                bn["remote_region_id"] = bn["region_id"]
-                bn["region_id"] = all_nodes[u]["region_id"]
-                boundary_nodes[v] = bn
-                boundary_portals_meta.append({
-                    "node_id": v,
-                    "attached_region": all_nodes[u]["region_id"],
-                    "remote_region": all_nodes[v]["region_id"],
-                    "x": bn["x"],
-                    "y": bn["y"],
-                    "z": bn["z"],
-                })
+            _register_boundary_node(v, u)
+        elif not u_in and v_in:
+            # Keep incoming unidirectional cut edge if it has no matching reverse edge
+            kept_edge_ids.add(eid)
+            rev = e.get("reverse_edge_id")
+            if rev and rev in all_edges:
+                kept_edge_ids.add(rev)
+            _register_boundary_node(u, v)
 
     # Build sliced nodes and edges dicts in canonical network order
     sliced_nodes: Dict[str, Dict[str, Any]] = {
@@ -86,7 +100,7 @@ def slice_network_by_regions(
         if eid in kept_edge_ids
     }
 
-    # 3. Filter transitions inside kept_edge_ids and add portal reversals at boundary_portals
+    # 3. Filter transitions inside kept_edge_ids and add portal reversals / external one-way markers
     sliced_transitions: List[Dict[str, Any]] = []
     seen_tr: Set[Tuple[str, str, str]] = set()
     for tr in net["transitions"]:
@@ -96,11 +110,19 @@ def slice_network_by_regions(
                 seen_tr.add(key)
                 sliced_transitions.append(copy.deepcopy(tr))
 
+    in_by_boundary: Dict[str, List[str]] = defaultdict(list)
+    out_by_boundary: Dict[str, List[str]] = defaultdict(list)
+    for eid, e in sliced_edges.items():
+        if not e.get("routable", True):
+            continue
+        if e["to_node"] in boundary_nodes:
+            in_by_boundary[e["to_node"]].append(eid)
+        if e["from_node"] in boundary_nodes:
+            out_by_boundary[e["from_node"]].append(eid)
+
     for bn_id in boundary_nodes:
-        in_edges = [
-            eid for eid, e in sliced_edges.items()
-            if e["to_node"] == bn_id and e.get("routable", True)
-        ]
+        meta = meta_by_node[bn_id]
+        in_edges = in_by_boundary.get(bn_id, ())
         for ie in in_edges:
             rev = sliced_edges[ie].get("reverse_edge_id")
             if (
@@ -121,6 +143,21 @@ def slice_network_by_regions(
                         "turn_angle_deg": 180.0,
                         "conflict_group": None,
                     })
+            else:
+                sliced_edges[ie]["boundary_portal_role"] = "external_sink"
+                meta.setdefault("external_sinks", []).append(ie)
+
+        out_edges = out_by_boundary.get(bn_id, ())
+        for oe in out_edges:
+            rev = sliced_edges[oe].get("reverse_edge_id")
+            if not (
+                rev
+                and rev in sliced_edges
+                and sliced_edges[rev]["to_node"] == bn_id
+                and sliced_edges[rev].get("routable", True)
+            ):
+                sliced_edges[oe]["boundary_portal_role"] = "external_source"
+                meta.setdefault("external_sources", []).append(oe)
 
     # 4. Filter switches, signals, blocks, stations, junctions, corridors
     sliced_switches = [
@@ -136,10 +173,42 @@ def slice_network_by_regions(
         and sg["approach_edge_id"] in kept_edge_ids
         and sg["protected_edge_id"] in kept_edge_ids
     ]
-    sliced_blocks = [
-        copy.deepcopy(b) for b in net["blocks"]
-        if all(eid in kept_edge_ids for eid in b["edge_ids"])
-    ]
+    sliced_blocks: List[Dict[str, Any]] = []
+    clipped_indices: List[int] = []
+    for b in net["blocks"]:
+        eids = b["edge_ids"]
+        if all(eid in kept_edge_ids for eid in eids):
+            sliced_blocks.append(copy.deepcopy(b))
+            continue
+        runs: List[List[str]] = []
+        cur_run: List[str] = []
+        for eid in eids:
+            if eid in kept_edge_ids:
+                cur_run.append(eid)
+            elif cur_run:
+                runs.append(cur_run)
+                cur_run = []
+        if cur_run:
+            runs.append(cur_run)
+        for r_i, sub_edges in enumerate(runs):
+            sub_b = copy.deepcopy(b)
+            if r_i > 0:
+                sub_b["id"] = f"{b['id']}_seg{r_i}"
+            sub_b["edge_ids"] = sub_edges
+            sub_b["from_node"] = sliced_edges[sub_edges[0]]["from_node"]
+            sub_b["to_node"] = sliced_edges[sub_edges[-1]]["to_node"]
+            sub_b["reverse_block_edges"] = [sliced_edges[x]["reverse_edge_id"] for x in reversed(sub_edges)]
+            sub_b["length_m"] = round(sum(sliced_edges[x]["length_m"] for x in sub_edges), 2)
+            sub_b["max_speed_mps"] = min(sliced_edges[x]["max_speed_mps"] for x in sub_edges)
+            clipped_indices.append(len(sliced_blocks))
+            sliced_blocks.append(sub_b)
+
+    if clipped_indices:
+        sliced_block_by_edges = {tuple(b["edge_ids"]): b for b in sliced_blocks}
+        for idx in clipped_indices:
+            cb = sliced_blocks[idx]
+            rev_b = sliced_block_by_edges.get(tuple(cb["reverse_block_edges"]))
+            cb["reverse_block_id"] = rev_b["id"] if rev_b is not None else None
 
     # Stations: keep stations whose nodes exist in core_nodes
     sliced_stations = [
@@ -176,6 +245,8 @@ def slice_network_by_regions(
                 if eid in sliced_edges:
                     stn_edges_by_id[sid].append(eid)
     for eid, e in sliced_edges.items():
+        if not e.get("routable", True):
+            continue
         sid = e.get("station_id")
         if sid in kept_stn_ids:
             stn_edges_by_id[sid].append(eid)
@@ -229,30 +300,21 @@ def slice_network_by_regions(
     comp_by_scc: Dict[int, Set[str]] = defaultdict(set)
     for sid, eids in stn_edges_by_id.items():
         for eid in eids:
-            if eid in scc_id_of_edge:
+            if eid in scc_id_of_edge and sliced_edges[eid].get("routable", True):
                 comp_by_scc[scc_id_of_edge[eid]].add(sid)
 
-    uf_parent = {sid: sid for sid in kept_stn_ids}
-
-    def _find(x: str) -> str:
-        while uf_parent[x] != x:
-            uf_parent[x] = uf_parent[uf_parent[x]]
-            x = uf_parent[x]
-        return x
-
-    for sids in comp_by_scc.values():
-        if len(sids) > 1:
-            it = iter(sids)
-            r0 = _find(next(it))
-            for sid in it:
-                r1 = _find(sid)
-                if r1 != r0:
-                    uf_parent[r1] = r0
-
-    grouped: Dict[str, List[str]] = defaultdict(list)
-    for sid in sorted(kept_stn_ids):
-        grouped[_find(sid)].append(sid)
-    components: List[List[str]] = sorted(grouped.values(), key=lambda c: c[0])
+    unique_sccs = {frozenset(sids) for sids in comp_by_scc.values() if sids}
+    maximal_sccs = [
+        s for s in unique_sccs
+        if not any(s < other for other in unique_sccs)
+    ]
+    represented_stns: Set[str] = set()
+    for s in maximal_sccs:
+        represented_stns.update(s)
+    components: List[List[str]] = sorted(
+        [sorted(s) for s in maximal_sccs] + [[sid] for sid in sorted(kept_stn_ids - represented_stns)],
+        key=tuple,
+    )
 
     xs = [n["x"] for n in sliced_nodes.values()] or [0.0]
     ys = [n["y"] for n in sliced_nodes.values()] or [0.0]

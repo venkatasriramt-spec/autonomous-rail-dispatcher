@@ -42,33 +42,59 @@ class PerturbationReport:
     reverted_for_connectivity: int = 0
 
 
-def _bfs_stations_count(edges: Dict[str, Any], adj: Dict[str, List[str]], start_edge: str) -> Tuple[int, Set[str]]:
+def _bfs_stations_count(
+    edges: Dict[str, Any],
+    adj: Dict[str, List[str]],
+    start_edge: str,
+    disabled_edges: Optional[Set[str]] = None,
+) -> Tuple[int, Set[str]]:
+    disabled = disabled_edges or set()
+    if start_edge in disabled or start_edge not in edges:
+        return 0, set()
     seen = {start_edge}
     q = deque([start_edge])
     while q:
         u = q.popleft()
         for v in adj.get(u, []):
-            if v not in seen:
+            if v not in disabled and v not in seen:
                 seen.add(v)
                 q.append(v)
     reached = {edges[e]["station_id"] for e in seen if edges[e].get("station_id")}
     return len(reached), reached
 
 
-def _pick_start_edge(net: Dict[str, Any], disabled_edges: Set[str]) -> Optional[str]:
+def _pick_start_edge(
+    net: Dict[str, Any],
+    disabled_edges: Set[str],
+    station_id: Optional[str] = None,
+) -> Optional[str]:
     edges = net["edges"]
     for st in net["stations"]:
+        if station_id is not None and st["id"] != station_id:
+            continue
         for eid in st.get("platform_edge_ids", []) + st.get("yard_edge_ids", []):
             if eid in edges and eid not in disabled_edges and edges[eid].get("routable", True):
                 return eid
     return None
 
 
-def _reachable_station_counts_both(net: Dict[str, Any], disabled_edges: Set[str]) -> Tuple[int, int]:
-    edges = net["edges"]
-    start_edge = _pick_start_edge(net, disabled_edges)
+def _reachable_station_sets_both(
+    net: Dict[str, Any],
+    fwd_adj: Dict[str, List[str]],
+    rev_adj: Dict[str, List[str]],
+    disabled_edges: Set[str],
+    anchor_station_id: Optional[str] = None,
+) -> Tuple[Set[str], Set[str]]:
+    start_edge = _pick_start_edge(net, disabled_edges, station_id=anchor_station_id)
     if not start_edge:
-        return 0, 0
+        return set(), set()
+    edges = net["edges"]
+    _, fwd_stns = _bfs_stations_count(edges, fwd_adj, start_edge, disabled_edges)
+    _, rev_stns = _bfs_stations_count(edges, rev_adj, start_edge, disabled_edges)
+    return fwd_stns, rev_stns
+
+
+def _reachable_station_counts_both(net: Dict[str, Any], disabled_edges: Set[str]) -> Tuple[int, int]:
     fwd_adj: Dict[str, List[str]] = defaultdict(list)
     rev_adj: Dict[str, List[str]] = defaultdict(list)
     for tr in net["transitions"]:
@@ -76,9 +102,8 @@ def _reachable_station_counts_both(net: Dict[str, Any], disabled_edges: Set[str]
         if f not in disabled_edges and t not in disabled_edges:
             fwd_adj[f].append(t)
             rev_adj[t].append(f)
-    fwd_cnt, _ = _bfs_stations_count(edges, fwd_adj, start_edge)
-    rev_cnt, _ = _bfs_stations_count(edges, rev_adj, start_edge)
-    return fwd_cnt, rev_cnt
+    fwd_stns, rev_stns = _reachable_station_sets_both(net, fwd_adj, rev_adj, disabled_edges)
+    return len(fwd_stns), len(rev_stns)
 
 
 def _reachable_station_count(net: Dict[str, Any], disabled_edges: Set[str]) -> Tuple[int, Set[str]]:
@@ -91,7 +116,7 @@ def _reachable_station_count(net: Dict[str, Any], disabled_edges: Set[str]) -> T
         f, t = tr["from_edge"], tr["to_edge"]
         if f not in disabled_edges and t not in disabled_edges:
             adj[f].append(t)
-    return _bfs_stations_count(edges, adj, start_edge)
+    return _bfs_stations_count(edges, adj, start_edge, disabled_edges)
 
 
 def apply_procedural_perturbations(
@@ -109,7 +134,18 @@ def apply_procedural_perturbations(
 
     edges = net["edges"]
     disabled: Set[str] = set()
-    base_fwd, base_rev = _reachable_station_counts_both(net, disabled)
+    base_fwd_adj: Dict[str, List[str]] = defaultdict(list)
+    base_rev_adj: Dict[str, List[str]] = defaultdict(list)
+    for tr in net["transitions"]:
+        f, t = tr["from_edge"], tr["to_edge"]
+        base_fwd_adj[f].append(t)
+        base_rev_adj[t].append(f)
+
+    anchor_edge = _pick_start_edge(net, disabled)
+    anchor_station_id = edges[anchor_edge].get("station_id") if anchor_edge else None
+    base_fwd_stns, base_rev_stns = _reachable_station_sets_both(
+        net, base_fwd_adj, base_rev_adj, disabled, anchor_station_id=anchor_station_id
+    )
 
     # Group corridor mainline edges by (corridor_id, role)
     corr_role_groups: Dict[Tuple[str, str], List[str]] = defaultdict(list)
@@ -135,8 +171,10 @@ def apply_procedural_perturbations(
                     to_disable.add(rev)
 
             if cfg.ensure_station_connectivity:
-                fwd_cnt, rev_cnt = _reachable_station_counts_both(net, disabled | to_disable)
-                if fwd_cnt < base_fwd or rev_cnt < base_rev:
+                fwd_stns, rev_stns = _reachable_station_sets_both(
+                    net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
+                )
+                if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
                     report.reverted_for_connectivity += 1
                     continue
             disabled |= to_disable
@@ -162,8 +200,10 @@ def apply_procedural_perturbations(
                     to_disable.add(rev)
 
             if cfg.ensure_station_connectivity:
-                fwd_cnt, rev_cnt = _reachable_station_counts_both(net, disabled | to_disable)
-                if fwd_cnt < base_fwd or rev_cnt < base_rev:
+                fwd_stns, rev_stns = _reachable_station_sets_both(
+                    net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
+                )
+                if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
                     report.reverted_for_connectivity += 1
                     continue
             disabled |= to_disable
@@ -186,8 +226,10 @@ def apply_procedural_perturbations(
             if rng.random() < cfg.platform_outage_prob:
                 to_disable = set(by_pid[pid])
                 if cfg.ensure_station_connectivity:
-                    fwd_cnt, rev_cnt = _reachable_station_counts_both(net, disabled | to_disable)
-                    if fwd_cnt < base_fwd or rev_cnt < base_rev:
+                    fwd_stns, rev_stns = _reachable_station_sets_both(
+                        net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
+                    )
+                    if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
                         report.reverted_for_connectivity += 1
                         continue
                 disabled |= to_disable
@@ -222,6 +264,17 @@ def apply_procedural_perturbations(
                     edges[rev]["max_speed_mps"] = tsr_spd
                     edges[rev]["operational_status"] = "tsr_restricted"
                     report.tsr_edges[rev] = tsr_spd
+
+    if report.tsr_edges:
+        for tr in net.get("transitions", []):
+            te = tr["to_edge"]
+            if te in report.tsr_edges and tr.get("max_speed_mps", 0.0) > 0.0:
+                tr["max_speed_mps"] = min(tr["max_speed_mps"], edges[te]["max_speed_mps"])
+        for blk in net.get("blocks", []):
+            if any(eid in report.tsr_edges for eid in blk["edge_ids"]):
+                blk["max_speed_mps"] = min(
+                    edges[eid]["max_speed_mps"] for eid in blk["edge_ids"] if eid in edges
+                )
 
     net["perturbation_report"] = {
         "seed": report.seed,

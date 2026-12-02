@@ -43,6 +43,7 @@ from .geometry import (
     generate_quintic_turnout_offset,
     solve_vertical_profile,
     segment_intersection_min_dz,
+    shared_edge_interior_min_dz,
 )
 from .national_map import (
     NationalMacroPlan,
@@ -201,7 +202,7 @@ class MicroNetworkBuilder:
         corridor_id: Optional[str] = None,
     ) -> str:
         if nid in self.nodes:
-            return nid
+            raise ValueError(f"Duplicate node id: {nid}")
         self.nodes[nid] = {
             "id": nid,
             "x": round(pos[0], 3),
@@ -267,6 +268,13 @@ class MicroNetworkBuilder:
         pv = (self.nodes[v]["x"], self.nodes[v]["y"], self.nodes[v]["z"])
         clean_pts = [pu] + list(pts[1:-1]) + [pv] if len(pts) >= 2 else [pu, pv]
 
+        fw_geom: List[List[float]] = (
+            [[pu[0], pu[1], pu[2]]]
+            + [[round(p[0], 3), round(p[1], 3), round(p[2], 3)] for p in clean_pts[1:-1]]
+            + [[pv[0], pv[1], pv[2]]]
+        )
+        bw_geom: List[List[float]] = [list(pt) for pt in reversed(fw_geom)]
+
         dists = compute_polyline_lengths(clean_pts)
         length_m = round(max(1.0, dists[-1]), 3)
         min_r = compute_min_radius(clean_pts)
@@ -279,10 +287,10 @@ class MicroNetworkBuilder:
         dz = pv[2] - pu[2]
         grade_pct = round((dz / length_m) * 100.0, 3)
         max_seg_grade = 0.0
-        for i in range(len(clean_pts) - 1):
-            ds = math.hypot(clean_pts[i + 1][0] - clean_pts[i][0], clean_pts[i + 1][1] - clean_pts[i][1])
-            if ds > 1.0:
-                sg = abs(clean_pts[i + 1][2] - clean_pts[i][2]) / ds * 100.0
+        for i in range(len(fw_geom) - 1):
+            ds = math.hypot(fw_geom[i + 1][0] - fw_geom[i][0], fw_geom[i + 1][1] - fw_geom[i][1])
+            if ds > 1e-6:
+                sg = abs(fw_geom[i + 1][2] - fw_geom[i][2]) / ds * 100.0
                 if sg > max_seg_grade:
                     max_seg_grade = sg
         if max_seg_grade > 2.55:
@@ -293,15 +301,10 @@ class MicroNetworkBuilder:
         struct = structure_override if structure_override else self._classify_structure(clean_pts)
         elec = override_elec if override_elec is not None else profile.electrification
 
-        fw_geom: List[List[float]] = (
-            [[pu[0], pu[1], pu[2]]]
-            + [[round(p[0], 2), round(p[1], 2), round(p[2], 2)] for p in clean_pts[1:-1]]
-            + [[pv[0], pv[1], pv[2]]]
-        )
-        bw_geom: List[List[float]] = [list(pt) for pt in reversed(fw_geom)]
-
         efw_id = f"{base_id}_fw"
         ebw_id = f"{base_id}_bw"
+        if efw_id in self.edges or ebw_id in self.edges:
+            raise ValueError(f"Duplicate edge id pair: {efw_id}, {ebw_id}")
         common = {
             "track_class": profile.name,
             "role": role,
@@ -610,7 +613,7 @@ class MicroNetworkBuilder:
                 core_specs.append((f"yard_{k+1}", "yard", round(start_off + k * spread, 3), "yard", base_elec))
         elif stn.thru_tracks == 2:
             thru_prof = TRACK_PROFILES[stn.thru_profile]
-            thru_elec = "dual_15_25kV" if base_elec == "dual_15_25kV" else (thru_prof.electrification if base_elec != "none" else "none")
+            thru_elec = base_elec
             core_specs.append(("thru_R", "thru", -2.35, thru_prof.name, thru_elec))
             core_specs.append(("thru_L", "thru", +2.35, thru_prof.name, thru_elec))
             # Flanking platforms alternating Right / Left
@@ -783,10 +786,8 @@ class MicroNetworkBuilder:
         """
         Builds a conflict-free algorithmic switch ladder connecting `portal_offsets` at the
         station throat to every parallel core track in `core_nodes`.
-        Convention:
-          `s` measures longitudinal distance inward from the outermost portal anchor toward `half_len`!
-          Wait: even simpler — let `x(s_out)` be longitudinal coordinate along `dir_sign * u` measured
-          OUTWARD from `half_len` (`0` = core platform end, `L_throat` = portal boundary).
+        Longitudinal `s_out` increases outward from the platform core end (`0`) along
+        `dir_sign * u` to the throat home signals and outer portal boundary (`s_portal`).
         """
         def pt_at(s_out: float, lat_off: float) -> Point3D:
             along = dir_sign * (half_len + s_out)
@@ -830,7 +831,14 @@ class MicroNetworkBuilder:
                         core_edge_by_off[off] = (bw_id, fw_id)
                     break
 
+        linked_core_offsets: set[float] = set()
+
         def link_to_core(edge_pair_to_core: Tuple[str, str], core_off: float, ttype: str = "through") -> None:
+            if core_off in linked_core_offsets:
+                raise ValueError(
+                    f"Duplicate link_to_core registration at station {stn.id} ({end_name}) for core_off={core_off}"
+                )
+            linked_core_offsets.add(core_off)
             fw_to_core, bw_from_core = edge_pair_to_core
             # Note: edge_pair_to_core is oriented (outer -> core)!
             cnid = core_nodes[core_off]
@@ -843,7 +851,7 @@ class MicroNetworkBuilder:
             )
 
         # Helper: build a smooth S-curve edge pair from (s1, lat1) -> (s2, lat2)
-        def s_curve_pts(s1: float, lat1: float, s2: float, lat2: float, samples: int = 16) -> List[Point3D]:
+        def s_curve_pts(s1: float, lat1: float, s2: float, lat2: float, samples: int = 12) -> List[Point3D]:
             res: List[Point3D] = []
             for k in range(samples + 1):
                 t = k / float(samples)
@@ -857,6 +865,7 @@ class MicroNetworkBuilder:
         s_home = s_fan_len + s_xov_len
         portal_nodes: Dict[float, str] = {}
         inner_nodes: Dict[float, str] = {}
+        inner_edges: Dict[float, Tuple[str, str]] = {}
 
         for lat in base_offs:
             portal_off = round(dir_sign * lat, 3)
@@ -874,7 +883,7 @@ class MicroNetworkBuilder:
                 approach_prof, "approach", stn.region_id, nominal_dir=nom_dir,
                 override_elec=elec, structure_override="at_grade", station_id=stn.id,
             )
-            inner_nodes[f"edge_{lat:+.2f}"] = (efw, ebw)  # oriented portal -> home
+            inner_edges[lat] = (efw, ebw)  # oriented portal -> home
 
         # 2. Throat Crossover Zone [s_home -> s_fan_len]
         # Produces fan_entry_nodes[lat] + fan_entry_edges[lat] (oriented inward toward station!)
@@ -892,7 +901,7 @@ class MicroNetworkBuilder:
                 approach_prof, "approach", stn.region_id, nominal_dir="bidi",
                 override_elec=elec, structure_override="at_grade", station_id=stn.id,
             )
-            app_fw, app_bw = inner_nodes[f"edge_{lat:+.2f}"]
+            app_fw, app_bw = inner_edges[lat]
             self._add_transition(inner_nodes[lat], app_fw, efw, "through")
             self._add_transition(inner_nodes[lat], ebw, app_bw, "through")
             self._register_signal(
@@ -904,12 +913,8 @@ class MicroNetworkBuilder:
 
         elif num_portal_tracks == 2:
             l_neg, l_pos = base_offs[0], base_offs[1]
-            # Paired universal crossover between l_neg and l_pos inside [s_fan_start, s_home]
-            # Layout: s_home -> sw1 (s_home-20) -> sw2 (s_home-100) -> sw3 (s_fan_start+80) -> sw4 (s_fan_start+10) -> s_fan_start
-            sA = s_home - 15.0
-            sB = sA - 80.0
-            sC = sB - 20.0
-            sD = sC - 80.0  # >= s_fan_start if s_xov_len >= 210? Wait s_xov_len=190 -> sA=s_home-10, sB=sA-80, sC=sB-10, sD=sC-80 -> s_fan_start+10!
+            # Paired universal crossover between l_neg and l_pos inside [s_fan_start, s_home] (s_xov_len=190m):
+            # s_home -> sA (-10m) -> sB (-90m) -> sC (-100m) -> sD (-180m) -> s_fan_start (-190m)
             sA = s_home - 10.0
             sB = sA - 80.0
             sC = sB - 10.0
@@ -937,8 +942,8 @@ class MicroNetworkBuilder:
             x2 = self._add_edge_pair(f"{stn.id}_{end_name}_txov2", nL_C, nR_D, s_curve_pts(sC, l_pos, sD, l_neg), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=xov_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
             # Home signals
-            appR_fw, appR_bw = inner_nodes[f"edge_{l_neg:+.2f}"]
-            appL_fw, appL_bw = inner_nodes[f"edge_{l_pos:+.2f}"]
+            appR_fw, appR_bw = inner_edges[l_neg]
+            appL_fw, appL_bw = inner_edges[l_pos]
             self._add_transition(inner_nodes[l_neg], appR_fw, r1[0], "through")
             self._add_transition(inner_nodes[l_neg], r1[1], appR_bw, "through")
             self._add_transition(inner_nodes[l_pos], appL_fw, l1[0], "through")
@@ -1023,41 +1028,47 @@ class MicroNetworkBuilder:
 
             # Home signals
             for lat_k, first_e in ((o_sR, e_sR0), (o_fR, e_fR0), (o_fL, e_fL0), (o_sL, e_sL0)):
-                app_fw, app_bw = inner_nodes[f"edge_{lat_k:+.2f}"]
+                app_fw, app_bw = inner_edges[lat_k]
                 self._add_transition(inner_nodes[lat_k], app_fw, first_e[0], "through")
                 self._add_transition(inner_nodes[lat_k], first_e[1], app_bw, "through")
                 self._register_signal(f"{inner_nodes[lat_k]}_home", inner_nodes[lat_k], app_fw, first_e[0], stn.region_id, "home_entry", approach_prof.signal_system)
 
-            # Transitions at switches
+            # Transitions & switch registrations at 4-track throat crossovers
             self._add_transition(n_sR_0, e_sR0[0], e_sR1[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_sR_0, e_sR0[0], x_sf_R[0], "switch_diverging", 22.22, cg_throat)
             self._add_transition(n_sR_0, e_sR1[1], e_sR0[1], "switch_merge", conflict_group=cg_throat)
             self._add_transition(n_sR_0, x_sf_R[1], e_sR0[1], "switch_merge", 22.22, cg_throat)
+            self._register_switch(f"{n_sR_0}_sw", n_sR_0, stn.region_id, e_sR0[0], e_sR1[0], x_sf_R[0], "throat_turnout", station_id=stn.id)
 
             self._add_transition(n_sL_0, e_sL0[0], e_sL1[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_sL_0, e_sL0[0], x_sf_L[0], "switch_diverging", 22.22, cg_throat)
             self._add_transition(n_sL_0, e_sL1[1], e_sL0[1], "switch_merge", conflict_group=cg_throat)
             self._add_transition(n_sL_0, x_sf_L[1], e_sL0[1], "switch_merge", 22.22, cg_throat)
+            self._register_switch(f"{n_sL_0}_sw", n_sL_0, stn.region_id, e_sL0[0], e_sL1[0], x_sf_L[0], "throat_turnout", station_id=stn.id)
 
             self._add_transition(n_fR_0, e_fR0[0], e_fR1[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fR_0, x_sf_R[0], e_fR1[0], "switch_merge", 22.22, cg_throat)
             self._add_transition(n_fR_0, e_fR1[1], e_fR0[1], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fR_0, e_fR1[1], x_sf_R[1], "switch_diverging", 22.22, cg_throat)
+            self._register_switch(f"{n_fR_0}_sw", n_fR_0, stn.region_id, e_fR1[1], e_fR0[1], x_sf_R[1], "throat_turnout", station_id=stn.id)
 
             self._add_transition(n_fL_0, e_fL0[0], e_fL1[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fL_0, x_sf_L[0], e_fL1[0], "switch_merge", 22.22, cg_throat)
             self._add_transition(n_fL_0, e_fL1[1], e_fL0[1], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fL_0, e_fL1[1], x_sf_L[1], "switch_diverging", 22.22, cg_throat)
+            self._register_switch(f"{n_fL_0}_sw", n_fL_0, stn.region_id, e_fL1[1], e_fL0[1], x_sf_L[1], "throat_turnout", station_id=stn.id)
 
             self._add_transition(n_fR_1, e_fR1[0], e_fR2[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fR_1, e_fR1[0], x_ff[0], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_fR_1, e_fR2[1], e_fR1[1], "switch_merge", conflict_group=cg_throat)
             self._add_transition(n_fR_1, x_ff[1], e_fR1[1], "switch_merge", xov_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fR_1}_sw", n_fR_1, stn.region_id, e_fR1[0], e_fR2[0], x_ff[0], xov_spec.name, station_id=stn.id)
 
             self._add_transition(n_fL_1, e_fL1[0], e_fL2[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fL_1, x_ff[0], e_fL2[0], "switch_merge", xov_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_fL_1, e_fL2[1], e_fL1[1], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fL_1, e_fL2[1], x_ff[1], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fL_1}_sw", n_fL_1, stn.region_id, e_fL2[1], e_fL1[1], x_ff[1], xov_spec.name, station_id=stn.id)
 
             fan_entry_nodes[o_sR] = n_sR_FE
             fan_entry_nodes[o_fR] = n_fR_FE
@@ -1172,18 +1183,26 @@ class MicroNetworkBuilder:
                 self._add_transition(fan_entry_nodes[0.0], fe_e[0], e_l[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
                 self._add_transition(fan_entry_nodes[0.0], e_r[1], fe_e[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
                 self._add_transition(fan_entry_nodes[0.0], e_l[1], fe_e[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+                self._register_switch(
+                    f"{fan_entry_nodes[0.0]}_sw", fan_entry_nodes[0.0], stn.region_id,
+                    fe_e[0], e_r[0], e_l[0], turnout_spec.name, station_id=stn.id,
+                )
                 build_side_ladder("R", n_r, e_r, s_split, r_root_lat, right_targets, "bidi")
                 build_side_ladder("L", n_l, e_l, s_split, l_root_lat, left_targets, "bidi")
 
         elif num_portal_tracks == 2:
+            if len(core_offs) < 2:
+                raise ValueError(
+                    f"Station {stn.id} ({end_name}) requires at least 2 core tracks for a 2-track portal, "
+                    f"got {len(core_offs)}"
+                )
             l_neg, l_pos = base_offs[0], base_offs[1]
-            # Handle odd/single core edge case cleanly
             right_targets = [o for o in core_offs if o <= 0.0]
             left_targets = [o for o in core_offs if o > 0.0]
             if not right_targets:
-                right_targets = [core_offs[0]]
-            if not left_targets:
-                left_targets = [core_offs[-1]]
+                right_targets = [left_targets.pop(0)]
+            elif not left_targets:
+                left_targets = [right_targets.pop()]
             nom_R = "fw" if dir_sign < 0 else "bw"
             nom_L = "bw" if dir_sign < 0 else "fw"
             build_side_ladder("R", fan_entry_nodes[l_neg], fan_entry_edges[l_neg], s_fan_start, l_neg, right_targets, nom_R)
@@ -1214,10 +1233,15 @@ class MicroNetworkBuilder:
                 # Inner pair (-2.35, +2.35) feeds inner platforms [-2.75, +2.75]; outer pair (-7.5, +7.5) feeds outer ladders!
                 neg_all = sorted([o for o in core_offs if o <= 0.0], reverse=True)
                 pos_all = sorted([o for o in core_offs if o > 0.0])
+                if len(neg_all) < 2 or len(pos_all) < 2:
+                    raise ValueError(
+                        f"Station {stn.id} ({end_name}) requires at least 2 core tracks per side for a 4-track portal "
+                        f"(got neg={len(neg_all)}, pos={len(pos_all)})"
+                    )
                 build_side_ladder("fR", fan_entry_nodes[o_fR], fan_entry_edges[o_fR], s_fan_start, o_fR, neg_all[:1], nom_R)
-                build_side_ladder("sR", fan_entry_nodes[o_sR], fan_entry_edges[o_sR], s_fan_start, o_sR, neg_all[1:] if len(neg_all) > 1 else neg_all[:1], nom_R)
+                build_side_ladder("sR", fan_entry_nodes[o_sR], fan_entry_edges[o_sR], s_fan_start, o_sR, neg_all[1:], nom_R)
                 build_side_ladder("fL", fan_entry_nodes[o_fL], fan_entry_edges[o_fL], s_fan_start, o_fL, pos_all[:1], nom_L)
-                build_side_ladder("sL", fan_entry_nodes[o_sL], fan_entry_edges[o_sL], s_fan_start, o_sL, pos_all[1:] if len(pos_all) > 1 else pos_all[:1], nom_L)
+                build_side_ladder("sL", fan_entry_nodes[o_sL], fan_entry_edges[o_sL], s_fan_start, o_sL, pos_all[1:], nom_L)
 
         return PortalAnchor(
             ref_id=f"{stn.id}:{end_name}",
@@ -1412,7 +1436,7 @@ class MicroNetworkBuilder:
             nid_fly = leg_stem_in_nodes[(leg_name, off)]
             if not junc.grade_separated:
                 return nid_fly, (self.nodes[nid_fly]["x"], self.nodes[nid_fly]["y"])
-            nid_tr = leg_trunk_nodes.get((leg_name, off), f"{nid_fly}__TRUNK_PREVIEW")
+            nid_tr = leg_trunk_nodes.get((leg_name, off), f"{junc.id}_{leg_name}_T_{off:+.2f}".replace(".", "_"))
             u_out = leg_out_vecs[leg_name]
             return nid_tr, (self.nodes[nid_fly]["x"] - u_out[0] * trunk_stagger_m, self.nodes[nid_fly]["y"] - u_out[1] * trunk_stagger_m)
 
@@ -1441,27 +1465,57 @@ class MicroNetworkBuilder:
             ys1 = [p[1] for p in cand]
             x1a, x1b = min(xs1), max(xs1)
             y1a, y1b = min(ys1), max(ys1)
+            end_pts_1 = {(round(cand[0][0], 3), round(cand[0][1], 3)), (round(cand[-1][0], 3), round(cand[-1][1], 3))}
             for prev_src, prev_dst, prev_pts in placed_chords:
-                if src_id in (prev_src, prev_dst) or dst_id in (prev_src, prev_dst):
-                    continue
                 xs2 = [p[0] for p in prev_pts]
                 ys2 = [p[1] for p in prev_pts]
-                if max(xs2) < x1a or min(xs2) > x1b or max(ys2) < y1a or min(ys2) > y1b:
+                if max(xs2) < x1a - 0.5 or min(xs2) > x1b + 0.5 or max(ys2) < y1a - 0.5 or min(ys2) > y1b + 0.5:
                     continue
-                for i in range(len(cand) - 1):
-                    a, b = cand[i], cand[i + 1]
-                    for j in range(len(prev_pts) - 1):
-                        c, d = prev_pts[j], prev_pts[j + 1]
-                        dz = segment_intersection_min_dz(a, b, c, d)
-                        if dz is not None and dz < min_dz:
-                            return True
+                shared_pts: List[Point2D] = []
+                if src_id in (prev_src, prev_dst) or dst_id in (prev_src, prev_dst):
+                    end_pts_2 = {
+                        (round(prev_pts[0][0], 3), round(prev_pts[0][1], 3)),
+                        (round(prev_pts[-1][0], 3), round(prev_pts[-1][1], 3)),
+                    }
+                    shared_pts = list(end_pts_1 & end_pts_2)
+                    if not shared_pts:
+                        if src_id in (prev_src, prev_dst) and src_id in self.nodes:
+                            shared_pts.append((self.nodes[src_id]["x"], self.nodes[src_id]["y"]))
+                        if dst_id in (prev_src, prev_dst) and dst_id in self.nodes:
+                            shared_pts.append((self.nodes[dst_id]["x"], self.nodes[dst_id]["y"]))
+                dz = shared_edge_interior_min_dz(cand, prev_pts, shared_pts)
+                if dz is not None and dz < min_dz:
+                    return True
             return False
+
+        def _arc_lead(p0: Point2D, v0: Vec2D, length_m: float, turn_deg: float, samples: int = 8) -> Tuple[List[Point2D], Vec2D]:
+            alpha = math.radians(turn_deg)
+            if abs(alpha) < 1e-6 or length_m < 1e-3:
+                p_end = (p0[0] + v0[0] * length_m, p0[1] + v0[1] * length_m)
+                pts = [(p0[0] + v0[0] * length_m * (k / float(samples)), p0[1] + v0[1] * length_m * (k / float(samples))) for k in range(samples + 1)]
+                return pts, v0
+            r_abs = length_m / abs(alpha)
+            sign = 1.0 if alpha > 0 else -1.0
+            cx = p0[0] + (-sign * v0[1]) * r_abs
+            cy = p0[1] + (sign * v0[0]) * r_abs
+            ang0 = math.atan2(p0[1] - cy, p0[0] - cx)
+            pts = [
+                (
+                    cx + r_abs * math.cos(ang0 + sign * abs(alpha) * (k / float(samples))),
+                    cy + r_abs * math.sin(ang0 + sign * abs(alpha) * (k / float(samples))),
+                )
+                for k in range(samples + 1)
+            ]
+            ca, sa = math.cos(alpha), math.sin(alpha)
+            v_end = normalize_vec(v0[0] * ca - v0[1] * sa, v0[0] * sa + v0[1] * ca)
+            return pts, v_end
 
         def make_chord_3d(
             pt_src: Point2D, v_src_in: Vec2D, pt_dst: Point2D, v_dst_out: Vec2D,
             base_z: float, h_peak: float, ramp_m: float, straight_lead_m: float = 300.0,
+            src_flare_deg: float = 0.0, dst_flare_deg: float = 0.0,
         ) -> Optional[List[Point3D]]:
-            """Builds an at-grade or flyover/dive-under chord with straight throat lead and <=2.45% ramp."""
+            """Builds an at-grade or flyover/dive-under chord with diverging turnout lead and <=2.45% ramp."""
             if abs(h_peak) < 0.01:
                 c2d = generate_tangent_spline(pt_src, v_src_in, pt_dst, v_dst_out, step_m=35.0)
                 return [(round(x, 3), round(y, 3), round(base_z, 3)) for x, y in c2d]
@@ -1475,20 +1529,22 @@ class MicroNetworkBuilder:
                 return (u - 0.05) / 0.9
 
             chord_d = math.hypot(pt_dst[0] - pt_src[0], pt_dst[1] - pt_src[1])
-            lead = min(straight_lead_m, chord_d * 0.38)
-            p_a = (pt_src[0] + v_src_in[0] * lead, pt_src[1] + v_src_in[1] * lead)
-            p_b = (pt_dst[0] - v_dst_out[0] * lead, pt_dst[1] - v_dst_out[1] * lead)
-            mid_2d = generate_tangent_spline(p_a, v_src_in, p_b, v_dst_out, step_m=30.0)
+            flare_len = min(max(120.0, straight_lead_m * 0.45), chord_d * 0.22)
+            start_pts, v_a = _arc_lead(pt_src, v_src_in, flare_len, src_flare_deg, samples=8)
+            p_a = start_pts[-1]
+            # Landing arc ending at pt_dst along v_dst_out traced backward from (pt_dst, -v_dst_out)
+            rev_end_pts, rev_vb = _arc_lead(pt_dst, (-v_dst_out[0], -v_dst_out[1]), flare_len, -dst_flare_deg, samples=8)
+            end_pts = list(reversed(rev_end_pts))
+            p_b = end_pts[0]
+            v_b = (-rev_vb[0], -rev_vb[1])
+            mid_2d = generate_tangent_spline(p_a, v_a, p_b, v_b, step_m=30.0)
 
-            full_2d: List[Point2D] = []
-            n_lead = 12
-            for k in range(n_lead):
-                u = k / float(n_lead)
-                full_2d.append((pt_src[0] + v_src_in[0] * lead * u, pt_src[1] + v_src_in[1] * lead * u))
-            full_2d.extend(mid_2d)
-            for k in range(1, n_lead + 1):
-                u = k / float(n_lead)
-                full_2d.append((p_b[0] + v_dst_out[0] * lead * u, p_b[1] + v_dst_out[1] * lead * u))
+            raw_2d: List[Point2D] = list(start_pts[:-1]) + list(mid_2d) + list(end_pts[1:])
+            full_2d: List[Point2D] = [raw_2d[0]]
+            for p in raw_2d[1:-1]:
+                if math.hypot(p[0] - full_2d[-1][0], p[1] - full_2d[-1][1]) >= 2.0:
+                    full_2d.append(p)
+            full_2d.append(raw_2d[-1])
 
             cum = [0.0]
             for idx in range(len(full_2d) - 1):
@@ -1508,6 +1564,10 @@ class MicroNetworkBuilder:
                 else:
                     z = base_z + h_peak
                 pts_3d.append((round(x, 3), round(y, 3), round(z, 3)))
+            for idx in range(len(pts_3d) - 1):
+                ds_r = math.hypot(pts_3d[idx + 1][0] - pts_3d[idx][0], pts_3d[idx + 1][1] - pts_3d[idx][1])
+                if ds_r > 1e-6 and abs(pts_3d[idx + 1][2] - pts_3d[idx][2]) / ds_r * 100.0 > 2.50:
+                    return None
             return pts_3d
 
         def select_chord_tier_and_geom(
@@ -1528,6 +1588,20 @@ class MicroNetworkBuilder:
             pt_f_src = (self.nodes[fly_src]["x"], self.nodes[fly_src]["y"])
             pt_f_dst = (self.nodes[fly_dst]["x"], self.nodes[fly_dst]["y"])
 
+            dx_f, dy_f = pt_f_dst[0] - pt_f_src[0], pt_f_dst[1] - pt_f_src[1]
+            side_src = 1.0 if (v_src_in[0] * dy_f - v_src_in[1] * dx_f) >= 0.0 else -1.0
+            side_dst = 1.0 if (v_dst_out[0] * dy_f - v_dst_out[1] * dx_f) >= 0.0 else -1.0
+            flare_candidates = [
+                (2.5 * side_src, -2.5 * side_dst),
+                (-2.5 * side_src, 2.5 * side_dst),
+                (5.0 * side_src, -5.0 * side_dst),
+                (-5.0 * side_src, 5.0 * side_dst),
+                (5.0 * side_src, 2.5 * side_dst),
+                (-5.0 * side_src, -2.5 * side_dst),
+                (8.5 * side_src, -8.5 * side_dst),
+                (-8.5 * side_src, 8.5 * side_dst),
+            ]
+
             levels: List[Tuple[float, float, float]] = [
                 (+6.3, 295.0, trunk_stagger_m),
                 (-6.3, 295.0, trunk_stagger_m),
@@ -1544,17 +1618,19 @@ class MicroNetworkBuilder:
                 (+19.1, 895.0, 595.0),
                 (-19.1, 895.0, 595.0),
             ]
-            best_fallback = flat
-            best_h = 0.0
             for h_pk, r_len, s_lead in levels:
-                cand = make_chord_3d(pt_f_src, v_src_in, pt_f_dst, v_dst_out, junc.z, h_pk, r_len, straight_lead_m=s_lead)
-                if cand is None:
-                    continue
-                if best_h == 0.0:
-                    best_fallback, best_h = cand, h_pk
-                if not has_3d_conflict(fly_src, fly_dst, cand):
-                    return "fly", cand, h_pk
-            return ("fly" if abs(best_h) > 1.0 else "trunk"), best_fallback, best_h
+                for src_deg, dst_deg in flare_candidates:
+                    cand = make_chord_3d(
+                        pt_f_src, v_src_in, pt_f_dst, v_dst_out, junc.z, h_pk, r_len,
+                        straight_lead_m=s_lead, src_flare_deg=src_deg, dst_flare_deg=dst_deg,
+                    )
+                    if cand is None:
+                        continue
+                    if not has_3d_conflict(fly_src, fly_dst, cand):
+                        return "fly", cand, h_pk
+            raise ValueError(
+                f"Junction {junc.id} chord ({src_leg} -> {dst_leg}) failed 3D separation across all candidate levels"
+            )
 
         # Connect each pair (legA, legB) with 2 directional tracks (or 1 if both single-track)
         for legA, legB in ordered_pairs:
@@ -1675,9 +1751,10 @@ class MicroNetworkBuilder:
         span_chain: List[Tuple[PortalAnchor, PortalAnchor]] = []
         stop_d_bounds: List[Tuple[float, float]] = []
 
-        # First determine each stop's exact footprint along the corridor
+        # First determine each stop's exact footprint along the corridor and validate clearances
         prev_portal = pA
         prev_s = 0.0
+        prev_label = corr.from_node
         for st_spec in sorted(corr.stops, key=lambda st: st.frac):
             s_mid = st_spec.frac * total_len
             pos_mid, tan_mid = sample_along_polyline(c3d, dists, s_mid)
@@ -1707,14 +1784,26 @@ class MicroNetworkBuilder:
             st_back = self.portals[f"{st_obj.id}:back"]
             st_front = self.portals[f"{st_obj.id}:front"]
 
-            # Compute exact arc distances of back and front portals along c3d
+            # Validate actual stop footprints against preceding portal and corridor end before building spans
             d_back = math.hypot(st_back.center_xyz[0] - pos_mid[0], st_back.center_xyz[1] - pos_mid[1])
             d_front = math.hypot(st_front.center_xyz[0] - pos_mid[0], st_front.center_xyz[1] - pos_mid[1])
-            s_end = max(prev_s + 150.0, s_mid - d_back)
+            stop_back_s = s_mid - d_back
+            stop_front_s = s_mid + d_front
+            if stop_back_s <= prev_s + 1.0:
+                raise ValueError(
+                    f"Stop footprint overlap on corridor {corr.id}: "
+                    f"{prev_label} end (s={prev_s:.1f}m) overlaps {st_spec.id} back (s={stop_back_s:.1f}m)"
+                )
+            if stop_front_s >= total_len - 1.0:
+                raise ValueError(
+                    f"Stop footprint overlap on corridor {corr.id}: "
+                    f"{st_spec.id} front (s={stop_front_s:.1f}m) overlaps corridor end {corr.to_node} (s={total_len:.1f}m)"
+                )
             span_chain.append((prev_portal, st_back))
-            stop_d_bounds.append((prev_s, s_end))
+            stop_d_bounds.append((prev_s, stop_back_s))
             prev_portal = st_front
-            prev_s = min(total_len - 150.0, s_mid + d_front)
+            prev_s = stop_front_s
+            prev_label = st_spec.id
 
         span_chain.append((prev_portal, pB))
         stop_d_bounds.append((prev_s, total_len))
@@ -2580,7 +2669,7 @@ class MicroNetworkBuilder:
                     tr["catenary_boundary"] = True
 
     def _prune_unidirectional_dead_ends(self) -> None:
-        """Marks orphaned station/junction throat stubs non-routable and drops transitions to non-routable edges."""
+        """Marks orphaned throat stubs non-routable and rejects open non-cyclic one-way corridors."""
         if all(e.get("routable", True) for e in self.edges.values()):
             return
         while True:
@@ -2599,6 +2688,11 @@ class MicroNetworkBuilder:
             self.transitions = kept_transitions
             for eid, e in self.edges.items():
                 if e.get("routable", True) and (in_deg[eid] == 0 or out_deg[eid] == 0):
+                    if e.get("corridor_id") is not None:
+                        raise ValueError(
+                            f"Unidirectional corridor {e['corridor_id']} (edge {eid}) is not part of a closed directed cycle "
+                            f"and cannot support round-trip routing"
+                        )
                     e["routable"] = False
                     changed = True
             if not changed:

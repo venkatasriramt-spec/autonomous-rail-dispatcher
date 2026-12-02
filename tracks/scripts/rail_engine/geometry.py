@@ -10,7 +10,7 @@ Civil engineering railway track geometry:
 
 import bisect
 import math
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Set
 
 from .terrain import CountryTerrain
 
@@ -179,6 +179,7 @@ def _hermite_segment(
     v1: Vec2D,
     step_m: float = 40.0,
     handle_ratio: float = 0.36,
+    pinned_indices: Optional[Set[int]] = None,
 ) -> List[Point2D]:
     """
     Generates a G1 tangent-matched smooth curve between (p0, v0) and (p1, v1).
@@ -221,6 +222,12 @@ def _hermite_segment(
                 for k in range(1, n_lead0 + 1):
                     f = k / float(n_lead0)
                     out.append((p0[0] + v0[0] * lead0 * f, p0[1] + v0[1] * lead0 * f))
+                if pinned_indices is not None:
+                    pinned_indices.add(len(out) - 1)
+            elif lead0 > 1e-6:
+                out.append(arc_p0)
+                if pinned_indices is not None:
+                    pinned_indices.add(len(out) - 1)
 
             # True constant-radius circular arc from arc_p0 to arc_p1
             turn_sign = 1.0 if det > 0 else -1.0  # +1 = CCW (left turn), -1 = CW (right turn)
@@ -235,12 +242,19 @@ def _hermite_segment(
                 out.append((cx + R * math.cos(a), cy + R * math.sin(a)))
 
             if lead1 > 5.0:
+                if pinned_indices is not None:
+                    pinned_indices.add(len(out) - 1)
                 n_lead1 = max(2, int(math.ceil(lead1 / step_m)))
                 for k in range(1, n_lead1 + 1):
                     f = k / float(n_lead1)
                     out.append((arc_p1[0] + v1[0] * lead1 * f, arc_p1[1] + v1[1] * lead1 * f))
-
-            out[-1] = p1
+                out[-1] = p1
+            elif lead1 > 1e-6:
+                if pinned_indices is not None:
+                    pinned_indices.add(len(out) - 1)
+                out.append(p1)
+            else:
+                out[-1] = p1
             return out
 
     # Fallback for straight or S-bend alignments
@@ -266,12 +280,19 @@ def _hermite_segment(
     return out
 
 
-def _dedupe_segment_interior(seg: List[Point2D], min_dist: float = 15.0) -> List[Point2D]:
+def _dedupe_segment_interior(
+    seg: List[Point2D],
+    min_dist: float = 15.0,
+    pinned_indices: Optional[Set[int]] = None,
+) -> List[Point2D]:
     if len(seg) <= 2:
         return list(seg)
+    pinned = pinned_indices or set()
     out: List[Point2D] = [seg[0]]
-    for p in seg[1:-1]:
-        if math.hypot(p[0] - out[-1][0], p[1] - out[-1][1]) >= min_dist:
+    for idx in range(1, len(seg) - 1):
+        p = seg[idx]
+        d = math.hypot(p[0] - out[-1][0], p[1] - out[-1][1])
+        if (idx in pinned and d > 1e-6) or d >= min_dist:
             out.append(p)
     out.append(seg[-1])
     return out
@@ -294,7 +315,9 @@ def generate_tangent_spline(
     pts_chain: List[Point2D] = [p0] + (list(waypoints) if waypoints else []) + [p1]
 
     if len(pts_chain) == 2:
-        return _dedupe_segment_interior(_hermite_segment(p0, v0, p1, v1, step_m=step_m))
+        pins: Set[int] = set()
+        raw = _hermite_segment(p0, v0, p1, v1, step_m=step_m, pinned_indices=pins)
+        return _dedupe_segment_interior(raw, pinned_indices=pins)
 
     tangents: List[Vec2D] = [v0]
     for i in range(1, len(pts_chain) - 1):
@@ -305,9 +328,11 @@ def generate_tangent_spline(
 
     cleaned: List[Point2D] = []
     for i in range(len(pts_chain) - 1):
-        seg = _dedupe_segment_interior(
-            _hermite_segment(pts_chain[i], tangents[i], pts_chain[i + 1], tangents[i + 1], step_m=step_m)
+        pins_seg: Set[int] = set()
+        raw_seg = _hermite_segment(
+            pts_chain[i], tangents[i], pts_chain[i + 1], tangents[i + 1], step_m=step_m, pinned_indices=pins_seg
         )
+        seg = _dedupe_segment_interior(raw_seg, pinned_indices=pins_seg)
         if i > 0:
             seg = seg[1:]
         cleaned.extend(seg)
@@ -385,21 +410,18 @@ def generate_quintic_turnout_offset(
     s_end: float,
     offset_start: float,
     offset_end: float,
-    num_samples: int = 24,
+    num_samples: int = 12,
     start_normal: Optional[Vec2D] = None,
     end_normal: Optional[Vec2D] = None,
 ) -> List[Point3D]:
     """
     Generates a C2 clothoid-like quintic S-curve connecting offset_start to offset_end
-    along a G1 continuous-tangent centerline representation between s_start and s_end.
-    Prevents lateral-offset jumps at vertices while matching adjoining track endpoints.
+    inside the strip between exact offset polylines between s_start and s_end.
+    Interpolating between exact start and end track polylines prevents curved chord
+    secant grazing near switches while preserving endpoint tangents.
     """
-    p_start, t_start_raw = sample_along_polyline(center_pts, dists, s_start)
-    p_end, t_end_raw = sample_along_polyline(center_pts, dists, s_end)
-    n0 = start_normal if start_normal is not None else left_normal(t_start_raw)
-    n1 = end_normal if end_normal is not None else left_normal(t_end_raw)
-    T0 = normalize_vec(n0[1], -n0[0])
-    T1 = normalize_vec(n1[1], -n1[0])
+    p_start, _ = sample_along_polyline(center_pts, dists, s_start)
+    p_end, _ = sample_along_polyline(center_pts, dists, s_end)
 
     i0 = bisect.bisect_right(dists, s_start)
     i1 = bisect.bisect_left(dists, s_end)
@@ -413,58 +435,30 @@ def generate_quintic_turnout_offset(
     else:
         sub_pts.append(p_end)
 
-    m = len(sub_pts)
-    seg_t: List[Vec2D] = [
-        normalize_vec(sub_pts[j + 1][0] - sub_pts[j][0], sub_pts[j + 1][1] - sub_pts[j][1])
-        for j in range(m - 1)
-    ]
-    vert_t: List[Vec2D] = [T0]
-    for j in range(1, m - 1):
-        vert_t.append(normalize_vec(seg_t[j - 1][0] + seg_t[j][0], seg_t[j - 1][1] + seg_t[j][1]))
-    vert_t.append(T1)
-
-    sub_dists = compute_polyline_lengths(sub_pts)
-    sub_total = sub_dists[-1]
+    track_start = offset_polyline(sub_pts, offset_start, start_normal=start_normal, end_normal=end_normal)
+    track_end = offset_polyline(sub_pts, offset_end, start_normal=start_normal, end_normal=end_normal)
+    d_start = compute_polyline_lengths(track_start)
+    d_end = compute_polyline_lengths(track_end)
+    tot_start = d_start[-1]
+    tot_end = d_end[-1]
 
     res: List[Point3D] = []
     for i in range(num_samples + 1):
         u = i / float(num_samples)
-        if i == 0 or sub_total <= 1e-9:
-            c_p = sub_pts[0]
-            ln = n0
-        elif i == num_samples:
-            c_p = sub_pts[-1]
-            ln = n1
-        else:
-            s_rel = u * sub_total
-            j = max(0, min(m - 2, bisect.bisect_left(sub_dists, s_rel) - 1))
-            seg_L = sub_dists[j + 1] - sub_dists[j]
-            tau = (s_rel - sub_dists[j]) / seg_L if seg_L > 1e-9 else 0.0
-            tau2 = tau * tau
-            tau3 = tau2 * tau
-            h00 = 2.0 * tau3 - 3.0 * tau2 + 1.0
-            h10 = tau3 - 2.0 * tau2 + tau
-            h01 = -2.0 * tau3 + 3.0 * tau2
-            h11 = tau3 - tau2
-            q0, q1 = sub_pts[j], sub_pts[j + 1]
-            tv0, tv1 = vert_t[j], vert_t[j + 1]
-            cx = h00 * q0[0] + h10 * (tv0[0] * seg_L) + h01 * q1[0] + h11 * (tv1[0] * seg_L)
-            cy = h00 * q0[1] + h10 * (tv0[1] * seg_L) + h01 * q1[1] + h11 * (tv1[1] * seg_L)
-            cz = q0[2] + tau * (q1[2] - q0[2])
-            dh00 = 6.0 * tau2 - 6.0 * tau
-            dh10 = 3.0 * tau2 - 4.0 * tau + 1.0
-            dh01 = -6.0 * tau2 + 6.0 * tau
-            dh11 = 3.0 * tau2 - 2.0 * tau
-            tx = dh00 * q0[0] + dh10 * (tv0[0] * seg_L) + dh01 * q1[0] + dh11 * (tv1[0] * seg_L)
-            ty = dh00 * q0[1] + dh10 * (tv0[1] * seg_L) + dh01 * q1[1] + dh11 * (tv1[1] * seg_L)
-            tan = normalize_vec(tx, ty)
-            ln = left_normal(tan)
-            c_p = (cx, cy, cz)
-
-        # Quintic S-curve: 10u^3 - 15u^4 + 6u^5
+        if i == 0:
+            res.append(track_start[0])
+            continue
+        if i == num_samples:
+            res.append(track_end[-1])
+            continue
+        pa, _ = sample_along_polyline(track_start, d_start, u * tot_start)
+        pb, _ = sample_along_polyline(track_end, d_end, u * tot_end)
+        # Quintic S-curve: 10u^3 - 15u^4 + 6u^5 (strictly in (0, 1) for 0 < u < 1)
         blend = 10.0 * u**3 - 15.0 * u**4 + 6.0 * u**5
-        off = offset_start + (offset_end - offset_start) * blend
-        res.append((round(c_p[0] + ln[0] * off, 3), round(c_p[1] + ln[1] * off, 3), round(c_p[2], 3)))
+        px = pa[0] + (pb[0] - pa[0]) * blend
+        py = pa[1] + (pb[1] - pa[1]) * blend
+        pz = pa[2] + (pb[2] - pa[2]) * blend
+        res.append((round(px, 3), round(py, 3), round(pz, 3)))
     return res
 
 
@@ -588,6 +582,7 @@ def solve_vertical_profile(
 
     # Smooth interior points slightly while keeping both portals/aprons fixed and preserving slope invariant
     if n >= 5:
+        z_pre_smooth = list(z_vals)
         for _ in range(3):
             smoothed = list(z_vals)
             for i in range(i_start + 1, i_end):
@@ -596,20 +591,33 @@ def solve_vertical_profile(
             _pin_and_clamp(z_vals)
         if elevated_offset_m > 0.0:
             # Ensure smoothing did not pull a narrow viaduct crest below its reachable target
-            best_i = max(
-                range(i_start + 1, i_end),
-                key=lambda idx: z_vals[idx] - max(z_refs[idx], z_terrs[idx]),
-                default=-1,
-            )
-            if best_i > 0:
-                target_best = max(z_refs[best_i], z_terrs[best_i]) + elevated_offset_m
-                z_cap_best = min(
-                    z0 + max(0.0, dists[best_i] - dists[i_start]) * safe_slope,
-                    z1 + max(0.0, dists[i_end] - dists[best_i]) * safe_slope,
+            reachable_crests: List[Tuple[float, int, float]] = []
+            for idx in range(i_start + 1, i_end):
+                t_idx = max(z_refs[idx], z_terrs[idx]) + elevated_offset_m
+                cap_idx = min(
+                    z0 + max(0.0, dists[idx] - dists[i_start]) * safe_slope,
+                    z1 + max(0.0, dists[i_end] - dists[idx]) * safe_slope,
                 )
-                if z_vals[best_i] < target_best and z_cap_best >= target_best - 1e-3:
-                    z_vals[best_i] = target_best
+                if cap_idx >= t_idx - 1e-3:
+                    reachable_crests.append((t_idx, idx, min(t_idx, cap_idx)))
+            if reachable_crests:
+                target_best = max(item[0] for item in reachable_crests)
+                crest_pts = [(idx, reach) for t_idx, idx, reach in reachable_crests if t_idx >= target_best - 1e-3 and z_vals[idx] < reach - 1e-3]
+                if crest_pts:
+                    for idx, reach in crest_pts:
+                        z_vals[idx] = reach
+                    # Expand smooth max-slope shoulders outward from all lowered crest points so _pin_and_clamp preserves them
+                    for idx in range(i_start + 1, i_end):
+                        ds = dists[idx] - dists[idx - 1]
+                        if ds > 1e-6:
+                            z_vals[idx] = max(z_vals[idx], z_vals[idx - 1] - ds * safe_slope)
+                    for idx in range(i_end - 1, i_start, -1):
+                        ds = dists[idx + 1] - dists[idx]
+                        if ds > 1e-6:
+                            z_vals[idx] = max(z_vals[idx], z_vals[idx + 1] - ds * safe_slope)
                     _pin_and_clamp(z_vals)
+                    if all(z_vals[idx] < z_pre_smooth[idx] - 1e-3 for t_idx, idx, _ in reachable_crests if t_idx >= target_best - 1e-3):
+                        z_vals = z_pre_smooth
 
     pts_3d = [(round(pts_2d[i][0], 3), round(pts_2d[i][1], 3), round(z_vals[i], 3)) for i in range(n)]
 
@@ -751,3 +759,56 @@ def segment_intersection_min_dz(a: Point3D, b: Point3D, c: Point3D, d: Point3D, 
     if (dz_vals[0] > 0.0 and dz_vals[1] < 0.0) or (dz_vals[0] < 0.0 and dz_vals[1] > 0.0):
         return 0.0
     return min(abs(dz_vals[0]), abs(dz_vals[1]))
+
+
+def shared_edge_interior_min_dz(
+    pts1: List[Point3D],
+    pts2: List[Point3D],
+    shared_pts_2d: List[Point2D],
+    endpoint_eps: float = 0.5,
+    overlap_eps: float = 0.1,
+    eps: float = 1e-9,
+) -> Optional[float]:
+    """
+    Returns minimum |z1 - z2| across crossing or overlapping segments of two polylines.
+    When `shared_pts_2d` is provided, legal endpoint touches at those shared vertices
+    (non-collinear crossings within `endpoint_eps`, or collinear head-to-tail touches
+    with overlap length <= `overlap_eps`) are exempted while interior crossings and
+    collinear segment overlaps are still reported.
+    """
+    min_dz = float("inf")
+    n1, n2 = len(pts1), len(pts2)
+    for a_i in range(n1 - 1):
+        a, b = pts1[a_i], pts1[a_i + 1]
+        is_end_1 = a_i == 0 or a_i == n1 - 2
+        for b_i in range(n2 - 1):
+            c, d = pts2[b_i], pts2[b_i + 1]
+            dz = segment_intersection_min_dz(a, b, c, d, eps=eps)
+            if dz is None:
+                continue
+            if shared_pts_2d:
+                denom = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+                if abs(denom) > eps:
+                    t = max(0.0, min(1.0, ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / denom))
+                    ix = a[0] + t * (b[0] - a[0])
+                    iy = a[1] + t * (b[1] - a[1])
+                    is_end_2 = b_i == 0 or b_i == n2 - 2
+                    if is_end_1 and is_end_2 and any(
+                        math.hypot(ix - sx, iy - sy) <= endpoint_eps for sx, sy in shared_pts_2d
+                    ):
+                        continue
+                else:
+                    use_x = max(abs(b[0] - a[0]), abs(d[0] - c[0])) >= max(abs(b[1] - a[1]), abs(d[1] - c[1]))
+                    r1 = sorted((a[0], b[0])) if use_x else sorted((a[1], b[1]))
+                    r2 = sorted((c[0], d[0])) if use_x else sorted((c[1], d[1]))
+                    overlap_len = min(r1[1], r2[1]) - max(r1[0], r2[0])
+                    if overlap_len <= overlap_eps:
+                        is_end_2 = b_i == 0 or b_i == n2 - 2
+                        p_ov = r1[0] if abs(r1[0] - r2[1]) <= overlap_eps else r1[1]
+                        if is_end_1 and is_end_2 and any(
+                            abs(p_ov - (sx if use_x else sy)) <= endpoint_eps for sx, sy in shared_pts_2d
+                        ):
+                            continue
+            if dz < min_dz:
+                min_dz = dz
+    return min_dz if math.isfinite(min_dz) else None

@@ -1479,7 +1479,8 @@ def get_port_pose(plan: NationalMacroPlan, port_ref: str) -> Tuple[float, float,
             2,
         )
         if pname == "front":
-            assert not s.is_terminal, f"Cannot attach corridor to front (buffer end) of terminal {nid}"
+            if s.is_terminal:
+                raise ValueError(f"Cannot attach corridor to front (buffer end) of terminal {nid}")
             return (s.x, s.y, s.z, (ux, uy), attached_tracks)
         elif pname == "back":
             return (s.x, s.y, s.z, (-ux, -uy), attached_tracks)
@@ -1624,7 +1625,7 @@ def audit_macro_plan(plan: NationalMacroPlan) -> Dict[str, List[str]]:
                         t = max(0.0, min(1.0, ((c_[0] - a[0]) * (d[1] - c_[1]) - (c_[1] - a[1]) * (d[0] - c_[0])) / denom))
                         ix = a[0] + t * (b[0] - a[0])
                         iy = a[1] + t * (b[1] - a[1])
-                        if is_intended_turmbahnhof_crossing(c1, c2, ix, iy, dz_min):
+                        if dz_min >= 6.0 or is_intended_turmbahnhof_crossing(c1, c2, ix, iy, dz_min):
                             continue
                         issues["crossings"].append(f"{c1} crosses {c2} (dz={dz_min:.2f}m)")
     return issues

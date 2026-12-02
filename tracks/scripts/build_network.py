@@ -12,10 +12,11 @@ Usage:
 import argparse
 import json
 import os
+import shutil
 import sys
 import tempfile
 import time
-from typing import Dict, Any
+from typing import Any, Dict, List, Set, Tuple
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -29,6 +30,68 @@ from rail_engine import (
     TRAIN_VAL_TEST_PRESETS,
 )
 from validate_network import validate_graph, validate_slicing_and_perturbations
+
+
+def _write_json_pair_atomic(pairs: List[Tuple[str, Any]]) -> None:
+    """Stages payloads and creates recoverable target backups before atomic replacement."""
+    staged: List[Tuple[str, str]] = []
+    backups: Dict[str, str] = {}
+    replaced: List[Tuple[str, bool]] = []
+    failed_restore_backups: Set[str] = set()
+    try:
+        for target_path, payload in pairs:
+            target_dir = os.path.dirname(os.path.abspath(target_path))
+            os.makedirs(target_dir, exist_ok=True)
+            fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=target_dir)
+            staged.append((tmp_path, target_path))
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(payload, f)
+            if os.path.exists(target_path) and target_path not in backups:
+                fd_b, bak_path = tempfile.mkstemp(prefix=".bak_", suffix=".json", dir=target_dir)
+                os.close(fd_b)
+                backups[target_path] = bak_path
+                shutil.copy2(target_path, bak_path)
+
+        for tmp_path, target_path in staged:
+            existed = target_path in backups
+            os.replace(tmp_path, target_path)
+            replaced.append((target_path, existed))
+    except BaseException:
+        # Also catch any target whose os.replace consumed tmp_path right as an interrupt fired.
+        rollback_list = list(replaced)
+        seen_targets = {t for t, _ in rollback_list}
+        for tmp_path, target_path in staged:
+            if target_path not in seen_targets and not os.path.exists(tmp_path):
+                rollback_list.append((target_path, target_path in backups))
+                seen_targets.add(target_path)
+        for target_path, existed in reversed(rollback_list):
+            bak_path = backups.get(target_path)
+            try:
+                if existed and bak_path and os.path.exists(bak_path):
+                    os.replace(bak_path, target_path)
+                elif not existed and os.path.exists(target_path):
+                    os.remove(target_path)
+            except Exception as restore_err:
+                if bak_path:
+                    failed_restore_backups.add(bak_path)
+                print(
+                    f"[!] Failed to restore {target_path} (backup retained at {bak_path}): {restore_err}",
+                    file=sys.stderr,
+                )
+        raise
+    finally:
+        for tmp_path, _ in staged:
+            if os.path.exists(tmp_path):
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+        for bak_path in backups.values():
+            if bak_path not in failed_restore_backups and os.path.exists(bak_path):
+                try:
+                    os.remove(bak_path)
+                except OSError:
+                    pass
 
 
 def build_geometry_cache(net: Dict[str, Any]) -> Dict[str, Any]:
@@ -171,25 +234,6 @@ def main() -> None:
     net_path = os.path.join(out_dir, "rail_network.json")
     geom_path = os.path.join(out_dir, "network_geometry.json")
     geom_cache = build_geometry_cache(net)
-
-    def _write_json_pair_atomic(pairs: list[tuple[str, Any]]) -> None:
-        staged: list[tuple[str, str]] = []
-        try:
-            for target_path, payload in pairs:
-                target_dir = os.path.dirname(os.path.abspath(target_path))
-                os.makedirs(target_dir, exist_ok=True)
-                fd, tmp_path = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=target_dir)
-                staged.append((tmp_path, target_path))
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(payload, f)
-            for tmp_path, target_path in staged:
-                os.replace(tmp_path, target_path)
-        except Exception:
-            for tmp_path, _ in staged:
-                if os.path.exists(tmp_path):
-                    os.remove(tmp_path)
-            raise
-
     _write_json_pair_atomic([(net_path, net), (geom_path, geom_cache)])
 
     print(f"[+] Wrote {net_path} ({os.path.getsize(net_path):,} bytes)")

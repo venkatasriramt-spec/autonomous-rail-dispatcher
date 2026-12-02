@@ -69,14 +69,14 @@ python -m unittest tracks/scripts/test_tracks.py -v
 # Render high-resolution map preview (with Capital & Alpine zoom insets):
 python tracks/scripts/plot_network.py
 
-# Serve the interactive Canvas network viewer (open http://localhost:8000/network_viewer.html):
-python -m http.server 8000 --directory tracks
+# Serve the interactive Canvas network viewer (open http://127.0.0.1:8000/network_viewer.html):
+python -m http.server 8000 --bind 127.0.0.1 --directory tracks
 ```
 
 ## Procedural Episode Perturbations (`rail_engine.perturbations`)
 
-Every training episode can apply deterministic seed-based perturbations via `apply_procedural_perturbations(base_net, PerturbationConfig(seed=...))`:
+Every training episode can apply deterministic seed-based perturbations via `apply_procedural_perturbations(base_net, PerturbationConfig(seed=..., ensure_station_connectivity=True))` (`ensure_station_connectivity` defaults to `True`):
 - **Single-track outages** on 2-track lines (forcing wrong-line *Gleiswechselbetrieb* via crossovers)
 - **Quad-to-dual degradations** on 4-track mainlines
 - **Temporary Speed Restrictions (TSRs / *Langsamfahrstellen*)** across active blocks
-- **Platform maintenance outages** while guaranteeing full station reachability.
+- **Platform maintenance outages** with automatic rollback whenever an outage breaks forward or return reachability across the base active station set.

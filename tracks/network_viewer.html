@@ -12,6 +12,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     }
     #app { position: relative; width: 100%; height: 100%; }
+    #app-content { width: 100%; height: 100%; }
     #rail-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
     #rail-canvas:active { cursor: grabbing; }
     #rail-canvas:focus-visible { outline: 2px solid #00f0ff; outline-offset: -2px; }
@@ -105,7 +106,7 @@
     .legend-label { color: #cbd5e1; font-size: 11px; }
 
     .station-hud {
-      position: absolute; top: 76px; right: 20px; width: 330px;
+      position: absolute; top: 76px; right: 20px; width: min(330px, calc(100vw - 40px));
       padding: 15px; z-index: 15; display: none;
     }
     .hud-header {
@@ -118,7 +119,12 @@
       padding: 2px 6px; border-radius: 4px; margin-top: 4px; display: inline-block;
       background: rgba(0, 240, 255, 0.18); color: #00f0ff; border: 1px solid rgba(0, 240, 255, 0.35);
     }
-    .hud-close { cursor: pointer; color: #94a3b8; font-size: 18px; line-height: 1; }
+    .hud-close {
+      background: transparent; border: none; padding: 2px 6px; border-radius: 4px;
+      cursor: pointer; color: #94a3b8; font-size: 18px; line-height: 1; font-family: inherit;
+    }
+    .hud-close:hover { color: #f8fafc; }
+    .hud-close:focus-visible { outline: 2px solid #00f0ff; outline-offset: 2px; color: #00f0ff; }
     .hud-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px; }
     .hud-metric-box {
       background: rgba(30, 41, 59, 0.55); padding: 7px; border-radius: 6px;
@@ -175,6 +181,7 @@
 </head>
 <body>
   <div id="app">
+    <div id="app-content" inert>
     <header class="top-header glass-panel">
       <div class="brand-title">
         <h1>RailWorld Physics Grid</h1>
@@ -231,7 +238,7 @@
           <div id="hud-name" class="hud-name">Station</div>
           <div id="hud-tier" class="hud-tier">Tier</div>
         </div>
-        <div class="hud-close" onclick="closeHud()">&times;</div>
+        <button type="button" class="hud-close" aria-label="Close station details" onclick="closeHud()">&times;</button>
       </div>
       <div class="hud-metrics">
         <div class="hud-metric-box"><div class="metric-label">Platforms</div><div id="hud-plats" class="metric-value">-</div></div>
@@ -246,6 +253,7 @@
       <span id="coord-display">X: 0.0 m | Y: 0.0 m</span>
       <span id="stats-display">Loading network geometry...</span>
     </footer>
+    </div>
 
     <div id="loader" class="loader-overlay">
       <div class="loader-card glass-panel">
@@ -260,9 +268,9 @@
           </button>
           <input type="file" id="geom-file-input" accept=".json,application/json" class="sr-only" tabindex="-1" />
           <div style="font-size: 11px; color: #94a3b8; margin-top: 4px; line-height: 1.4;">
-            Or serve the repo over HTTP and open <strong>http://localhost:8000/network_viewer.html</strong>:
+            Or serve the repo over HTTP and open <strong>http://127.0.0.1:8000/network_viewer.html</strong>:
           </div>
-          <code class="code-cmd">python -m http.server 8000 --directory tracks</code>
+          <code class="code-cmd">python -m http.server 8000 --bind 127.0.0.1 --directory tracks</code>
         </div>
       </div>
     </div>
@@ -365,23 +373,48 @@
     let uiBound = false;
 
     function hydrateGeometry(data) {
-      geometry = data;
-      stations = geometry.stations || [];
-      lanes = geometry.lanes || [];
-      bufferStops = geometry.buffer_stops || [];
-      signals = geometry.signals || [];
-      rivers = geometry.rivers || {};
+      if (
+        !data ||
+        typeof data !== 'object' ||
+        !Array.isArray(data.lanes) ||
+        !Array.isArray(data.bounds) ||
+        data.bounds.length < 4 ||
+        !data.bounds.slice(0, 4).every(Number.isFinite)
+      ) {
+        throw new Error('Invalid network geometry payload: missing valid lanes or bounds.');
+      }
 
-      // Precompute bounding boxes for O(1) culling
-      for (let i = 0; i < lanes.length; i++) {
-        const coords = lanes[i].coordinates;
+      const rawLanes = data.lanes;
+      const laneBboxes = new Array(rawLanes.length);
+      for (let i = 0; i < rawLanes.length; i++) {
+        const lane = rawLanes[i];
+        const coords = lane && lane.coordinates;
+        if (!Array.isArray(coords) || coords.length < 2) {
+          throw new Error(`Invalid lane coordinates at index ${i}.`);
+        }
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
         for (let j = 0; j < coords.length; j++) {
-          const x = coords[j][0], y = coords[j][1];
+          const pt = coords[j];
+          if (!Array.isArray(pt) || pt.length < 2 || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) {
+            throw new Error(`Invalid lane coordinate at lane ${i}, point ${j}.`);
+          }
+          const x = pt[0], y = pt[1];
           if (x < x0) x0 = x; if (x > x1) x1 = x;
           if (y < y0) y0 = y; if (y > y1) y1 = y;
         }
-        lanes[i]._bbox = [x0, y0, x1, y1];
+        laneBboxes[i] = [x0, y0, x1, y1];
+      }
+
+      geometry = data;
+      stations = Array.isArray(geometry.stations) ? geometry.stations : [];
+      lanes = rawLanes;
+      bufferStops = Array.isArray(geometry.buffer_stops) ? geometry.buffer_stops : [];
+      signals = Array.isArray(geometry.signals) ? geometry.signals : [];
+      rivers = (geometry.rivers && typeof geometry.rivers === 'object') ? geometry.rivers : {};
+
+      // Attach precomputed bounding boxes for O(1) culling
+      for (let i = 0; i < lanes.length; i++) {
+        lanes[i]._bbox = laneBboxes[i];
       }
 
       const edgeCount = geometry.num_edges || lanes.length;
@@ -390,6 +423,7 @@
       document.getElementById('stats-display').textContent =
         `Loaded: ${stations.length} Stations • ${lanes.length.toLocaleString()} Physical Track Segments • ${signals.length.toLocaleString()} Signals`;
 
+      document.getElementById('app-content').inert = false;
       const loader = document.getElementById('loader');
       loader.style.opacity = '0';
       setTimeout(() => { loader.style.display = 'none'; }, 250);
@@ -404,12 +438,14 @@
     }
 
     function showLoaderFallback(reason) {
+      document.getElementById('app-content').inert = true;
       document.getElementById('loader-spinner').style.display = 'none';
-      document.getElementById('loader-title').textContent = 'Cannot Auto-Load Over file:// URL';
+      document.getElementById('loader-title').textContent = 'Unable to Auto-Load Network Geometry';
       document.getElementById('loader-desc').textContent = reason;
       document.getElementById('loader-actions').style.display = 'flex';
       document.getElementById('network-badge').textContent = 'Select JSON or Use HTTP';
       document.getElementById('stats-display').textContent = 'Waiting for network_data/network_geometry.json';
+      document.getElementById('geom-file-btn').focus();
     }
 
     async function init() {
@@ -422,6 +458,7 @@
       fileInput.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
+        e.target.value = '';
         document.getElementById('loader-spinner').style.display = 'block';
         document.getElementById('loader-title').textContent = 'Parsing Network Geometry...';
         document.getElementById('loader-desc').textContent = `Loading ${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`;
@@ -430,7 +467,7 @@
           const text = await file.text();
           hydrateGeometry(JSON.parse(text));
         } catch (err) {
-          showLoaderFallback(`Failed to parse ${file.name}: ${err.message}`);
+          showLoaderFallback(`Failed to load ${file.name}: ${err.message} Please select a valid network_geometry.json file.`);
         }
       });
 
@@ -651,7 +688,8 @@
     function zoomAt(sx, sy, factor) {
       cancelCameraAnimation();
       const wb = screenToWorld(sx, sy);
-      transform.scale = Math.min(Math.max(transform.scale * factor, 0.001), 3.0);
+      const minScale = (Number.isFinite(fitScale) && fitScale > 0) ? Math.min(0.001, fitScale * 0.5) : 0.001;
+      transform.scale = Math.min(Math.max(transform.scale * factor, minScale), 3.0);
       const wa = screenToWorld(sx, sy);
       transform.offsetX += (wa.x - wb.x) * transform.scale;
       transform.offsetY -= (wa.y - wb.y) * transform.scale;

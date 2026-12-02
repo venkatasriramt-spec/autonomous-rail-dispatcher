@@ -99,9 +99,12 @@ class CountryTerrain:
         if y < -55000.0:
             south_factor = max(0.10, 1.0 - (-55000.0 - y) / 24000.0)
             z *= south_factor
-        if x < -75000.0 and y < -15000.0:
+        if x < -75000.0 and y < -11000.0:
             west_factor = max(0.08, 1.0 - (-75000.0 - x) / 22000.0)
-            z *= west_factor
+            # Smooth C1 transition across [-19000, -11000] around y=-15000 (west_factor south -> 1.0 north)
+            t_west = max(0.0, min(1.0, (y - (-19000.0)) / 8000.0))
+            blend_west = t_west * t_west * (3.0 - 2.0 * t_west)
+            z *= west_factor + (1.0 - west_factor) * blend_west
 
         # Carve smooth river valleys so rail approaches stay gentle
         min_r_dist = min(self._dist_to_polyline(x, y, pts) for pts in self.rivers.values())

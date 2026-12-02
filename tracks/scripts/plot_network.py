@@ -87,12 +87,12 @@ def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> Non
     with open(geom_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
+def _populate_preview_figure(ax, data: Dict[str, Any]) -> None:
     stations = data["stations"]
     lanes = data["lanes"]
     bufs = data.get("buffer_stops", [])
     rivers = data.get("rivers", {})
 
-    fig, ax = plt.subplots(figsize=(24, 22), dpi=220)
     ax.set_facecolor("#060913")
 
     # Rivers background
@@ -201,8 +201,19 @@ def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> Non
     for sp in ax.spines.values():
         sp.set_color("#334155")
 
-    fig.subplots_adjust(left=0.04, right=0.98, top=0.92, bottom=0.05)
-    plt.savefig(out_img, facecolor="#060913", edgecolor="none")
+
+def render_preview(geom_file: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> None:
+    t0 = time.time()
+    with open(geom_file, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    fig, ax = plt.subplots(figsize=(24, 22), dpi=220)
+    try:
+        _populate_preview_figure(ax, data)
+        fig.subplots_adjust(left=0.04, right=0.98, top=0.92, bottom=0.05)
+        fig.savefig(out_img, facecolor="#060913", edgecolor="none")
+    finally:
+        plt.close(fig)
     print(f"[+] Rendered preview in {time.time() - t0:.2f}s to {out_img}")
 
 
