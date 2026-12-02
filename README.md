@@ -11,23 +11,21 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ```
 .
 ├── tracks/                       # Physical Track Infrastructure & Network Generation
-│   ├── network_data/             # Compiled SUMO XML definitions (net, edg, nod, con, add)
-│   │   ├── dense_network.net.xml # Routable microscopic track network
+│   ├── network_data/             # Generated SUMO XML sources & topology metadata
+│   │   ├── dense_network.nod.xml # Nodes (stations, throats, signals, crossovers, buffers)
+│   │   ├── dense_network.edg.xml # Track edges, lanes, speed limits & physics params
+│   │   ├── dense_network.con.xml # Explicit interlocking & block signal connections
 │   │   ├── dense_network.add.xml # Platform definitions (<trainStop>)
-│   │   ├── dense_network.edg.xml # Track edges, lanes, physical speed limits
-│   │   ├── dense_network.nod.xml # Station throats, switches, buffer stops
-│   │   ├── dense_network.con.xml # Interlocking connections & turnouts
-│   │   └── railway_topology.xml  # Verified topology report (0 error nodes)
-│   ├── scripts/                  # Procedural network generators & schematic renderers
-│   │   ├── generate_sumo_network.py # Master procedural network generator
-│   │   ├── plot_network.py          # 2D network overview renderer
-│   │   ├── plot_bilevel_hub.py      # City 3 bi-level hub schematic renderer
-│   │   ├── plot_station_layout.py   # 4-track express station layout renderer
-│   │   ├── plot_crossover.py        # Universal crossover schematic renderer
-│   │   ├── plot_passing_loop.py     # Alpine freight passing loop renderer
-│   │   └── plot_terminal_pockets.py # Buffer stop & pocket track renderer
+│   │   ├── railway_graph.json    # Structured network metadata (stations, corridors, GAR)
+│   │   └── network_geometry.json # Exported 2D geometry cache for visualization
+│   ├── scripts/                  # Procedural network engine & visualization tools
+│   │   ├── generator/            # Modular RailWorld engine (config, geography, topology, stations, corridors, junctions, exporter)
+│   │   ├── generate_country_network.py # Main procedural CLI (50 to 600+ stations)
+│   │   ├── plot_network.py             # Full-network 2D overview renderer
+│   │   ├── export_network_geometry.py  # 2D lane/station geometry exporter
+│   │   └── current_network_preview.png # Rendered national network preview
+│   ├── network_viewer.html       # Standalone HTML5 canvas track viewer
 │   ├── README.md                 # Detailed tracks subsystem documentation
-│   ├── project_history.md        # Chronological history of network evolution
 │   └── requirements.txt          # Tracks plotting dependencies (matplotlib, numpy)
 │
 ├── trains/                       # Fleet Management, Timetabling & Simulation Runtime
@@ -48,7 +46,6 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 │   │   ├── trains_services.rou.xml      # 242 discrete scheduled service routes
 │   │   └── viewsettings.xml             # High-contrast dark railway visual theme
 │   ├── README.md                 # Detailed trains subsystem documentation
-│   ├── project_history.md        # Chronological history of timetable & fleet evolution
 │   └── requirements.txt          # Trains runtime dependencies
 │
 ├── dispatcher/                   # Autonomous AI Train Dispatching, Dynamic Rerouting & Rescheduling
@@ -114,7 +111,6 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 │   └── README.md                 # Detailed frontend architecture & development guide
 │
 ├── README.md                     # Monorepo architecture & quick-start guide
-├── project_history.md             # Unified monorepo milestones & integration log
 ├── requirements.txt              # Unified monorepo Python dependencies
 └── .gitignore                    # Root-level ignore rules
 ```
@@ -124,9 +120,9 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ## 2. Subsystems Overview
 
 ### A. Tracks Infrastructure Subsystem (`tracks/`)
-- **Procedural Network Synthesis:** Generates 4 natural railway corridors, a high-speed bypass, dedicated freight spurs, a grade-separated bi-level interchange hub (`City_3`), mid-corridor universal crossovers, an alpine freight passing loop, and terminal reversing pocket tracks (*Kopfmachen*).
-- **Physical Engineering Realism:** Models realistic curvature radii ($R \ge 3,500\text{ m}$ for 300 km/h high-speed rail), 1.77% gradients, bi-directional signaled tracks, 800m+ express platforms, and dedicated freight layover sidings.
-- **Topological Integrity:** Evaluated cleanly with `netconvert` and SUMO's topology analyzer: **0 error nodes**, **0 broken nodes**, **0 angle conflicts**, **0 disconnected lanes** across 291 nodes, 776 edges, 116 train stops, and 1,614 explicit connections.
+- **Country-Scale Procedural Synthesis:** Generates a 500-station, 528-corridor national railway network across a 5-tier hierarchy (14 megacities, 71 regional cities, 260 towns, 147 S-Bahn halts, 8 freight yards) with continuous 4-track quad mainlines, a 16-station orbital Ringbahn with 4 Kreuz interchanges, 8 regional redundancy loops, S-Bahn Stammstrecken, and a Freight Outer Bypass (*Güteraußenring* / GAR).
+- **Physical Engineering Realism:** Models cubic Bezier splines, 300 km/h high-speed corridors, grade-separated central hub levels (`Capital_Central_EW` at $z=12\text{ m}$ and `Capital_Central_NS` at $z=26\text{ m}$), 380 m paired universal crossovers, graduated block signalling, and 29 True *Kopfbahnhöfe* terminals with 226 physical buffer stop nodes.
+- **Scale & Interlocking:** Outputs **7,835 nodes**, **20,784 track lanes**, and **32,637 explicit interlocking/block connections** in `tracks/network_data/`, plus `railway_graph.json` and `network_geometry.json`.
 - *For detailed track documentation, see [tracks/README.md](tracks/README.md).*
 
 ### B. Fleet & Timetabling Subsystem (`trains/`)
@@ -201,20 +197,16 @@ cd frontend && npm install && cd ..
 
 The complete pipeline from track synthesis to simulation verification can be run sequentially:
 
-### Step 1: Generate & Compile Physical Tracks
+### Step 1: Generate Physical Tracks
 ```bash
-python3 tracks/scripts/generate_sumo_network.py
+python tracks/scripts/generate_country_network.py --stations 500
 ```
-*Outputs compiled network XML files into `tracks/network_data/`.*
+*Outputs network XML source files (`dense_network.{nod,edg,con,add}.xml`) and `railway_graph.json` into `tracks/network_data/`, and invokes `netconvert` if installed on `PATH`.*
 
-### Step 2: Render Track Schematics & Layout Plots (Optional)
+### Step 2: Render Network Preview & Export 2D Geometry (Optional)
 ```bash
-python3 tracks/scripts/plot_network.py          # Full 2D railway network overview map
-python3 tracks/scripts/plot_bilevel_hub.py      # City_3 bi-level grade-separated hub
-python3 tracks/scripts/plot_station_layout.py   # 4-track express station layout
-python3 tracks/scripts/plot_crossover.py        # Paired high-speed universal crossovers
-python3 tracks/scripts/plot_passing_loop.py     # Alpine freight passing loop & grade
-python3 tracks/scripts/plot_terminal_pockets.py # Terminus pocket tracks & buffer stops
+python tracks/scripts/plot_network.py             # High-resolution 2D national network preview
+python tracks/scripts/export_network_geometry.py  # Exports 2D lane/station geometry JSON
 ```
 
 ### Step 3: Generate Timetable & Sync Database
@@ -298,15 +290,12 @@ npm run dev
 ## 5. Subsystem Documentation Links
 
 - **Track Network Architecture & Topology:** [tracks/README.md](tracks/README.md)
-- **Track Evolution History:** [tracks/project_history.md](tracks/project_history.md)
 - **Train Scheduling, Rolling Stock & SQL Database:** [trains/README.md](trains/README.md)
-- **Timetable & Simulation Evolution History:** [trains/project_history.md](trains/project_history.md)
 - **Autonomous Dispatcher AI & RL System:** [dispatcher/README.md](dispatcher/README.md)
 - **Dispatcher Training Roadmap & Verification:** [dispatcher/MODEL_TRAINING_PLAN.md](dispatcher/MODEL_TRAINING_PLAN.md)
 - **Dispatcher Logs & Evaluation Reference:** [dispatcher/logs/LOGS_MAP.md](dispatcher/logs/LOGS_MAP.md)
 - **FastAPI Backend API & Streaming Architecture:** [backend/README.md](backend/README.md)
 - **Modern Web UI & Simulation Dashboard:** [frontend/README.md](frontend/README.md)
-- **Unified Monorepo Milestone Log:** [project_history.md](project_history.md)
 
 ---
 

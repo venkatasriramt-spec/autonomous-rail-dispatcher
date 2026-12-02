@@ -238,4 +238,3 @@ This prevents Cross-Origin Resource Sharing (CORS) complications and allows seam
 * **Track Infrastructure & Topology:** [tracks/README.md](../tracks/README.md)
 * **Fleet Scheduling & Database:** [trains/README.md](../trains/README.md)
 * **Autonomous Dispatcher AI:** [dispatcher/README.md](../dispatcher/README.md)
-* **Unified Project History:** [project_history.md](../project_history.md)

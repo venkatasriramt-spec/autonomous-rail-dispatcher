@@ -322,6 +322,5 @@ gcloud run deploy railway-backend \
 * **Physical Track Network:** [tracks/README.md](../tracks/README.md)
 * **Fleet Management & Timetables:** [trains/README.md](../trains/README.md)
 * **Autonomous Dispatcher AI:** [dispatcher/README.md](../dispatcher/README.md)
-* **Unified Milestones & History:** [project_history.md](../project_history.md)
 
 

@@ -31,7 +31,6 @@ tracks/
 │   ├── railway_graph.json          # Structured stations, corridors, Stammstrecken & GAR
 │   └── network_geometry.json       # Exported 2D lane/station geometry cache
 ├── network_viewer.html             # Standalone HTML5 canvas track viewer
-├── project_history.md              # Historical evolution log for tracks
 ├── README.md                       # Architecture and usage guide
 ├── requirements.txt                # Python dependencies (matplotlib, numpy)
 └── .gitignore                      # Git ignore rules

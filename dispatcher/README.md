@@ -306,5 +306,4 @@ python3 dispatcher/training/train_mappo_curriculum.py
 - **Modern Web UI Dashboard:** [frontend/README.md](../frontend/README.md)
 - **Model Training Roadmap:** [MODEL_TRAINING_PLAN.md](MODEL_TRAINING_PLAN.md)
 - **Logs & Evaluation Reference:** [logs/LOGS_MAP.md](logs/LOGS_MAP.md)
-- **Unified Milestone Log:** [project_history.md](../project_history.md)
 

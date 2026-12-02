@@ -247,5 +247,4 @@ WHERE spd.action = 'turnaround';
 - **Autonomous Dispatcher AI:** [dispatcher/README.md](../dispatcher/README.md)
 - **FastAPI Backend Server:** [backend/README.md](../backend/README.md)
 - **Modern Web UI Dashboard:** [frontend/README.md](../frontend/README.md)
-- **Unified Milestone Log:** [project_history.md](../project_history.md)
 

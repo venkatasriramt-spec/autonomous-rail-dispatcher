@@ -303,7 +303,7 @@ To elevate the autonomous dispatcher from a standard RL policy into a production
 ### A. Frontier 1: Dispatch-by-Exception Action Gating
 * **Operational Principle:** In real-world rail operations (e.g. EULYNX / DB Netz standards), trains run strictly on their published working timetable routes by default. An automated dispatcher must intervene **only** when a physical conflict, headway compression, or schedule deviation is detected.
 * **Mechanism:** Codified in [`evaluation/evaluate.py`](evaluation/evaluate.py) (`ModelAgentWrapper`). If a consist is on-time with clear track ahead ($d_{\text{leader}} \ge 1,500\text{m}$), not berthed at a stop, not an overtake candidate, and facing no platform conflicts, action `[0, 0, 0]` is returned immediately without querying the policy network.
-* **Impact:** Reduced unneeded dispatcher actions by **48.8%** (from 5,760 down to approximately **2,951 actions/day**, matching `project_history.md`) with zero sacrifice in punctuality.
+* **Impact:** Reduced unneeded dispatcher actions by **48.8%** (from 5,760 down to approximately **2,951 actions/day**) with zero sacrifice in punctuality.
 
 ### B. Frontier 2: Smart Interlocking Gating & Calendar-Aware Working Timetable (WTT) Calibration
 * **Passing-Loop Siding Protection:** Barred passing loop siding diversions when the mainline track ahead is open (`is_overtake_candidate == 0`), eliminating 2,900+ spurious siding detours.
