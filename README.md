@@ -21,7 +21,7 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 │   │   ├── validate_network.py   # Graph, civil-grade, 3D crossing, reachability, slice & perturbation validator
 │   │   ├── plot_network.py       # High-resolution 2D national network preview + Capital/Alpine zoom insets
 │   │   ├── test_tracks.py        # Automated unittest suite
-│   │   └── current_network_preview.png # Rendered national network preview
+│   │   └── current_network_preview.png # Rendered national network preview (generated on demand by plot_network.py)
 │   ├── network_viewer.html       # Batched HTML5 Canvas track viewer (class, electrification & structure overlays)
 │   ├── README.md                 # Detailed tracks subsystem documentation
 │   └── requirements.txt          # Tracks plotting dependencies (matplotlib, numpy)
@@ -120,7 +120,7 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ### A. Tracks Infrastructure Subsystem (`tracks/`)
 - **Curated 5-Region Custom-Physics Network:** Builds a deterministic 149-station, 106-corridor, 29-flying-wye national railway graph across a 5-tier hierarchy (14 megacities, 27 regional cities, 52 towns, 49 commuter/S-Bahn halts, 7 freight yards) spanning `capital_metro`, `west_industrial`, `north_maritime`, `alpine_highlands`, and `south_east_delta` — with continuous 4-track quad mainlines, a 16-station orbital Ringbahn with 4 *Kreuz* interchanges, S-Bahn *Stammstrecken*, a Freight Outer Bypass (*Güteraußenring* / GAR), single-track mountain passing loops (*Ausweichstellen*), zero-shot regional slicing (`slices/`), and procedural episode perturbations.
 - **Physical Engineering Realism:** Models Straight+Circular-Arc and $C^2$ quintic clothoid turnouts, 300 km/h ETCS Level 2 high-speed corridors, grade-separated central hub levels (`Capital_Central_EW` at $z=12\text{ m}$ and `Capital_Central_NS` at $z=24\text{ m}$), 15kV AC / 25kV AC / dual-voltage border catenary (`East_Lakes_Capital`) / unelectrified diesel spurs, universal paired crossovers, graduated signal blocks (`KS_4ASPECT`, `HL_3ASPECT`, `ETCS_L2`, `SHUNT`), and 17 True *Kopfbahnhöfe* terminals with 124 physical buffer stop nodes.
-- **Scale & Interlocking:** Outputs **9,977 nodes**, **22,388 directed edges** (`1,888` switches, `8,743` signals, `20,476` block sections, and `26,160` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
+- **Scale & Interlocking:** Outputs **10,007 nodes**, **22,448 directed edges** (`2,488` switches, `8,743` signals, `20,536` block sections, and `26,178` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
 - *For detailed track documentation, see [tracks/README.md](tracks/README.md).*
 
 ### B. Fleet & Timetabling Subsystem (`trains/`)

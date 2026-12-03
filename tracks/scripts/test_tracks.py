@@ -13,6 +13,7 @@ import os
 import sys
 import tempfile
 import unittest
+from collections import defaultdict
 from unittest import mock
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -229,6 +230,132 @@ class TestTracksEngine(unittest.TestCase):
                 inward_nominal.append(e["id"])
                 self.assertGreater(off_along_leg_left, 0.0)
         self.assertGreater(len(inward_nominal), 0)
+
+    def test_wye_and_network_non_reversal_transitions_smooth(self) -> None:
+        nodes = self.net["nodes"]
+        edges = self.net["edges"]
+        non_rev = [tr for tr in self.net["transitions"] if "reversal" not in tr["type"]]
+        self.assertGreater(len(non_rev), 0)
+
+        wye_chord_trs = [
+            tr for tr in non_rev
+            if nodes[tr["node_id"]].get("junction_id")
+            or edges[tr["from_edge"]].get("junction_id")
+            or edges[tr["to_edge"]].get("junction_id")
+            or "_ch_" in tr["from_edge"]
+            or "_ch_" in tr["to_edge"]
+        ]
+        self.assertGreater(len(wye_chord_trs), 0)
+        for tr in wye_chord_trs:
+            self.assertLessEqual(
+                tr["turn_angle_deg"],
+                5.0,
+                f"Wye/chord transition kink {tr['turn_angle_deg']} deg at {tr['node_id']}: "
+                f"{tr['from_edge']} -> {tr['to_edge']} ({tr['type']})",
+            )
+
+        for tr in non_rev:
+            self.assertLessEqual(
+                tr["turn_angle_deg"],
+                5.0,
+                f"Non-reversal transition kink {tr['turn_angle_deg']} deg at {tr['node_id']}: "
+                f"{tr['from_edge']} -> {tr['to_edge']} ({tr['type']})",
+            )
+
+    def test_wye_junction_switches_registered_and_multi_chord(self) -> None:
+        self.assertEqual(len(self.net["junctions"]), 29)
+        nodes = self.net["nodes"]
+        edges = self.net["edges"]
+
+        by_node = defaultdict(list)
+        tr_keys = set()
+        for tr in self.net["transitions"]:
+            tr_keys.add((tr["node_id"], tr["from_edge"], tr["to_edge"]))
+            if "reversal" not in tr["type"]:
+                by_node[tr["node_id"]].append(tr)
+
+        branching_wye_nodes = []
+        for nid in sorted(nodes):
+            n = nodes[nid]
+            if not n.get("junction_id") or n["type"] != "switch":
+                continue
+            out_by_from = defaultdict(list)
+            in_by_to = defaultdict(list)
+            for tr in by_node[nid]:
+                out_by_from[tr["from_edge"]].append(tr)
+                in_by_to[tr["to_edge"]].append(tr)
+            if any(len(v) > 1 for v in out_by_from.values()) or any(len(v) > 1 for v in in_by_to.values()):
+                branching_wye_nodes.append(nid)
+
+        self.assertEqual(len(branching_wye_nodes), 169)
+
+        sw_by_node = {}
+        for sw in self.net["switches"]:
+            self.assertNotIn(sw["node_id"], sw_by_node, f"Duplicate switch registration for node {sw['node_id']}")
+            sw_by_node[sw["node_id"]] = sw
+
+        required_keys = (
+            "id", "node_id", "region_id", "stem_edge_id", "normal_edge_id", "diverging_edge_id",
+            "turnout_type", "normal_speed_mps", "diverging_speed_mps", "frog_ratio",
+            "station_id", "junction_id", "corridor_id",
+        )
+        for nid in branching_wye_nodes:
+            self.assertIn(nid, sw_by_node, f"Branching Wye switch node {nid} missing from net['switches']")
+            sw = sw_by_node[nid]
+            for key in required_keys:
+                self.assertIn(key, sw, f"Switch {sw.get('id')} missing key {key}")
+            self.assertEqual(sw["junction_id"], nodes[nid]["junction_id"])
+            self.assertEqual(sw["region_id"], nodes[nid]["region_id"])
+            self.assertIn(sw["turnout_type"], TURNOUT_SPECS)
+
+            stem = sw["stem_edge_id"]
+            norm = sw["normal_edge_id"]
+            div = sw["diverging_edge_id"]
+            self.assertEqual(edges[stem]["to_node"], nid)
+            self.assertEqual(edges[norm]["from_node"], nid)
+            self.assertEqual(edges[div]["from_node"], nid)
+            self.assertIn((nid, stem, norm), tr_keys)
+            self.assertIn((nid, stem, div), tr_keys)
+
+            if "diverging_edge_ids" in sw:
+                self.assertGreater(len(sw["diverging_edge_ids"]), 1)
+                self.assertEqual(div, sw["diverging_edge_ids"][0])
+                for de in sw["diverging_edge_ids"]:
+                    self.assertEqual(edges[de]["from_node"], nid)
+                    self.assertIn((nid, stem, de), tr_keys)
+            if "stem_edge_ids" in sw:
+                self.assertGreater(len(sw["stem_edge_ids"]), 1)
+                self.assertEqual(stem, sw["stem_edge_ids"][0])
+                for se in sw["stem_edge_ids"]:
+                    self.assertEqual(edges[se]["to_node"], nid)
+                    self.assertIn((nid, se, norm), tr_keys)
+
+        # Explicit multi-chord Wye_Alpine_Midland checks (1-to-3 nw_M switches + 1-to-2 east & sw switches)
+        for nw_nid in ("Wye_Alpine_Midland_nw_M_+2_35", "Wye_Alpine_Midland_nw_M_-2_35"):
+            self.assertIn(nw_nid, sw_by_node)
+            sw_nw = sw_by_node[nw_nid]
+            self.assertEqual(sw_nw["junction_id"], "Wye_Alpine_Midland")
+            self.assertIn("diverging_edge_ids", sw_nw)
+            self.assertEqual(len(sw_nw["diverging_edge_ids"]), 2)
+            out_branches = [sw_nw["normal_edge_id"], *sw_nw["diverging_edge_ids"]]
+            self.assertEqual(len(set(out_branches)), 3)
+            for oe in out_branches:
+                self.assertEqual(edges[oe]["from_node"], nw_nid)
+                self.assertIn((nw_nid, sw_nw["stem_edge_id"], oe), tr_keys)
+
+        for nid_1to2 in (
+            "Wye_Alpine_Midland_east_M_+2_10",
+            "Wye_Alpine_Midland_east_M_-2_10",
+            "Wye_Alpine_Midland_sw_M_+2_10",
+            "Wye_Alpine_Midland_sw_M_-2_10",
+        ):
+            self.assertIn(nid_1to2, sw_by_node)
+            sw_1to2 = sw_by_node[nid_1to2]
+            self.assertEqual(sw_1to2["junction_id"], "Wye_Alpine_Midland")
+            self.assertNotIn("diverging_edge_ids", sw_1to2)
+            self.assertNotEqual(sw_1to2["normal_edge_id"], sw_1to2["diverging_edge_id"])
+            self.assertIn((nid_1to2, sw_1to2["stem_edge_id"], sw_1to2["normal_edge_id"]), tr_keys)
+            self.assertIn((nid_1to2, sw_1to2["stem_edge_id"], sw_1to2["diverging_edge_id"]), tr_keys)
 
 
 class TestEngineRegressions(unittest.TestCase):
@@ -1230,6 +1357,139 @@ class TestEngineRegressions(unittest.TestCase):
         res_bg = validate_graph(bad_g, check_crossings=True, expected_components=[["A1", "A2"], ["B1", "B2"]])
         self.assertTrue(any("missing valid geometry" in e for e in res_bg["errors"]))
         self.assertTrue(any("exceeds design_speed_mps" in e for e in res_bg["errors"]))
+
+    def test_geometry_submeter_leads_suppressed_and_meter_leads_preserved(self) -> None:
+        def _angle_deg(u, v) -> float:
+            mu = math.hypot(u[0], u[1])
+            mv = math.hypot(v[0], v[1])
+            self.assertGreater(mu, 1e-9)
+            self.assertGreater(mv, 1e-9)
+            cos_a = max(-1.0, min(1.0, (u[0] * v[0] + u[1] * v[1]) / (mu * mv)))
+            return math.degrees(math.acos(cos_a))
+
+        # Non-axis-aligned C-bends where sub-meter leads (0.002 m, 0.35 m) would quantize into >5 deg kinks
+        ang0 = math.radians(37.0)
+        ang1 = math.radians(82.0)
+        v0 = (math.cos(ang0), math.sin(ang0))
+        v1 = (math.cos(ang1), math.sin(ang1))
+        t_min = 200.0
+        for lead0, lead1 in ((0.002, 0.0), (0.35, 0.0), (0.0, 0.002), (0.0, 0.35)):
+            with self.subTest(lead0=lead0, lead1=lead1):
+                t0 = t_min + lead0
+                t1 = t_min + lead1
+                p0 = (0.0, 0.0)
+                p1 = (t0 * v0[0] + t1 * v1[0], t0 * v0[1] + t1 * v1[1])
+                pts = generate_tangent_spline(p0, v0, p1, v1, step_m=35.0)
+                self.assertGreaterEqual(len(pts), 3)
+                # No sub-meter endpoint or interior segments
+                self.assertGreaterEqual(math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]), 1.0)
+                self.assertGreaterEqual(math.hypot(pts[-1][0] - pts[-2][0], pts[-1][1] - pts[-2][1]), 1.0)
+                for i in range(len(pts) - 1):
+                    self.assertGreaterEqual(
+                        math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]),
+                        1.0,
+                    )
+                # Check kinks after 3-decimal rounding (matching micro_builder 1 mm quantization)
+                rpts = [(round(x, 3), round(y, 3)) for x, y in pts]
+                self.assertLessEqual(
+                    _angle_deg(v0, (rpts[1][0] - rpts[0][0], rpts[1][1] - rpts[0][1])),
+                    5.0,
+                )
+                self.assertLessEqual(
+                    _angle_deg((rpts[-1][0] - rpts[-2][0], rpts[-1][1] - rpts[-2][1]), v1),
+                    5.0,
+                )
+                for i in range(1, len(rpts) - 1):
+                    seg_a = (rpts[i][0] - rpts[i - 1][0], rpts[i][1] - rpts[i - 1][1])
+                    seg_b = (rpts[i + 1][0] - rpts[i][0], rpts[i + 1][1] - rpts[i][1])
+                    self.assertLessEqual(_angle_deg(seg_a, seg_b), 5.0)
+
+        # >= 1.0 m leads (2.0 m) must still preserve arc_p0 and arc_p1
+        pts_lead0 = generate_tangent_spline((0.0, 0.0), (1.0, 0.0), (102.0, 100.0), (0.0, 1.0), step_m=20.0)
+        self.assertAlmostEqual(pts_lead0[1][0], 2.0, places=3)
+        self.assertAlmostEqual(pts_lead0[1][1], 0.0, places=3)
+
+        pts_lead1 = generate_tangent_spline((0.0, 0.0), (1.0, 0.0), (100.0, 102.0), (0.0, 1.0), step_m=20.0)
+        self.assertAlmostEqual(pts_lead1[-2][0], 100.0, places=3)
+        self.assertAlmostEqual(pts_lead1[-2][1], 100.0, places=3)
+
+    def test_validate_graph_branching_switch_coverage_and_non_switch_allowance(self) -> None:
+        base_net = {
+            "stations": [
+                {"id": "S1", "platform_edge_ids": ["p1_fw", "p1_bw"], "yard_edge_ids": [], "electrification": "none"},
+                {"id": "S2", "platform_edge_ids": ["b1_fw", "b1_bw"], "yard_edge_ids": [], "electrification": "none"},
+                {"id": "S3", "platform_edge_ids": ["m2_fw", "m2_bw", "b2_fw", "b2_bw"], "yard_edge_ids": [], "electrification": "none"},
+            ],
+            "nodes": {
+                "n0": {"id": "n0", "type": "buffer_stop", "x": 0.0, "y": 0.0, "z": 0.0},
+                "n_sig": {"id": "n_sig", "type": "signal", "x": 100.0, "y": 0.0, "z": 0.0},
+                "n_sw": {"id": "n_sw", "type": "switch", "x": 200.0, "y": 0.0, "z": 0.0},
+                "n_end1": {"id": "n_end1", "type": "buffer_stop", "x": 300.0, "y": 0.0, "z": 0.0},
+                "n_end2": {"id": "n_end2", "type": "buffer_stop", "x": 300.0, "y": 40.0, "z": 0.0},
+            },
+            "edges": {
+                "p1_fw": {"id": "p1_fw", "from_node": "n0", "to_node": "n_sig", "reverse_edge_id": "p1_bw", "station_id": "S1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "p1_bw": {"id": "p1_bw", "from_node": "n_sig", "to_node": "n0", "reverse_edge_id": "p1_fw", "station_id": "S1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "m1_fw": {"id": "m1_fw", "from_node": "n_sig", "to_node": "n_sw", "reverse_edge_id": "m1_bw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "mainline", "track_class": "branch", "max_speed_mps": 25.0, "min_radius_m": None, "electrification": "none"},
+                "m1_bw": {"id": "m1_bw", "from_node": "n_sw", "to_node": "n_sig", "reverse_edge_id": "m1_fw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "mainline", "track_class": "branch", "max_speed_mps": 25.0, "min_radius_m": None, "electrification": "none"},
+                "m2_fw": {"id": "m2_fw", "from_node": "n_sig", "to_node": "n_end2", "reverse_edge_id": "m2_bw", "station_id": "S3", "routable": True, "length_m": 204.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "m2_bw": {"id": "m2_bw", "from_node": "n_end2", "to_node": "n_sig", "reverse_edge_id": "m2_fw", "station_id": "S3", "routable": True, "length_m": 204.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "b1_fw": {"id": "b1_fw", "from_node": "n_sw", "to_node": "n_end1", "reverse_edge_id": "b1_bw", "station_id": "S2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "b1_bw": {"id": "b1_bw", "from_node": "n_end1", "to_node": "n_sw", "reverse_edge_id": "b1_fw", "station_id": "S2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "b2_fw": {"id": "b2_fw", "from_node": "n_sw", "to_node": "n_end2", "reverse_edge_id": "b2_bw", "station_id": "S3", "routable": True, "length_m": 108.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+                "b2_bw": {"id": "b2_bw", "from_node": "n_end2", "to_node": "n_sw", "reverse_edge_id": "b2_fw", "station_id": "S3", "routable": True, "length_m": 108.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "role": "platform", "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none"},
+            },
+            "transitions": [
+                {"node_id": "n0", "from_edge": "p1_bw", "to_edge": "p1_fw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                # Non-switch multi-transition signal node using "through" transitions (must be allowed without switch entry)
+                {"node_id": "n_sig", "from_edge": "p1_fw", "to_edge": "m1_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "n_sig", "from_edge": "p1_fw", "to_edge": "m2_fw", "type": "through", "turn_angle_deg": 2.0},
+                {"node_id": "n_sig", "from_edge": "m1_bw", "to_edge": "p1_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "n_sig", "from_edge": "m2_bw", "to_edge": "p1_bw", "type": "through", "turn_angle_deg": 2.0},
+                # Branching switch node
+                {"node_id": "n_sw", "from_edge": "m1_fw", "to_edge": "b1_fw", "type": "switch_normal", "turn_angle_deg": 0.0},
+                {"node_id": "n_sw", "from_edge": "m1_fw", "to_edge": "b2_fw", "type": "switch_diverging", "turn_angle_deg": 3.0},
+                {"node_id": "n_sw", "from_edge": "b1_bw", "to_edge": "m1_bw", "type": "switch_merge", "turn_angle_deg": 0.0},
+                {"node_id": "n_sw", "from_edge": "b2_bw", "to_edge": "m1_bw", "type": "switch_merge", "turn_angle_deg": 3.0},
+                {"node_id": "n_end1", "from_edge": "b1_fw", "to_edge": "b1_bw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                {"node_id": "n_end2", "from_edge": "m2_fw", "to_edge": "m2_bw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                {"node_id": "n_end2", "from_edge": "b2_fw", "to_edge": "b2_bw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+            ],
+            "signals": [],
+            "switches": [],
+        }
+
+        # 1. Unregistered branching switch node n_sw must fail validation
+        res_unreg = validate_graph(base_net, check_crossings=False)
+        self.assertFalse(res_unreg["valid"])
+        self.assertTrue(any("n_sw" in e for e in res_unreg["errors"]), res_unreg["errors"])
+        self.assertFalse(any("n_sig" in e for e in res_unreg["errors"]), res_unreg["errors"])
+
+        # 2. Registering n_sw passes while non-switch multi-transition n_sig remains valid without switch entry
+        reg_net = copy.deepcopy(base_net)
+        reg_net["switches"].append({
+            "id": "n_sw_sw",
+            "node_id": "n_sw",
+            "region_id": "r1",
+            "stem_edge_id": "m1_fw",
+            "normal_edge_id": "b1_fw",
+            "diverging_edge_id": "b2_fw",
+            "turnout_type": "mainline_crossover",
+            "normal_speed_mps": 44.44,
+            "diverging_speed_mps": 22.22,
+            "frog_ratio": "1:12",
+            "station_id": None,
+            "junction_id": None,
+            "corridor_id": None,
+        })
+        res_ok = validate_graph(reg_net, check_crossings=False)
+        self.assertTrue(res_ok["valid"], res_ok["errors"])
+
+        # 3. Switch entry with invalid edge incidence/transition must fail validation
+        bad_sw = copy.deepcopy(reg_net)
+        bad_sw["switches"][0]["normal_edge_id"] = "b1_bw"
+        res_bad_sw = validate_graph(bad_sw, check_crossings=False)
+        self.assertFalse(res_bad_sw["valid"])
 
 
 if __name__ == "__main__":

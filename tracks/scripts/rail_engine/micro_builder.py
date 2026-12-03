@@ -15,7 +15,7 @@ Transforms a NationalMacroPlan into a complete, physically consistent microscopi
 import math
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Dict, List, Tuple, Optional, Any
+from typing import Dict, List, Tuple, Optional, Any, Sequence
 
 from .standards import (
     TRACK_PROFILES,
@@ -189,6 +189,7 @@ class MicroNetworkBuilder:
 
         self._node_counter: int = 0
         self._transition_keys: set[Tuple[str, str, str]] = set()
+        self._transitions_by_node: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         self._edges_from_node: Dict[str, List[str]] = defaultdict(list)
         self._edges_to_node: Dict[str, List[str]] = defaultdict(list)
 
@@ -405,7 +406,7 @@ class MicroNetworkBuilder:
             spd = min(max_speed_mps, edge_limit)
 
         self._transition_keys.add(key)
-        self.transitions.append({
+        tr_entry = {
             "node_id": node_id,
             "from_edge": from_edge,
             "to_edge": to_edge,
@@ -413,7 +414,9 @@ class MicroNetworkBuilder:
             "max_speed_mps": round(spd, 2),
             "turn_angle_deg": round(ang, 2),
             "conflict_group": conflict_group,
-        })
+        }
+        self.transitions.append(tr_entry)
+        self._transitions_by_node[node_id].append(tr_entry)
 
     def _register_signal(
         self,
@@ -449,9 +452,11 @@ class MicroNetworkBuilder:
         station_id: Optional[str] = None,
         junction_id: Optional[str] = None,
         corridor_id: Optional[str] = None,
+        diverging_edges: Optional[Sequence[str]] = None,
+        stem_edges: Optional[Sequence[str]] = None,
     ) -> None:
         spec = TURNOUT_SPECS[turnout_type]
-        self.switches.append({
+        sw_entry: Dict[str, Any] = {
             "id": sw_id,
             "node_id": node_id,
             "region_id": region_id,
@@ -465,7 +470,12 @@ class MicroNetworkBuilder:
             "station_id": station_id,
             "junction_id": junction_id,
             "corridor_id": corridor_id,
-        })
+        }
+        if diverging_edges is not None and len(diverging_edges) > 1:
+            sw_entry["diverging_edge_ids"] = list(diverging_edges)
+        if stem_edges is not None and len(stem_edges) > 1:
+            sw_entry["stem_edge_ids"] = list(stem_edges)
+        self.switches.append(sw_entry)
 
     def _wire_bidi_chain(
         self,
@@ -1551,6 +1561,8 @@ class MicroNetworkBuilder:
             for p in raw_2d[1:-1]:
                 if math.hypot(p[0] - full_2d[-1][0], p[1] - full_2d[-1][1]) >= 2.0:
                     full_2d.append(p)
+            while len(full_2d) >= 2 and math.hypot(raw_2d[-1][0] - full_2d[-1][0], raw_2d[-1][1] - full_2d[-1][1]) < 2.0:
+                full_2d.pop()
             full_2d.append(raw_2d[-1])
 
             cum = [0.0]
@@ -1697,6 +1709,84 @@ class MicroNetworkBuilder:
                         self._add_transition(nid_dst, efw, oe, "switch_merge", spd, f"{junc.id}_{dst_leg}")
                     for ie in in_dst:
                         self._add_transition(nid_dst, ie, ebw, "switch_diverging", spd, f"{junc.id}_{dst_leg}")
+
+        for nid in sorted(
+            node_id
+            for node_id, node in self.nodes.items()
+            if node.get("junction_id") == junc.id and node.get("type") == "switch"
+        ):
+            trs = [tr for tr in self._transitions_by_node[nid] if "reversal" not in tr["type"]]
+            out_by_from: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+            in_by_to: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+            for tr in trs:
+                out_by_from[tr["from_edge"]].append(tr)
+                in_by_to[tr["to_edge"]].append(tr)
+
+            if not any(len(v) > 1 for v in out_by_from.values()) and not any(len(v) > 1 for v in in_by_to.values()):
+                continue
+
+            cands = [f for f, v in out_by_from.items() if len(v) >= 2]
+            if not cands:
+                raise ValueError(
+                    f"Junction {junc.id} switch node {nid} has merge-only branching without a facing-point stem"
+                )
+
+            cands_ranked = sorted(
+                cands,
+                key=lambda f: (
+                    -len(out_by_from[f]),
+                    0 if ("_ext_" in f or "_fcont_" in f or "_st2_" in f) else 1,
+                    -self.edges[f]["max_speed_mps"],
+                    f,
+                ),
+            )
+            stem_edge = cands_ranked[0]
+            stem_targets = {tr["to_edge"] for tr in out_by_from[stem_edge]}
+            stem_edges = [
+                f2 for f2 in cands_ranked
+                if {tr["to_edge"] for tr in out_by_from[f2]} == stem_targets
+            ]
+
+            outs_ranked = sorted(
+                out_by_from[stem_edge],
+                key=lambda tr: (
+                    0 if ("_ext_" in tr["to_edge"] or self.edges[tr["to_edge"]]["role"] == "approach" or tr["type"] == "through") else 1,
+                    -self.edges[tr["to_edge"]]["max_speed_mps"],
+                    tr["turn_angle_deg"],
+                    tr["to_edge"],
+                ),
+            )
+            normal_edge = outs_ranked[0]["to_edge"]
+            diverging_edges = [tr["to_edge"] for tr in outs_ranked[1:]]
+            diverging_edge = diverging_edges[0]
+
+            if "_s2f_" in normal_edge or "_s2f_" in diverging_edge:
+                turnout_type = "mainline_crossover"
+            elif (
+                max(self.edges[stem_edge]["max_speed_mps"], self.edges[normal_edge]["max_speed_mps"]) >= 80.0
+                and self.edges[diverging_edge]["max_speed_mps"] >= 36.0
+            ):
+                turnout_type = "hs_crossover"
+            elif (
+                self.edges[diverging_edge]["max_speed_mps"] >= 22.0
+                or max(self.edges[stem_edge]["max_speed_mps"], self.edges[normal_edge]["max_speed_mps"]) >= 40.0
+            ):
+                turnout_type = "mainline_crossover"
+            else:
+                turnout_type = "passing_loop"
+
+            self._register_switch(
+                f"{nid}_sw",
+                nid,
+                junc.region_id,
+                stem_edge,
+                normal_edge,
+                diverging_edge,
+                turnout_type,
+                junction_id=junc.id,
+                diverging_edges=diverging_edges if len(diverging_edges) > 1 else None,
+                stem_edges=stem_edges if len(stem_edges) > 1 else None,
+            )
 
         self.junctions_out[junc.id] = {
             "id": junc.id,
@@ -2770,6 +2860,9 @@ class MicroNetworkBuilder:
                 if not changed:
                     break
             self._transition_keys = {(tr["node_id"], tr["from_edge"], tr["to_edge"]) for tr in self.transitions}
+            self._transitions_by_node = defaultdict(list)
+            for tr in self.transitions:
+                self._transitions_by_node[tr["node_id"]].append(tr)
 
         # Verify every remaining routable corridor edge belongs to a directed cycle via iterative Tarjan SCC
         routable_edges = [eid for eid, e in self.edges.items() if e.get("routable", True)]

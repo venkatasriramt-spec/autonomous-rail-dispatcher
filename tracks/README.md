@@ -33,7 +33,7 @@ tracks/
 
 - **Running Convention & Signalling:** Right-hand running on double-track (`4.0 m` spacing) and quad-track (`±2.35 m` fast, `±7.50 m` slow) mainlines, equipped with bidirectional signalling (*Gleiswechselbetrieb*) and universal crossovers (`EW 1:26.5` 130 km/h high-speed / `EW 1:14` 80 km/h regional).
 - **Curve & Gradient Physics:** Horizontal alignments combine straight leads with constant-radius circular arcs and $C^2$ quintic clothoid-like turnouts ($v_{\max} = \sqrt{R \cdot a_{\text{eff}}}$). Every segment enforces `max_grade <= 2.5%` (heavy freight GAR $\le 1.25\%$, station platforms/yards strictly `0.0%`).
-- **Civil Structures:** Ground elevation $Z_{\text{terrain}}(x, y)$ automatically drives bridges/viaducts over rivers and multi-level flyovers (`±6.3 m`, `±12.7 m`, `±19.1 m` vertical separation across flying wyes — `656` grade-separated crossings, `0` flat crossings) and tunnels beneath mountain ridges (*Gotthard Base Tunnel* beneath the 450 m Alpine massif).
+- **Civil Structures:** Ground elevation $Z_{\text{terrain}}(x, y)$ automatically drives bridges/viaducts over rivers and multi-level flyovers (`±6.3 m`, `±12.7 m`, `±19.1 m` vertical separation across flying wyes — `699` grade-separated crossings, `0` flat crossings) and tunnels beneath mountain ridges (*Gotthard Base Tunnel* beneath the 450 m Alpine massif).
 - **Traction & Electrification:** Unified `15kV_AC` national core, `25kV_AC` international eastern cross-border corridor (`East_Lakes_Capital` ↔ `East_Border_Terminal`), and unelectrified (`none`) diesel rural/ore/port spurs.
 - **Interlocking & Signals:** Throat switch ladders fan out through sequential degree-3 turnouts. Signals are placed at fouling-point clearance distance upstream of switches (`ETCS_L2`, `KS_4ASPECT`, `HL_3ASPECT`, `SHUNT`), never on switch frogs.
 
@@ -48,8 +48,8 @@ tracks/
 ## Verified National Graph Metrics
 
 - **Macro Topology:** `149` stations (platforms, sidings, yards), `29` flying wyes, `106` named corridors
-- **Microscopic Graph:** `9,977` nodes, `22,388` directed edges, `1,888` interlocked switches, `8,743` signals, `20,476` block sections, `26,160` legal movement transitions
-- **Physics & Safety:** `max_turn_angle_deg = 3.71°`, `max_grade_pct = 2.375%`, `656` grade-separated crossings, `0` flat crossings, `149/149` reachable stations, `136/136` reachable electrified stations
+- **Microscopic Graph:** `10,007` nodes, `22,448` directed edges, `2,488` interlocked switches, `8,743` signals, `20,536` block sections, `26,178` legal movement transitions
+- **Physics & Safety:** `max_turn_angle_deg = 3.7°`, `max_grade_pct = 2.378%`, `699` grade-separated crossings, `0` flat crossings, `149/149` reachable stations, `136/136` reachable electrified stations
 - **Preset Regional Splits (`network_data/slices/`):** `alpine_east_holdout`, `alpine_zero_shot`, and `coastal_industrial_split` (`train` / `val` / `test` JSONs with `boundary_portal` staging nodes, where `test` is a strictly held-out unseen-geography split and `val` is an intentional in-sample geography subset of `train` for episode/seed validation)
 
 ## Commands

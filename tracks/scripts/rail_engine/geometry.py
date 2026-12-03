@@ -232,7 +232,7 @@ def _hermite_segment(
                     out.append((p0[0] + v0[0] * lead0 * f, p0[1] + v0[1] * lead0 * f))
                 if pinned_indices is not None:
                     pinned_indices.add(len(out) - 1)
-            elif lead0 > 1e-6:
+            elif lead0 >= 1.0:
                 out.append(arc_p0)
                 if pinned_indices is not None:
                     pinned_indices.add(len(out) - 1)
@@ -257,7 +257,7 @@ def _hermite_segment(
                     f = k / float(n_lead1)
                     out.append((arc_p1[0] + v1[0] * lead1 * f, arc_p1[1] + v1[1] * lead1 * f))
                 out[-1] = p1
-            elif lead1 > 1e-6:
+            elif lead1 >= 1.0:
                 if pinned_indices is not None:
                     pinned_indices.add(len(out) - 1)
                 out.append(p1)
@@ -300,8 +300,10 @@ def _dedupe_segment_interior(
     for idx in range(1, len(seg) - 1):
         p = seg[idx]
         d = math.hypot(p[0] - out[-1][0], p[1] - out[-1][1])
-        if (idx in pinned and d > 1e-6) or d >= min_dist:
+        if (idx in pinned and d >= 1.0) or d >= min_dist:
             out.append(p)
+    while len(out) >= 2 and math.hypot(seg[-1][0] - out[-1][0], seg[-1][1] - out[-1][1]) < 1.0:
+        out.pop()
     out.append(seg[-1])
     return out
 

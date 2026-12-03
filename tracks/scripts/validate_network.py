@@ -73,15 +73,27 @@ def validate_graph(
     rev_adj = defaultdict(list)
     adj_elec = defaultdict(list)
     rev_elec = defaultdict(list)
+    transition_triples: Set[Tuple[str, str, str]] = set()
+    out_by_from: Dict[str, Dict[str, Set[str]]] = defaultdict(lambda: defaultdict(set))
+    in_by_to: Dict[str, Dict[str, Set[str]]] = defaultdict(lambda: defaultdict(set))
+    switch_typed_nodes: Set[str] = set()
     max_turn_angle = 0.0
 
     for tr in transitions:
-        f, t, nid = tr["from_edge"], tr["to_edge"], tr["node_id"]
-        if f not in edges or t not in edges or nid not in nodes:
+        f, t, nid = tr.get("from_edge"), tr.get("to_edge"), tr.get("node_id")
+        if (
+            not isinstance(f, str)
+            or not isinstance(t, str)
+            or not isinstance(nid, str)
+            or f not in edges
+            or t not in edges
+            or nid not in nodes
+        ):
             errors.append(f"Transition references missing edge/node: {tr}")
             continue
         if edges[f]["to_node"] != nid or edges[t]["from_node"] != nid:
             errors.append(f"Transition endpoint mismatch at {nid}: {f}->{t}")
+        transition_triples.add((nid, f, t))
         out_deg[f] += 1
         in_deg[t] += 1
         adj[f].append(t)
@@ -89,7 +101,12 @@ def validate_graph(
         if edges[f]["electrification"] != "none" and edges[t]["electrification"] != "none":
             adj_elec[f].append(t)
             rev_elec[t].append(f)
-        if "reversal" not in tr["type"]:
+        tr_type = tr.get("type", "")
+        if "reversal" not in tr_type:
+            out_by_from[nid][f].add(t)
+            in_by_to[nid][t].add(f)
+            if tr_type in ("switch_normal", "switch_diverging", "switch_merge"):
+                switch_typed_nodes.add(nid)
             if tr["turn_angle_deg"] > max_turn_angle:
                 max_turn_angle = tr["turn_angle_deg"]
             if tr["turn_angle_deg"] > 20.0:
@@ -128,9 +145,77 @@ def validate_graph(
         if sg["approach_edge_id"] not in edges or sg["protected_edge_id"] not in edges:
             errors.append(f"Signal {sg['id']} references missing edge")
 
+    registered_switch_nodes: Set[str] = set()
     for sw in switches:
-        if sw["node_id"] not in nodes or nodes[sw["node_id"]]["type"] != "switch":
-            errors.append(f"Switch {sw['id']} missing switch node")
+        sw_id = sw.get("id", "<unknown>")
+        nid = sw.get("node_id")
+        if not isinstance(nid, str) or nid not in nodes or nodes[nid].get("type") != "switch":
+            errors.append(f"Switch {sw_id} missing switch node")
+            continue
+        registered_switch_nodes.add(nid)
+
+        stem = sw.get("stem_edge_id")
+        normal = sw.get("normal_edge_id")
+        div = sw.get("diverging_edge_id")
+
+        raw_stems = sw.get("stem_edge_ids")
+        if raw_stems is not None and not isinstance(raw_stems, (list, tuple)):
+            errors.append(f"Switch {sw_id} has invalid stem_edge_ids")
+            extra_stems: List[Any] = []
+        else:
+            extra_stems = list(raw_stems) if raw_stems is not None else []
+
+        raw_divs = sw.get("diverging_edge_ids")
+        if raw_divs is not None and not isinstance(raw_divs, (list, tuple)):
+            errors.append(f"Switch {sw_id} has invalid diverging_edge_ids")
+            extra_divs: List[Any] = []
+        else:
+            extra_divs = list(raw_divs) if raw_divs is not None else []
+
+        stem_list: List[str] = []
+        for label, eid in [("stem_edge_id", stem)] + [("stem_edge_ids", se) for se in extra_stems]:
+            if not isinstance(eid, str) or eid not in edges:
+                errors.append(f"Switch {sw_id} {label} references missing edge {eid!r}")
+            else:
+                if edges[eid].get("to_node") != nid:
+                    errors.append(f"Switch {sw_id} stem edge {eid} does not end at {nid}")
+                if eid not in stem_list:
+                    stem_list.append(eid)
+
+        out_list: List[str] = []
+        for label, eid in (
+            [("normal_edge_id", normal), ("diverging_edge_id", div)]
+            + [("diverging_edge_ids", de) for de in extra_divs]
+        ):
+            if not isinstance(eid, str) or eid not in edges:
+                errors.append(f"Switch {sw_id} {label} references missing edge {eid!r}")
+            else:
+                if edges[eid].get("from_node") != nid:
+                    errors.append(f"Switch {sw_id} branch edge {eid} does not start at {nid}")
+                if eid not in out_list:
+                    out_list.append(eid)
+
+        for s_eid in stem_list:
+            for o_eid in out_list:
+                if (
+                    edges[s_eid].get("routable", True)
+                    and edges[o_eid].get("routable", True)
+                    and (nid, s_eid, o_eid) not in transition_triples
+                ):
+                    errors.append(f"Switch {sw_id} missing transition at {nid}: {s_eid}->{o_eid}")
+
+    for nid in sorted(set(out_by_from.keys()) | set(in_by_to.keys())):
+        has_branch = (
+            any(len(outs) > 1 for outs in out_by_from[nid].values())
+            or any(len(ins) > 1 for ins in in_by_to[nid].values())
+        )
+        if not has_branch:
+            continue
+        is_switch_node = nodes[nid].get("type") == "switch" or nid in switch_typed_nodes
+        if is_switch_node and nid not in registered_switch_nodes:
+            errors.append(
+                f"Branching switch node {nid} (type={nodes[nid].get('type')}) is not registered in switches"
+            )
 
     # 4. Civil grade & speed consistency
     max_grade = 0.0
