@@ -66,6 +66,9 @@ python tracks/scripts/validate_network.py
 # Run unit & integration test suite:
 python -m unittest tracks/scripts/test_tracks.py -v
 
+# Install plotting dependencies (optional, required for plot_network.py):
+python -m pip install -r tracks/requirements.txt
+
 # Render high-resolution map preview (with Capital & Alpine zoom insets):
 python tracks/scripts/plot_network.py
 

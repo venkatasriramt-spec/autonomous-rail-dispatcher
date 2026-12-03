@@ -15,6 +15,7 @@ Includes an invariant check verifying that all active stations remain reachable
 
 import copy
 import random
+import re
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Dict, Any, List, Optional, Set, Tuple
@@ -42,15 +43,15 @@ class PerturbationReport:
     reverted_for_connectivity: int = 0
 
 
-def _bfs_stations_count(
+def _bfs_edges_and_stations(
     edges: Dict[str, Any],
     adj: Dict[str, List[str]],
     start_edge: str,
     disabled_edges: Optional[Set[str]] = None,
-) -> Tuple[int, Set[str]]:
+) -> Tuple[Set[str], Set[str]]:
     disabled = disabled_edges or set()
     if start_edge in disabled or start_edge not in edges:
-        return 0, set()
+        return set(), set()
     seen = {start_edge}
     q = deque([start_edge])
     while q:
@@ -60,6 +61,16 @@ def _bfs_stations_count(
                 seen.add(v)
                 q.append(v)
     reached = {edges[e]["station_id"] for e in seen if edges[e].get("station_id")}
+    return seen, reached
+
+
+def _bfs_stations_count(
+    edges: Dict[str, Any],
+    adj: Dict[str, List[str]],
+    start_edge: str,
+    disabled_edges: Optional[Set[str]] = None,
+) -> Tuple[int, Set[str]]:
+    _, reached = _bfs_edges_and_stations(edges, adj, start_edge, disabled_edges)
     return len(reached), reached
 
 
@@ -119,6 +130,20 @@ def _reachable_station_count(net: Dict[str, Any], disabled_edges: Set[str]) -> T
     return _bfs_stations_count(edges, adj, start_edge, disabled_edges)
 
 
+_TWO_TRACK_SPAN_RE = re.compile(
+    r"^(?P<span>.+?)(?:_x\d+)?_(?P<side>TR|TL|Rpre|Lpre|Rmid|Lmid|Rpost|Lpost)(?:_b\d+)?_(?:fw|bw)$"
+)
+
+
+def _parse_span_and_rail(eid: str, corr_id: str) -> Tuple[str, str]:
+    m = _TWO_TRACK_SPAN_RE.match(eid)
+    if m:
+        side = m.group("side")
+        rail = "R" if "R" in side else "L"
+        return m.group("span"), rail
+    return corr_id, eid
+
+
 def apply_procedural_perturbations(
     base_net: Dict[str, Any],
     cfg: Optional[PerturbationConfig] = None,
@@ -141,11 +166,32 @@ def apply_procedural_perturbations(
         base_fwd_adj[f].append(t)
         base_rev_adj[t].append(f)
 
-    anchor_edge = _pick_start_edge(net, disabled)
-    anchor_station_id = edges[anchor_edge].get("station_id") if anchor_edge else None
-    base_fwd_stns, base_rev_stns = _reachable_station_sets_both(
-        net, base_fwd_adj, base_rev_adj, disabled, anchor_station_id=anchor_station_id
-    )
+    # Discover all baseline station components so outages validate every affected component
+    baseline_components: List[Tuple[str, Set[str], Set[str], Set[str]]] = []
+    covered_stns: Set[str] = set()
+    for st in net["stations"]:
+        sid = st["id"]
+        if sid in covered_stns:
+            continue
+        comp_anchor = _pick_start_edge(net, disabled, station_id=sid)
+        if not comp_anchor:
+            continue
+        fwd_e, fwd_s = _bfs_edges_and_stations(edges, base_fwd_adj, comp_anchor, disabled)
+        rev_e, rev_s = _bfs_edges_and_stations(edges, base_rev_adj, comp_anchor, disabled)
+        baseline_components.append((sid, fwd_s, rev_s, fwd_e | rev_e))
+        covered_stns |= (fwd_s & rev_s) or {sid}
+
+    def _preserves_affected_components(new_edges: Set[str]) -> bool:
+        candidate_disabled = disabled | new_edges
+        for comp_anchor, req_fwd, req_rev, comp_edges in baseline_components:
+            if comp_edges.isdisjoint(new_edges):
+                continue
+            fwd_stns, rev_stns = _reachable_station_sets_both(
+                net, base_fwd_adj, base_rev_adj, candidate_disabled, anchor_station_id=comp_anchor
+            )
+            if not req_fwd.issubset(fwd_stns) or not req_rev.issubset(rev_stns):
+                return False
+        return True
 
     # Group corridor mainline edges by (corridor_id, role)
     corr_role_groups: Dict[Tuple[str, str], List[str]] = defaultdict(list)
@@ -170,13 +216,9 @@ def apply_procedural_perturbations(
                 if rev:
                     to_disable.add(rev)
 
-            if cfg.ensure_station_connectivity:
-                fwd_stns, rev_stns = _reachable_station_sets_both(
-                    net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
-                )
-                if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
-                    report.reverted_for_connectivity += 1
-                    continue
+            if cfg.ensure_station_connectivity and not _preserves_affected_components(to_disable):
+                report.reverted_for_connectivity += 1
+                continue
             disabled |= to_disable
             report.degraded_quad_spans.append(f"{cid}:{target_role}")
 
@@ -187,11 +229,13 @@ def apply_procedural_perturbations(
             cand = corr_role_groups.get((cid, "mainline"), [])
             if not cand:
                 continue
-            # Shut down one track (_TR_ or _TL_ or a single block pair)
-            side_tag = rng.choice(["_TR", "_TL", "_Rpre", "_Lpre", "_Rpost", "_Lpost"])
-            chosen = [eid for eid in cand if side_tag in eid]
-            if not chosen:
-                chosen = [rng.choice(cand)]
+            # Group edges by (span_id, physical_rail) so only one rail within a single span is closed
+            span_rail_groups: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+            for eid in sorted(cand):
+                span_key, rail_key = _parse_span_and_rail(eid, cid)
+                span_rail_groups[(span_key, rail_key)].append(eid)
+            chosen_span, chosen_rail = rng.choice(sorted(span_rail_groups.keys()))
+            chosen = span_rail_groups[(chosen_span, chosen_rail)]
             to_disable = set()
             for eid in chosen:
                 to_disable.add(eid)
@@ -199,15 +243,11 @@ def apply_procedural_perturbations(
                 if rev:
                     to_disable.add(rev)
 
-            if cfg.ensure_station_connectivity:
-                fwd_stns, rev_stns = _reachable_station_sets_both(
-                    net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
-                )
-                if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
-                    report.reverted_for_connectivity += 1
-                    continue
+            if cfg.ensure_station_connectivity and not _preserves_affected_components(to_disable):
+                report.reverted_for_connectivity += 1
+                continue
             disabled |= to_disable
-            report.forced_single_track_spans.append(cid)
+            report.forced_single_track_spans.append(chosen_span)
 
     # 3. Station Platform Maintenance Outages (never close the last open platform!)
     for st in net["stations"]:
@@ -225,13 +265,9 @@ def apply_procedural_perturbations(
         for pid in sorted(by_pid.keys())[:-1]:  # Always guarantee >= 1 platform stays open!
             if rng.random() < cfg.platform_outage_prob:
                 to_disable = set(by_pid[pid])
-                if cfg.ensure_station_connectivity:
-                    fwd_stns, rev_stns = _reachable_station_sets_both(
-                        net, base_fwd_adj, base_rev_adj, disabled | to_disable, anchor_station_id=anchor_station_id
-                    )
-                    if not base_fwd_stns.issubset(fwd_stns) or not base_rev_stns.issubset(rev_stns):
-                        report.reverted_for_connectivity += 1
-                        continue
+                if cfg.ensure_station_connectivity and not _preserves_affected_components(to_disable):
+                    report.reverted_for_connectivity += 1
+                    continue
                 disabled |= to_disable
                 report.closed_platforms.append(pid)
 
@@ -267,9 +303,20 @@ def apply_procedural_perturbations(
 
     if report.tsr_edges:
         for tr in net.get("transitions", []):
+            fe = tr["from_edge"]
             te = tr["to_edge"]
-            if te in report.tsr_edges and tr.get("max_speed_mps", 0.0) > 0.0:
-                tr["max_speed_mps"] = min(tr["max_speed_mps"], edges[te]["max_speed_mps"])
+            if (
+                (fe in report.tsr_edges or te in report.tsr_edges)
+                and "reversal" not in tr.get("type", "")
+                and tr.get("max_speed_mps", 0.0) > 0.0
+                and fe in edges
+                and te in edges
+            ):
+                tr["max_speed_mps"] = min(
+                    tr["max_speed_mps"],
+                    edges[fe]["max_speed_mps"],
+                    edges[te]["max_speed_mps"],
+                )
         for blk in net.get("blocks", []):
             if any(eid in report.tsr_edges for eid in blk["edge_ids"]):
                 blk["max_speed_mps"] = min(

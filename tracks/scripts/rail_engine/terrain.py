@@ -109,7 +109,8 @@ class CountryTerrain:
         # Carve smooth river valleys so rail approaches stay gentle
         min_r_dist = min(self._dist_to_polyline(x, y, pts) for pts in self.rivers.values())
         if min_r_dist < 4500.0:
-            carve = math.exp(-(min_r_dist / 1800.0) ** 2)
+            c_cut = math.exp(-(4500.0 / 1800.0) ** 2)
+            carve = max(0.0, (math.exp(-(min_r_dist / 1800.0) ** 2) - c_cut) / (1.0 - c_cut))
             z = z * (1.0 - 0.55 * carve) + 4.0 * (0.55 * carve)
 
         return round(max(1.5, z), 2)

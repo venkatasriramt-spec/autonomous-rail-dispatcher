@@ -10,7 +10,7 @@ import math
 import os
 import sys
 from collections import Counter, defaultdict, deque
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Sequence, Set, Tuple
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 if SCRIPT_DIR not in sys.path:
@@ -34,7 +34,11 @@ _EXPECTED_MULTI_COMPONENT_SPLITS = {
 }
 
 
-def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[str, Any]:
+def validate_graph(
+    net: Dict[str, Any],
+    check_crossings: bool = True,
+    expected_components: Optional[Sequence[Sequence[str]]] = None,
+) -> Dict[str, Any]:
     """Validates a full or sliced rail network graph and returns a summary dictionary."""
     nodes = net["nodes"]
     edges = net["edges"]
@@ -140,76 +144,136 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
             errors.append(f"Edge {eid} exceeds 2.55% grade ({g:.2f}%)")
         if e["role"] in ("platform", "yard") and abs(e["max_segment_grade_pct"]) > 0.05:
             bad_station_grades.append((eid, e["max_segment_grade_pct"]))
+        design_mps = e.get("design_speed_mps")
+        curve_mps = e.get("curve_speed_mps")
+        if design_mps is not None and e["max_speed_mps"] > design_mps + 1e-2:
+            errors.append(
+                f"Edge {eid} max_speed_mps={e['max_speed_mps']:.2f} exceeds design_speed_mps={design_mps:.2f}"
+            )
+        if curve_mps is not None and e["max_speed_mps"] > curve_mps + 1e-2:
+            errors.append(
+                f"Edge {eid} max_speed_mps={e['max_speed_mps']:.2f} exceeds curve_speed_mps={curve_mps:.2f}"
+            )
         if e["track_class"] in ("high_speed", "high_speed_25kv") and e["role"] in ("fast", "mainline", "thru"):
-            # Validate static alignment speed (ignore intentional procedural TSR reductions when tsr_restricted/closed)
-            geom_mps = min(e.get("design_speed_mps", e["max_speed_mps"]), e.get("curve_speed_mps", e["max_speed_mps"]))
-            check_mps = e["max_speed_mps"] if e.get("operational_status", "open") == "open" else geom_mps
-            kmh = check_mps * 3.6
-            if kmh < 120.0:
-                errors.append(f"HS edge {eid} clamped severely to {kmh:.1f} km/h (R={e['min_radius_m']}m)")
-            elif kmh < 220.0:
-                slow_hs.append((eid, round(kmh, 1), e["min_radius_m"]))
+            # Validate static alignment speed separately (allow intentional TSR below 120 km/h when tsr_restricted)
+            static_cands = [v for v in (design_mps, curve_mps) if v is not None]
+            if e.get("operational_status", "open") == "open":
+                check_mps = e["max_speed_mps"]
+            elif static_cands:
+                check_mps = min(static_cands)
+            else:
+                check_mps = None
+            if check_mps is not None:
+                kmh = check_mps * 3.6
+                if kmh < 120.0:
+                    errors.append(f"HS edge {eid} clamped severely to {kmh:.1f} km/h (R={e['min_radius_m']}m)")
+                elif kmh < 220.0:
+                    slow_hs.append((eid, round(kmh, 1), e["min_radius_m"]))
 
     if bad_station_grades:
         errors.append(f"{len(bad_station_grades)} station/yard edges not flat: {bad_station_grades[:5]}")
     if slow_hs:
         warnings.append(f"{len(slow_hs)} HS edges have curvature speed 120-220 km/h (e.g. {slow_hs[:5]})")
 
-    # 5. Reachability across all stations (full diesel/hybrid + electrified-only)
-    stn_ids = {s["id"] for s in stations}
-    seed_edge = None
-    first_routable_station_edge = None
-    for s in stations:
-        cand = list(s.get("platform_edge_ids") or ()) + list(s.get("yard_edge_ids") or ())
-        for eid in cand:
-            if eid in edges and edges[eid].get("routable", True):
-                if first_routable_station_edge is None:
-                    first_routable_station_edge = eid
-                if edges[eid]["electrification"] != "none":
-                    seed_edge = eid
-                    break
-        if seed_edge:
-            break
-    if not seed_edge:
-        seed_edge = first_routable_station_edge
-    if not seed_edge and edges:
-        seed_edge = next((eid for eid, e in edges.items() if e.get("routable", True)), next(iter(edges.keys())))
+    # 5. Reachability across all stations (full diesel/hybrid + electrified-only), with optional component policy
+    stn_by_id = {s["id"]: s for s in stations}
+    stn_ids = set(stn_by_id.keys())
+    elec_stns = {s["id"] for s in stations if s["electrification"] != "none"}
 
-    def _bfs_stations(graph):
-        if not seed_edge:
+    def _pick_seed_edge(cand_stn_ids: Set[str], require_electrified: bool = False) -> Optional[str]:
+        fallback_eid = None
+        for sid in sorted(cand_stn_ids):
+            s = stn_by_id.get(sid)
+            if not s:
+                continue
+            cand = list(s.get("platform_edge_ids") or ()) + list(s.get("yard_edge_ids") or ())
+            for eid in cand:
+                if eid in edges and edges[eid].get("routable", True):
+                    is_elec = edges[eid]["electrification"] != "none"
+                    if require_electrified:
+                        if is_elec:
+                            return eid
+                    else:
+                        if is_elec:
+                            return eid
+                        if fallback_eid is None:
+                            fallback_eid = eid
+        if fallback_eid:
+            return fallback_eid
+        if not require_electrified and edges and cand_stn_ids == stn_ids:
+            return next((eid for eid, e in edges.items() if e.get("routable", True)), next(iter(edges.keys())))
+        return None
+
+    def _bfs_edge_set(graph: Dict[str, List[str]], start: Optional[str]) -> Set[str]:
+        if not start:
             return set()
-        seen_edges = {seed_edge}
-        q = deque([seed_edge])
+        seen_edges = {start}
+        q = deque([start])
         while q:
             u = q.popleft()
             for v in graph.get(u, []):
                 if v not in seen_edges:
                     seen_edges.add(v)
                     q.append(v)
-        return {edges[e]["station_id"] for e in seen_edges if edges[e].get("station_id")}
+        return seen_edges
 
-    reached_stns = _bfs_stations(adj)
-    unreached = sorted(stn_ids - reached_stns)
-    if unreached:
-        errors.append(f"{len(unreached)} unreachable stations from {seed_edge}: {unreached[:10]}")
-    no_return = sorted(stn_ids - _bfs_stations(rev_adj))
-    if no_return:
-        errors.append(f"{len(no_return)} stations cannot return to {seed_edge}: {no_return[:10]}")
-
-    # Check mutual electrified connectivity across electrified stations
-    elec_stns = {s["id"] for s in stations if s["electrification"] != "none"}
-    if seed_edge and edges[seed_edge]["electrification"] != "none":
-        reached_elec = _bfs_stations(adj_elec)
-        return_elec = _bfs_stations(rev_elec)
+    component_groups: List[Set[str]]
+    if expected_components is not None:
+        component_groups = [set(g) for g in expected_components if g]
+        covered = set().union(*component_groups) if component_groups else set()
+        if covered != stn_ids:
+            missing_comp_stns = sorted(stn_ids - covered)
+            extra_comp_stns = sorted(covered - stn_ids)
+            if missing_comp_stns:
+                errors.append(f"Expected components omit stations: {missing_comp_stns[:10]}")
+            if extra_comp_stns:
+                errors.append(f"Expected components reference unknown stations: {extra_comp_stns[:10]}")
     else:
-        reached_elec = set()
-        return_elec = set()
-    unreached_elec = sorted(elec_stns - reached_elec)
-    if unreached_elec:
-        errors.append(f"{len(unreached_elec)} electrified stations unreachable on electrified rails: {unreached_elec[:10]}")
-    no_return_elec = sorted(elec_stns - return_elec)
-    if no_return_elec:
-        errors.append(f"{len(no_return_elec)} electrified stations cannot return on electrified rails: {no_return_elec[:10]}")
+        component_groups = [stn_ids] if stn_ids else []
+
+    reached_stns: Set[str] = set()
+    reached_elec: Set[str] = set()
+    for comp_idx, comp_stns in enumerate(component_groups):
+        seed_edge = _pick_seed_edge(comp_stns, require_electrified=False)
+        fwd_edges = _bfs_edge_set(adj, seed_edge)
+        rev_edges = _bfs_edge_set(rev_adj, seed_edge)
+        common_edges = fwd_edges & rev_edges
+        comp_mutual = {edges[e]["station_id"] for e in common_edges if edges[e].get("station_id") in comp_stns}
+        comp_fwd = {edges[e]["station_id"] for e in fwd_edges if edges[e].get("station_id") in comp_stns}
+        comp_rev = {edges[e]["station_id"] for e in rev_edges if edges[e].get("station_id") in comp_stns}
+        reached_stns |= comp_mutual
+
+        comp_prefix = f"[component {comp_idx}] " if expected_components is not None else ""
+        unreached = sorted(comp_stns - comp_fwd)
+        if unreached:
+            errors.append(f"{comp_prefix}{len(unreached)} unreachable stations from {seed_edge}: {unreached[:10]}")
+        no_return = sorted(comp_stns - comp_rev)
+        if no_return:
+            errors.append(f"{comp_prefix}{len(no_return)} stations cannot return to {seed_edge}: {no_return[:10]}")
+        asym_mutual = sorted((comp_stns & comp_fwd & comp_rev) - comp_mutual)
+        if asym_mutual:
+            errors.append(f"{comp_prefix}{len(asym_mutual)} stations lack a mutually reachable edge from {seed_edge}: {asym_mutual[:10]}")
+
+        comp_elec = comp_stns & elec_stns
+        if comp_elec:
+            elec_seed = seed_edge if (seed_edge and edges[seed_edge]["electrification"] != "none") else _pick_seed_edge(comp_elec, require_electrified=True)
+            elec_fwd_edges = _bfs_edge_set(adj_elec, elec_seed)
+            elec_rev_edges = _bfs_edge_set(rev_elec, elec_seed)
+            common_elec = elec_fwd_edges & elec_rev_edges
+            comp_elec_mutual = {edges[e]["station_id"] for e in common_elec if edges[e].get("station_id") in comp_elec}
+            comp_elec_fwd = {edges[e]["station_id"] for e in elec_fwd_edges if edges[e].get("station_id") in comp_elec}
+            comp_elec_rev = {edges[e]["station_id"] for e in elec_rev_edges if edges[e].get("station_id") in comp_elec}
+            reached_elec |= comp_elec_mutual
+
+            unreached_elec = sorted(comp_elec - comp_elec_fwd)
+            if unreached_elec:
+                errors.append(f"{comp_prefix}{len(unreached_elec)} electrified stations unreachable on electrified rails: {unreached_elec[:10]}")
+            no_return_elec = sorted(comp_elec - comp_elec_rev)
+            if no_return_elec:
+                errors.append(f"{comp_prefix}{len(no_return_elec)} electrified stations cannot return on electrified rails: {no_return_elec[:10]}")
+            asym_elec = sorted((comp_elec & comp_elec_fwd & comp_elec_rev) - comp_elec_mutual)
+            if asym_elec:
+                errors.append(f"{comp_prefix}{len(asym_elec)} electrified stations lack a mutually reachable electrified edge: {asym_elec[:10]}")
 
     # 6. Planar 2D intersection check (verify vertical clearance >= 6.0m wherever two non-adjacent tracks cross!)
     flat_crossings = []
@@ -220,7 +284,20 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
         for eid, e in edges.items():
             if eid.endswith("_bw"):
                 continue
-            pts = e["geometry"]
+            pts = e.get("geometry")
+            if (
+                not isinstance(pts, (list, tuple))
+                or len(pts) < 2
+                or any(
+                    not isinstance(p, (list, tuple))
+                    or len(p) < 2
+                    or not math.isfinite(p[0])
+                    or not math.isfinite(p[1])
+                    for p in pts
+                )
+            ):
+                errors.append(f"Edge {eid} missing valid geometry (>= 2 coordinate points)")
+                continue
             xs = [p[0] for p in pts]
             ys = [p[1] for p in pts]
             fw_edges.append((eid, e["from_node"], e["to_node"], min(xs), min(ys), max(xs), max(ys), pts))
@@ -307,6 +384,13 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
                 sp_errors.append(
                     f"Slice {slice_key} unexpectedly fragmented into {len(comp_sizes)} station components: {comp_sizes}"
                 )
+            slice_val = validate_graph(
+                sub,
+                check_crossings=False,
+                expected_components=sub["station_components"] if slice_key in _EXPECTED_MULTI_COMPONENT_SPLITS else None,
+            )
+            if not slice_val["valid"]:
+                sp_errors.append(f"Slice {slice_key} failed validation: {slice_val['errors'][:3]}")
             slice_reports[slice_key] = {
                 "regions": list(regs),
                 "stations": len(sub["stations"]),
@@ -321,7 +405,7 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
     for seed in (1, 42, 99):
         p_net, rep = apply_procedural_perturbations(net, PerturbationConfig(seed=seed))
         res = validate_graph(p_net, check_crossings=False)
-        # Note: closed maintenance edges still appear in `edges` with active=False; verify active reachability!
+        # Note: closed maintenance edges still appear in `edges` with active=False; verify active mutual reachability!
         active_adj = defaultdict(list)
         active_rev_adj = defaultdict(list)
         for tr in p_net["transitions"]:
@@ -329,13 +413,19 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
                 active_adj[tr["from_edge"]].append(tr["to_edge"])
                 active_rev_adj[tr["to_edge"]].append(tr["from_edge"])
         start_e = next(
-            (eid for eid, e in p_net["edges"].items() if e["active"] and e.get("station_id") == "Capital_Central_EW"),
+            (
+                eid for eid, e in p_net["edges"].items()
+                if e["active"] and e.get("routable", True) and e.get("station_id") == "Capital_Central_EW"
+            ),
             None,
         )
         if not start_e:
-            start_e = next((eid for eid, e in p_net["edges"].items() if e["active"] and e.get("station_id")), None)
+            start_e = next(
+                (eid for eid, e in p_net["edges"].items() if e["active"] and e.get("routable", True) and e.get("station_id")),
+                None,
+            )
 
-        def _active_bfs_stations(graph):
+        def _active_bfs_edges(graph):
             if not start_e:
                 return set()
             seen = {start_e}
@@ -346,16 +436,22 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
                     if v not in seen:
                         seen.add(v)
                         q.append(v)
-            return {p_net["edges"][e]["station_id"] for e in seen if p_net["edges"][e].get("station_id")}
+            return seen
 
-        active_stns = _active_bfs_stations(active_adj)
-        active_return_stns = _active_bfs_stations(active_rev_adj)
+        active_fwd_edges = _active_bfs_edges(active_adj)
+        active_rev_edges = _active_bfs_edges(active_rev_adj)
+        active_common_edges = active_fwd_edges & active_rev_edges
+        active_stns = {p_net["edges"][e]["station_id"] for e in active_fwd_edges if p_net["edges"][e].get("station_id")}
+        active_return_stns = {p_net["edges"][e]["station_id"] for e in active_rev_edges if p_net["edges"][e].get("station_id")}
+        active_mutual_stns = {p_net["edges"][e]["station_id"] for e in active_common_edges if p_net["edges"][e].get("station_id")}
         if not res["valid"]:
             sp_errors.append(f"Perturbation seed={seed} failed base_valid: {res['errors'][:3]}")
         if len(active_stns) < len(p_net["stations"]):
             sp_errors.append(f"Perturbation seed={seed} lost active reachability: {len(active_stns)}/{len(p_net['stations'])}")
         if len(active_return_stns) < len(p_net["stations"]):
             sp_errors.append(f"Perturbation seed={seed} lost active return reachability: {len(active_return_stns)}/{len(p_net['stations'])}")
+        if len(active_mutual_stns) < len(p_net["stations"]):
+            sp_errors.append(f"Perturbation seed={seed} lost mutually reachable active edge: {len(active_mutual_stns)}/{len(p_net['stations'])}")
         pert_reports.append({
             "seed": seed,
             "closed_edges": len(rep.closed_edges),
@@ -363,7 +459,7 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
             "forced_single_track_spans": len(rep.forced_single_track_spans),
             "degraded_quad_spans": len(rep.degraded_quad_spans),
             "closed_platforms": len(rep.closed_platforms),
-            "active_reachable_stations": f"{len(active_stns)}/{len(p_net['stations'])}",
+            "active_reachable_stations": f"{len(active_mutual_stns)}/{len(p_net['stations'])}",
             "active_return_stations": f"{len(active_return_stns)}/{len(p_net['stations'])}",
             "base_valid": res["valid"],
         })

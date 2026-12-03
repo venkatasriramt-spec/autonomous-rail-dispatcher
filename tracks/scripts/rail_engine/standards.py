@@ -53,8 +53,10 @@ class TurnoutSpec:
 
 def compute_curve_speed_mps(radius_m: float, is_freight: bool = False) -> float:
     """Computes physical safe curving speed v = sqrt(R * a_eff) rounded to 0.01 m/s."""
-    if not math.isfinite(radius_m) or radius_m <= 0:
+    if math.isinf(radius_m) and radius_m > 0:
         return 100.0
+    if not math.isfinite(radius_m) or radius_m <= 0:
+        raise ValueError(f"Invalid curve radius {radius_m!r}: must be positive finite or +inf")
     a_eff = LATERAL_ACCEL_FREIGHT_MPS2 if is_freight else LATERAL_ACCEL_PASSENGER_MPS2
     return round(math.sqrt(radius_m * a_eff), 2)
 

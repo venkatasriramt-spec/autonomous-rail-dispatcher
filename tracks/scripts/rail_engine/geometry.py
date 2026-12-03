@@ -114,12 +114,14 @@ def clean_sliced_polyline(raw: List[Point3D], min_spacing: float = 5.0, geom_tol
         return list(raw)
 
     res: List[Point3D] = [raw[0]]
+    prev_skipped: List[Point3D] = []
     skipped: List[Point3D] = []
     for idx in range(1, len(raw) - 1):
         p = raw[idx]
         nxt = raw[idx + 1]
         d_prev = math.hypot(p[0] - res[-1][0], p[1] - res[-1][1])
         if d_prev <= 1e-3 and abs(p[2] - res[-1][2]) <= 1e-3:
+            skipped.append(p)
             continue
         if (
             d_prev < min_spacing
@@ -130,17 +132,23 @@ def clean_sliced_polyline(raw: List[Point3D], min_spacing: float = 5.0, geom_tol
             skipped.append(p)
         else:
             res.append(p)
+            prev_skipped = list(skipped)
             skipped.clear()
 
     p_end = raw[-1]
     d_end = math.hypot(p_end[0] - res[-1][0], p_end[1] - res[-1][1])
-    if len(res) >= 2 and d_end <= 1e-3 and abs(p_end[2] - res[-1][2]) <= 1e-3:
+    end_omitted_ok = (
+        all(_point_to_seg_deviation(q, res[-2], p_end) <= geom_tol for q in prev_skipped + skipped)
+        if len(res) >= 2
+        else False
+    )
+    if len(res) >= 2 and d_end <= 1e-3 and abs(p_end[2] - res[-1][2]) <= 1e-3 and end_omitted_ok:
         res[-1] = p_end
     elif (
         len(res) >= 2
         and d_end < min_spacing
         and _is_nearly_collinear(res[-2], res[-1], p_end)
-        and all(_point_to_seg_deviation(q, res[-2], p_end) <= geom_tol for q in skipped)
+        and end_omitted_ok
         and _point_to_seg_deviation(res[-1], res[-2], p_end) <= geom_tol
     ):
         res[-1] = p_end
@@ -487,13 +495,39 @@ def solve_vertical_profile(
         dists[i] = dists[i - 1] + math.hypot(pts_2d[i][0] - pts_2d[i - 1][0], pts_2d[i][1] - pts_2d[i - 1][1])
     total_len = dists[-1]
 
+    def _validate_returned_profile(pts_3d: List[Point3D]) -> None:
+        if abs(pts_3d[0][2] - round(z0, 3)) > 1e-6 or abs(pts_3d[-1][2] - round(z1, 3)) > 1e-6:
+            raise ValueError(f"Portal elevation drift on {span_label}")
+        for idx_s in range(len(pts_3d) - 1):
+            ds = math.hypot(pts_3d[idx_s + 1][0] - pts_3d[idx_s][0], pts_3d[idx_s + 1][1] - pts_3d[idx_s][1])
+            dz_s = abs(pts_3d[idx_s + 1][2] - pts_3d[idx_s][2])
+            if ds > 1e-6:
+                seg_grade = dz_s / ds * 100.0
+                if seg_grade > max_grade_pct + 0.05:
+                    raise ValueError(
+                        f"Returned geometry grade {seg_grade:.3f}% exceeds {max_grade_pct:.2f}% for {span_label}"
+                    )
+            elif dz_s > 1e-6:
+                raise ValueError(
+                    f"Infeasible vertical step {dz_s:.3f}m over zero horizontal distance for {span_label}"
+                )
+
     if total_len < 1.0:
-        if abs(z1 - z0) > 1e-3 or elevated_offset_m > 1e-3:
+        if elevated_offset_m > 1e-3:
             raise ValueError(
                 f"Infeasible vertical profile for {span_label}: span length {total_len:.2f}m "
-                f"cannot achieve |z1-z0|={abs(z1 - z0):.3f}m / elevated_offset={elevated_offset_m:.2f}m"
+                f"cannot achieve elevated_offset={elevated_offset_m:.2f}m"
             )
-        return [(pts_2d[i][0], pts_2d[i][1], round(z0, 3)) for i in range(n)], ["at_grade"] * max(0, n - 1)
+        pts_3d = [
+            (
+                round(pts_2d[i][0], 3),
+                round(pts_2d[i][1], 3),
+                round(z0 + (z1 - z0) * (dists[i] / total_len if total_len > 1e-6 else 0.0), 3),
+            )
+            for i in range(n)
+        ]
+        _validate_returned_profile(pts_3d)
+        return pts_3d, ["at_grade"] * max(0, n - 1)
 
     max_slope = max_grade_pct / 100.0
     safe_slope = max_slope * 0.96
@@ -581,57 +615,49 @@ def solve_vertical_profile(
         _pin_and_clamp(z_vals)
 
     # Smooth interior points slightly while keeping both portals/aprons fixed and preserving slope invariant
+    z_pre_smooth = list(z_vals)
     if n >= 5:
-        z_pre_smooth = list(z_vals)
         for _ in range(3):
             smoothed = list(z_vals)
             for i in range(i_start + 1, i_end):
                 smoothed[i] = 0.25 * z_vals[i - 1] + 0.50 * z_vals[i] + 0.25 * z_vals[i + 1]
             z_vals = smoothed
             _pin_and_clamp(z_vals)
-        if elevated_offset_m > 0.0:
-            # Ensure smoothing did not pull a narrow viaduct crest below its reachable target
-            reachable_crests: List[Tuple[float, int, float]] = []
-            for idx in range(i_start + 1, i_end):
-                t_idx = max(z_refs[idx], z_terrs[idx]) + elevated_offset_m
-                cap_idx = min(
-                    z0 + max(0.0, dists[idx] - dists[i_start]) * safe_slope,
-                    z1 + max(0.0, dists[i_end] - dists[idx]) * safe_slope,
-                )
-                if cap_idx >= t_idx - 1e-3:
-                    reachable_crests.append((t_idx, idx, min(t_idx, cap_idx)))
-            if reachable_crests:
-                target_best = max(item[0] for item in reachable_crests)
-                crest_pts = [(idx, reach) for t_idx, idx, reach in reachable_crests if t_idx >= target_best - 1e-3 and z_vals[idx] < reach - 1e-3]
-                if crest_pts:
-                    for idx, reach in crest_pts:
-                        z_vals[idx] = reach
-                    # Expand smooth max-slope shoulders outward from all lowered crest points so _pin_and_clamp preserves them
-                    for idx in range(i_start + 1, i_end):
-                        ds = dists[idx] - dists[idx - 1]
-                        if ds > 1e-6:
-                            z_vals[idx] = max(z_vals[idx], z_vals[idx - 1] - ds * safe_slope)
-                    for idx in range(i_end - 1, i_start, -1):
-                        ds = dists[idx + 1] - dists[idx]
-                        if ds > 1e-6:
-                            z_vals[idx] = max(z_vals[idx], z_vals[idx + 1] - ds * safe_slope)
-                    _pin_and_clamp(z_vals)
-                    if all(z_vals[idx] < z_pre_smooth[idx] - 1e-3 for t_idx, idx, _ in reachable_crests if t_idx >= target_best - 1e-3):
-                        z_vals = z_pre_smooth
+
+    if elevated_offset_m > 0.0:
+        # Ensure smoothing or short-span interpolation did not pull a narrow viaduct crest below its reachable target
+        reachable_crests: List[Tuple[float, int, float]] = []
+        for idx in range(i_start + 1, i_end):
+            t_idx = max(z_refs[idx], z_terrs[idx]) + elevated_offset_m
+            cap_idx = min(
+                z0 + max(0.0, dists[idx] - dists[i_start]) * safe_slope,
+                z1 + max(0.0, dists[i_end] - dists[idx]) * safe_slope,
+            )
+            if cap_idx >= t_idx - 1e-3:
+                reachable_crests.append((t_idx, idx, min(t_idx, cap_idx)))
+        if reachable_crests:
+            target_best = max(item[0] for item in reachable_crests)
+            crest_pts = [(idx, reach) for t_idx, idx, reach in reachable_crests if t_idx >= target_best - 1e-3 and z_vals[idx] < reach - 1e-3]
+            if crest_pts:
+                for idx, reach in crest_pts:
+                    z_vals[idx] = reach
+                # Expand smooth max-slope shoulders outward from all lowered crest points so _pin_and_clamp preserves them
+                for idx in range(i_start + 1, i_end):
+                    ds = dists[idx] - dists[idx - 1]
+                    if ds > 1e-6:
+                        z_vals[idx] = max(z_vals[idx], z_vals[idx - 1] - ds * safe_slope)
+                for idx in range(i_end - 1, i_start, -1):
+                    ds = dists[idx + 1] - dists[idx]
+                    if ds > 1e-6:
+                        z_vals[idx] = max(z_vals[idx], z_vals[idx + 1] - ds * safe_slope)
+                _pin_and_clamp(z_vals)
+                if all(z_vals[idx] < z_pre_smooth[idx] - 1e-3 for t_idx, idx, _ in reachable_crests if t_idx >= target_best - 1e-3):
+                    z_vals = z_pre_smooth
 
     pts_3d = [(round(pts_2d[i][0], 3), round(pts_2d[i][1], 3), round(z_vals[i], 3)) for i in range(n)]
 
     # Verify grade & portal elevations on returned geometry
-    if abs(pts_3d[0][2] - round(z0, 3)) > 1e-6 or abs(pts_3d[-1][2] - round(z1, 3)) > 1e-6:
-        raise ValueError(f"Portal elevation drift on {span_label}")
-    for i in range(n - 1):
-        ds = math.hypot(pts_3d[i + 1][0] - pts_3d[i][0], pts_3d[i + 1][1] - pts_3d[i][1])
-        if ds > 1e-6:
-            seg_grade = abs(pts_3d[i + 1][2] - pts_3d[i][2]) / ds * 100.0
-            if seg_grade > max_grade_pct + 0.05:
-                raise ValueError(
-                    f"Returned geometry grade {seg_grade:.3f}% exceeds {max_grade_pct:.2f}% for {span_label}"
-                )
+    _validate_returned_profile(pts_3d)
     if elevated_offset_m > 0.0:
         max_achieved = max(
             (pts_3d[i][2] - max(z_refs[i], z_terrs[i]) for i in range(i_start + 1, i_end)),
@@ -780,7 +806,11 @@ def shared_edge_interior_min_dz(
     n1, n2 = len(pts1), len(pts2)
     for a_i in range(n1 - 1):
         a, b = pts1[a_i], pts1[a_i + 1]
-        is_end_1 = a_i == 0 or a_i == n1 - 2
+        ep1_cands: List[Tuple[Point3D, Point3D]] = []
+        if a_i == 0:
+            ep1_cands.append((a, b))
+        if a_i == n1 - 2:
+            ep1_cands.append((b, a))
         for b_i in range(n2 - 1):
             c, d = pts2[b_i], pts2[b_i + 1]
             dz = segment_intersection_min_dz(a, b, c, d, eps=eps)
@@ -788,25 +818,51 @@ def shared_edge_interior_min_dz(
                 continue
             if shared_pts_2d:
                 denom = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1]) * (d[0] - c[0])
+                ep2_cands: List[Tuple[Point3D, Point3D]] = []
+                if b_i == 0:
+                    ep2_cands.append((c, d))
+                if b_i == n2 - 2:
+                    ep2_cands.append((d, c))
+                touch_eps = max(eps, 1e-5)
                 if abs(denom) > eps:
                     t = max(0.0, min(1.0, ((c[0] - a[0]) * (d[1] - c[1]) - (c[1] - a[1]) * (d[0] - c[0])) / denom))
                     ix = a[0] + t * (b[0] - a[0])
                     iy = a[1] + t * (b[1] - a[1])
-                    is_end_2 = b_i == 0 or b_i == n2 - 2
-                    if is_end_1 and is_end_2 and any(
-                        math.hypot(ix - sx, iy - sy) <= endpoint_eps for sx, sy in shared_pts_2d
-                    ):
+                    exempt = False
+                    for p1, o1 in ep1_cands:
+                        for p2, o2 in ep2_cands:
+                            if math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > touch_eps:
+                                continue
+                            if not any(math.hypot(p1[0] - sx, p1[1] - sy) <= endpoint_eps for sx, sy in shared_pts_2d):
+                                continue
+                            v1x, v1y = o1[0] - p1[0], o1[1] - p1[1]
+                            v2x, v2y = o2[0] - p2[0], o2[1] - p2[1]
+                            dot = v1x * v2x + v1y * v2y
+                            if (
+                                math.hypot(ix - p1[0], iy - p1[1]) <= touch_eps
+                                and math.hypot(ix - p2[0], iy - p2[1]) <= touch_eps
+                            ) or dot <= 0.0:
+                                exempt = True
+                                break
+                        if exempt:
+                            break
+                    if exempt:
                         continue
                 else:
                     use_x = max(abs(b[0] - a[0]), abs(d[0] - c[0])) >= max(abs(b[1] - a[1]), abs(d[1] - c[1]))
                     r1 = sorted((a[0], b[0])) if use_x else sorted((a[1], b[1]))
                     r2 = sorted((c[0], d[0])) if use_x else sorted((c[1], d[1]))
                     overlap_len = min(r1[1], r2[1]) - max(r1[0], r2[0])
-                    if overlap_len <= overlap_eps:
-                        is_end_2 = b_i == 0 or b_i == n2 - 2
+                    if overlap_len <= overlap_eps and ep1_cands and ep2_cands:
                         p_ov = r1[0] if abs(r1[0] - r2[1]) <= overlap_eps else r1[1]
-                        if is_end_1 and is_end_2 and any(
-                            abs(p_ov - (sx if use_x else sy)) <= endpoint_eps for sx, sy in shared_pts_2d
+                        if any(
+                            math.hypot(p1[0] - sx, p1[1] - sy) <= endpoint_eps
+                            and math.hypot(p2[0] - sx, p2[1] - sy) <= endpoint_eps
+                            and math.hypot(p1[0] - p2[0], p1[1] - p2[1]) <= endpoint_eps
+                            and abs(p_ov - (sx if use_x else sy)) <= endpoint_eps
+                            for p1, _ in ep1_cands
+                            for p2, _ in ep2_cands
+                            for sx, sy in shared_pts_2d
                         ):
                             continue
             if dz < min_dz:

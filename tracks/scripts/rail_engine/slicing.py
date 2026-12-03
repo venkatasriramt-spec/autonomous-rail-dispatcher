@@ -219,14 +219,16 @@ def slice_network_by_regions(
         copy.deepcopy(jn) for jn in net["junctions"]
         if jn["region_id"] in allowed
     ]
+    kept_stn_ids = {s["id"] for s in sliced_stations}
     sliced_corridors: List[Dict[str, Any]] = []
     for c in net["corridors"]:
         kept_c_edges = [eid for eid in c["edge_ids"] if eid in kept_edge_ids]
         if c["region_id"] in allowed or kept_c_edges:
             c_copy = copy.deepcopy(c)
             c_copy["edge_ids"] = kept_c_edges
+            if "stops" in c_copy:
+                c_copy["stops"] = [sid for sid in c_copy["stops"] if sid in kept_stn_ids]
             sliced_corridors.append(c_copy)
-    kept_stn_ids = {s["id"] for s in sliced_stations}
     sliced_transfers = [
         copy.deepcopy(t) for t in net.get("turmbahnhof_transfers", [])
         if t["lower"] in kept_stn_ids and t["upper"] in kept_stn_ids
@@ -325,7 +327,7 @@ def slice_network_by_regions(
         "included_regions": sorted(allowed),
         "standards": copy.deepcopy(net["standards"]),
         "bounds": [round(min(xs), 1), round(min(ys), 1), round(max(xs), 1), round(max(ys), 1)],
-        "regions": {k: v for k, v in net["regions"].items() if k in allowed},
+        "regions": {k: copy.deepcopy(v) for k, v in net["regions"].items() if k in allowed},
         "boundary_portals": boundary_portals_meta,
         "station_components": components,
         "turmbahnhof_transfers": sliced_transfers,

@@ -161,11 +161,13 @@ class MicroNetworkBuilder:
     def __init__(self, plan: NationalMacroPlan, terrain: CountryTerrain = DEFAULT_TERRAIN) -> None:
         self.plan = plan
         self.terrain = terrain
+        self._reset_build_state()
 
+    def _refresh_plan_indices(self) -> None:
         self._port_track_counts: Dict[str, int] = {}
         self._port_profiles: Dict[str, str] = {}
         self._corridor_port_links: Dict[str, CorridorSpec] = {}
-        for c in plan.corridors:
+        for c in self.plan.corridors:
             self._port_track_counts[c.from_node] = c.num_tracks
             self._port_track_counts[c.to_node] = c.num_tracks
             self._port_profiles[c.from_node] = c.profile
@@ -173,9 +175,8 @@ class MicroNetworkBuilder:
             self._corridor_port_links[c.from_node] = c
             self._corridor_port_links[c.to_node] = c
 
-        self._reset_build_state()
-
     def _reset_build_state(self) -> None:
+        self._refresh_plan_indices()
         self.nodes: Dict[str, Dict[str, Any]] = {}
         self.edges: Dict[str, Dict[str, Any]] = {}
         self.switches: List[Dict[str, Any]] = []
@@ -809,8 +810,15 @@ class MicroNetworkBuilder:
         step_len = 75.0
         n_steps = max(len(neg_cores), len(pos_cores), 1)
         s_fan_len = max(step_len * 1.5, (n_steps + 1) * step_len)
-        s_xov_len = 190.0 if num_portal_tracks >= 2 else 45.0
-        s_sig_lead = 140.0
+        if num_portal_tracks == 2:
+            s_xov_len = 300.1
+            s_sig_lead = 29.9
+        elif num_portal_tracks >= 4:
+            s_xov_len = 190.0
+            s_sig_lead = 140.0
+        else:
+            s_xov_len = 45.0
+            s_sig_lead = 140.0
         s_portal = s_fan_len + s_xov_len + s_sig_lead
 
         turnout_prof = TRACK_PROFILES["regional_fast"]
@@ -913,9 +921,8 @@ class MicroNetworkBuilder:
 
         elif num_portal_tracks == 2:
             l_neg, l_pos = base_offs[0], base_offs[1]
-            # Paired universal crossover between l_neg and l_pos inside [s_fan_start, s_home] (s_xov_len=190m):
-            # s_home -> sA (-10m) -> sB (-90m) -> sC (-100m) -> sD (-180m) -> s_fan_start (-190m)
-            sA = s_home - 10.0
+            # Paired universal crossover inside [s_fan_start, s_home] with >=120m home clearance before switch nR_A
+            sA = s_home - (DEFAULT_CLEARANCE_M + 0.1)
             sB = sA - 80.0
             sC = sB - 10.0
             sD = sC - 80.0
@@ -1022,8 +1029,8 @@ class MicroNetworkBuilder:
             e_fL2 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_1F", n_fL_1, n_fL_FE, [pt_at(s_ff_end, o_fL), pt_at(s_fan_start, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
             # Fast<->Slow & Fast<->Fast Crossovers
-            x_sf_R = self._add_edge_pair(f"{stn.id}_{end_name}_xsfR", n_sR_0, n_fR_0, s_curve_pts(s_fs, o_sR, s_fs_end, o_fR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=22.22, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            x_sf_L = self._add_edge_pair(f"{stn.id}_{end_name}_xsfL", n_sL_0, n_fL_0, s_curve_pts(s_fs, o_sL, s_fs_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=22.22, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_sf_R = self._add_edge_pair(f"{stn.id}_{end_name}_xsfR", n_sR_0, n_fR_0, s_curve_pts(s_fs, o_sR, s_fs_end, o_fR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_sf_L = self._add_edge_pair(f"{stn.id}_{end_name}_xsfL", n_sL_0, n_fL_0, s_curve_pts(s_fs, o_sL, s_fs_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
             x_ff = self._add_edge_pair(f"{stn.id}_{end_name}_xff", n_fR_1, n_fL_1, s_curve_pts(s_ff, o_fR, s_ff_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=xov_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
             # Home signals
@@ -1035,28 +1042,28 @@ class MicroNetworkBuilder:
 
             # Transitions & switch registrations at 4-track throat crossovers
             self._add_transition(n_sR_0, e_sR0[0], e_sR1[0], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_sR_0, e_sR0[0], x_sf_R[0], "switch_diverging", 22.22, cg_throat)
+            self._add_transition(n_sR_0, e_sR0[0], x_sf_R[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_sR_0, e_sR1[1], e_sR0[1], "switch_merge", conflict_group=cg_throat)
-            self._add_transition(n_sR_0, x_sf_R[1], e_sR0[1], "switch_merge", 22.22, cg_throat)
-            self._register_switch(f"{n_sR_0}_sw", n_sR_0, stn.region_id, e_sR0[0], e_sR1[0], x_sf_R[0], "throat_turnout", station_id=stn.id)
+            self._add_transition(n_sR_0, x_sf_R[1], e_sR0[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_sR_0}_sw", n_sR_0, stn.region_id, e_sR0[0], e_sR1[0], x_sf_R[0], turnout_spec.name, station_id=stn.id)
 
             self._add_transition(n_sL_0, e_sL0[0], e_sL1[0], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_sL_0, e_sL0[0], x_sf_L[0], "switch_diverging", 22.22, cg_throat)
+            self._add_transition(n_sL_0, e_sL0[0], x_sf_L[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_sL_0, e_sL1[1], e_sL0[1], "switch_merge", conflict_group=cg_throat)
-            self._add_transition(n_sL_0, x_sf_L[1], e_sL0[1], "switch_merge", 22.22, cg_throat)
-            self._register_switch(f"{n_sL_0}_sw", n_sL_0, stn.region_id, e_sL0[0], e_sL1[0], x_sf_L[0], "throat_turnout", station_id=stn.id)
+            self._add_transition(n_sL_0, x_sf_L[1], e_sL0[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_sL_0}_sw", n_sL_0, stn.region_id, e_sL0[0], e_sL1[0], x_sf_L[0], turnout_spec.name, station_id=stn.id)
 
             self._add_transition(n_fR_0, e_fR0[0], e_fR1[0], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_fR_0, x_sf_R[0], e_fR1[0], "switch_merge", 22.22, cg_throat)
+            self._add_transition(n_fR_0, x_sf_R[0], e_fR1[0], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_fR_0, e_fR1[1], e_fR0[1], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_fR_0, e_fR1[1], x_sf_R[1], "switch_diverging", 22.22, cg_throat)
-            self._register_switch(f"{n_fR_0}_sw", n_fR_0, stn.region_id, e_fR1[1], e_fR0[1], x_sf_R[1], "throat_turnout", station_id=stn.id)
+            self._add_transition(n_fR_0, e_fR1[1], x_sf_R[1], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fR_0}_sw", n_fR_0, stn.region_id, e_fR1[1], e_fR0[1], x_sf_R[1], turnout_spec.name, station_id=stn.id)
 
             self._add_transition(n_fL_0, e_fL0[0], e_fL1[0], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_fL_0, x_sf_L[0], e_fL1[0], "switch_merge", 22.22, cg_throat)
+            self._add_transition(n_fL_0, x_sf_L[0], e_fL1[0], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_fL_0, e_fL1[1], e_fL0[1], "switch_normal", conflict_group=cg_throat)
-            self._add_transition(n_fL_0, e_fL1[1], x_sf_L[1], "switch_diverging", 22.22, cg_throat)
-            self._register_switch(f"{n_fL_0}_sw", n_fL_0, stn.region_id, e_fL1[1], e_fL0[1], x_sf_L[1], "throat_turnout", station_id=stn.id)
+            self._add_transition(n_fL_0, e_fL1[1], x_sf_L[1], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fL_0}_sw", n_fL_0, stn.region_id, e_fL1[1], e_fL0[1], x_sf_L[1], turnout_spec.name, station_id=stn.id)
 
             self._add_transition(n_fR_1, e_fR1[0], e_fR2[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_fR_1, e_fR1[0], x_ff[0], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
@@ -1967,15 +1974,48 @@ class MicroNetworkBuilder:
         last_pair = None
         pending_merge: Optional[Tuple[str, str, str, Tuple[str, str], str]] = None
 
-        for idx in range(k):
-            s_center = (idx + 1) / (k + 1) * sp_len
-            max_swA = sp_len - (k - idx) * (loop_len + 250.0)
-            s_swA = min(max_swA, max(cur_s + 250.0, s_center - L_clear * 0.5 - L_turn))
-            s_sidA = s_swA + L_turn
+        def _poly_max_grade_pct(pts: List[Point3D]) -> float:
+            mx = 0.0
+            for gi in range(len(pts) - 1):
+                q0, q1 = pts[gi], pts[gi + 1]
+                ds = math.hypot(round(q1[0], 3) - round(q0[0], 3), round(q1[1], 3) - round(q0[1], 3))
+                if ds > 1e-6:
+                    sg = abs(round(q1[2], 3) - round(q0[2], 3)) / ds * 100.0
+                    if sg > mx:
+                        mx = sg
+            return mx
+
+        def _linearize_loop_z(
+            p_swA: Point3D, p_swB: Point3D, p_sidA_off: Point3D, p_sidB_off: Point3D,
+            lead_in: List[Point3D], sid_mid: List[Point3D], lead_out: List[Point3D],
+        ) -> Tuple[Point3D, Point3D, List[Point3D], List[Point3D], List[Point3D]]:
+            z0 = round(p_swA[2], 3)
+            z1 = round(p_swB[2], 3)
+            d_lin = compute_polyline_lengths([p_swA] + lead_in[1:])
+            d_mid = compute_polyline_lengths([p_sidA_off] + sid_mid[1:])
+            d_lout = compute_polyline_lengths([p_sidB_off] + lead_out[1:])
+            tot = d_lin[-1] + d_mid[-1] + d_lout[-1]
+            if tot <= 1e-6:
+                return p_sidA_off, p_sidB_off, lead_in, sid_mid, lead_out
+            def _z_at(s_val: float) -> float:
+                return round(z0 + (z1 - z0) * (s_val / tot), 3)
+            new_lin = [p_swA] + [(p[0], p[1], _z_at(d_lin[i])) for i, p in enumerate(lead_in[1:], start=1)]
+            zA_off = _z_at(d_lin[-1])
+            new_sidA_off = (p_sidA_off[0], p_sidA_off[1], zA_off)
+            new_lin[-1] = new_sidA_off
+            new_mid = [new_sidA_off] + [(p[0], p[1], _z_at(d_lin[-1] + d_mid[i])) for i, p in enumerate(sid_mid[1:], start=1)]
+            zB_off = _z_at(d_lin[-1] + d_mid[-1])
+            new_sidB_off = (p_sidB_off[0], p_sidB_off[1], zB_off)
+            new_mid[-1] = new_sidB_off
+            new_lout = [new_sidB_off] + [(p[0], p[1], _z_at(d_lin[-1] + d_mid[-1] + d_lout[i])) for i, p in enumerate(lead_out[1:], start=1)]
+            new_lout[-1] = p_swB
+            return new_sidA_off, new_sidB_off, new_lin, new_mid, new_lout
+
+        def _build_loop_geom(s_swA_val: float) -> Tuple[float, float, float, float, Point3D, Point3D, Point3D, Point3D, List[Point3D], List[Point3D], List[Point3D], float]:
+            s_sidA = s_swA_val + L_turn
             s_sidB = s_sidA + L_clear
             s_swB = s_sidB + L_turn
-
-            p_swA, t_swA = sample_along_polyline(sp_3d, sp_dists, s_swA)
+            p_swA, t_swA = sample_along_polyline(sp_3d, sp_dists, s_swA_val)
             p_swB, t_swB = sample_along_polyline(sp_3d, sp_dists, s_swB)
             p_sidA, tanA = sample_along_polyline(sp_3d, sp_dists, s_sidA)
             p_sidB, tanB = sample_along_polyline(sp_3d, sp_dists, s_sidB)
@@ -1983,8 +2023,67 @@ class MicroNetworkBuilder:
             n_swB_l = left_normal(t_swB)
             nA = left_normal(tanA)
             nB = left_normal(tanB)
-            p_sidA_off = (round(p_sidA[0] - nA[0] * 4.8, 3), round(p_sidA[1] - nA[1] * 4.8, 3), p_sidA[2])
-            p_sidB_off = (round(p_sidB[0] - nB[0] * 4.8, 3), round(p_sidB[1] - nB[1] * 4.8, 3), p_sidB[2])
+            p_sidA_off = (round(p_sidA[0] - nA[0] * 4.8, 3), round(p_sidA[1] - nA[1] * 4.8, 3), round(p_sidA[2], 3))
+            p_sidB_off = (round(p_sidB[0] - nB[0] * 4.8, 3), round(p_sidB[1] - nB[1] * 4.8, 3), round(p_sidB[2], 3))
+            lin = generate_quintic_turnout_offset(sp_3d, sp_dists, s_swA_val, s_sidA, 0.0, -4.8, start_normal=n_swA_l, end_normal=nA)
+            smid = offset_polyline(slice_polyline(sp_3d, sp_dists, s_sidA, s_sidB), -4.8, start_normal=nA, end_normal=nB)
+            lout = generate_quintic_turnout_offset(sp_3d, sp_dists, s_sidB, s_swB, -4.8, 0.0, start_normal=nB, end_normal=n_swB_l)
+            lin_s = [(round(p_swA[0], 3), round(p_swA[1], 3), round(p_swA[2], 3))] + lin[1:-1] + [p_sidA_off]
+            smid_s = [p_sidA_off] + smid[1:-1] + [p_sidB_off]
+            lout_s = [p_sidB_off] + lout[1:-1] + [(round(p_swB[0], 3), round(p_swB[1], 3), round(p_swB[2], 3))]
+            mx_g = max(_poly_max_grade_pct(lin_s), _poly_max_grade_pct(smid_s), _poly_max_grade_pct(lout_s))
+            return s_swA_val, s_sidA, s_sidB, s_swB, p_swA, p_swB, p_sidA_off, p_sidB_off, lin, smid, lout, mx_g
+
+        for idx in range(k):
+            s_center = (idx + 1) / (k + 1) * sp_len
+            min_swA = cur_s + 250.0
+            max_swA = sp_len - (k - idx) * (loop_len + 250.0)
+            s_swA_pref = min(max_swA, max(min_swA, s_center - L_clear * 0.5 - L_turn))
+
+            cand_offsets = [0.0]
+            if max_swA > min_swA + 1.0:
+                step_sw = max(25.0, (max_swA - min_swA) / 40.0)
+                k_max = int(math.ceil((max_swA - min_swA) / step_sw)) + 1
+                for m in range(1, k_max):
+                    cand_offsets.extend([m * step_sw, -m * step_sw])
+            seen_s: set[float] = set()
+            chosen_geom = None
+            best_chord_geom = None
+            best_chord_grade = float("inf")
+            for off_s in cand_offsets:
+                s_cand = round(min(max_swA, max(min_swA, s_swA_pref + off_s)), 3)
+                if s_cand in seen_s:
+                    continue
+                seen_s.add(s_cand)
+                geom = _build_loop_geom(s_cand)
+                if geom[-1] <= sid_prof.max_grade_pct + 1e-6:
+                    chosen_geom = geom
+                    break
+                chord_g = abs(geom[5][2] - geom[4][2]) / max(1.0, loop_len) * 100.0
+                if chord_g < best_chord_grade:
+                    best_chord_grade = chord_g
+                    best_chord_geom = geom
+
+            if chosen_geom is None and best_chord_geom is not None and best_chord_grade <= sid_prof.max_grade_pct - 0.01:
+                s_swA, s_sidA, s_sidB, s_swB, p_swA, p_swB, p_sidA_off, p_sidB_off, lead_in_pts, sid_mid_pts, lead_out_pts, _ = best_chord_geom
+                p_sidA_off, p_sidB_off, lead_in_pts, sid_mid_pts, lead_out_pts = _linearize_loop_z(
+                    (round(p_swA[0], 3), round(p_swA[1], 3), round(p_swA[2], 3)),
+                    (round(p_swB[0], 3), round(p_swB[1], 3), round(p_swB[2], 3)),
+                    p_sidA_off, p_sidB_off, lead_in_pts, sid_mid_pts, lead_out_pts,
+                )
+                lin_g = _poly_max_grade_pct(lead_in_pts)
+                mid_g = _poly_max_grade_pct(sid_mid_pts)
+                out_g = _poly_max_grade_pct(lead_out_pts)
+                if max(lin_g, mid_g, out_g) <= sid_prof.max_grade_pct + 1e-6:
+                    chosen_geom = (s_swA, s_sidA, s_sidB, s_swB, p_swA, p_swB, p_sidA_off, p_sidB_off, lead_in_pts, sid_mid_pts, lead_out_pts, max(lin_g, mid_g, out_g))
+
+            if chosen_geom is None:
+                raise ValueError(
+                    f"Passing loop {span_id}_lp{idx} cannot satisfy siding max_grade_pct={sid_prof.max_grade_pct:.2f}% "
+                    f"(min chord grade {best_chord_grade:.3f}% in [{min_swA:.1f}, {max_swA:.1f}]m)"
+                )
+
+            s_swA, s_sidA, s_sidB, s_swB, p_swA, p_swB, p_sidA_off, p_sidB_off, lead_in_pts, sid_mid_pts, lead_out_pts, _ = chosen_geom
 
             n_swA = self._add_node(f"{span_id}_lp{idx}_swA", p_swA, "switch", corr.region_id, corridor_id=corr.id)
             n_swB = self._add_node(f"{span_id}_lp{idx}_swB", p_swB, "switch", corr.region_id, corridor_id=corr.id)
@@ -2014,23 +2113,14 @@ class MicroNetworkBuilder:
                 f"{span_id}_lp{idx}_main", n_swA, n_swB, main_pts, prof, "mainline",
                 corr.region_id, nom, corridor_id=corr.id, fw_routable=True, bw_routable=bidi,
             )
-            # Siding leg (-4.8m offset)
-            lead_in_pts = generate_quintic_turnout_offset(
-                sp_3d, sp_dists, s_swA, s_sidA, 0.0, -4.8,
-                start_normal=n_swA_l, end_normal=nA,
-            )
-            sid_mid_pts = offset_polyline(
-                slice_polyline(sp_3d, sp_dists, s_sidA, s_sidB), -4.8,
-                start_normal=nA, end_normal=nB,
-            )
-            lead_out_pts = generate_quintic_turnout_offset(
-                sp_3d, sp_dists, s_sidB, s_swB, -4.8, 0.0,
-                start_normal=nB, end_normal=n_swB_l,
-            )
-
             l_in = self._add_edge_pair(f"{span_id}_lp{idx}_lin", n_swA, n_sidA, lead_in_pts, sid_prof, "passing_loop", corr.region_id, nom, override_speed=TURNOUT_SPECS["passing_loop"].diverging_speed_mps, override_elec=prof.electrification, corridor_id=corr.id, fw_routable=True, bw_routable=bidi)
             s_mid = self._add_edge_pair(f"{span_id}_lp{idx}_sid", n_sidA, n_sidB, sid_mid_pts, sid_prof, "passing_loop", corr.region_id, nom, override_elec=prof.electrification, corridor_id=corr.id, fw_routable=True, bw_routable=bidi)
             l_out = self._add_edge_pair(f"{span_id}_lp{idx}_lout", n_sidB, n_swB, lead_out_pts, sid_prof, "passing_loop", corr.region_id, nom, override_speed=TURNOUT_SPECS["passing_loop"].diverging_speed_mps, override_elec=prof.electrification, corridor_id=corr.id, fw_routable=True, bw_routable=bidi)
+            for eid in (l_in[0], l_in[1], s_mid[0], s_mid[1], l_out[0], l_out[1]):
+                if self.edges[eid]["max_segment_grade_pct"] > sid_prof.max_grade_pct + 1e-6:
+                    raise ValueError(
+                        f"Emitted passing loop edge {eid} grade {self.edges[eid]['max_segment_grade_pct']:.3f}% exceeds {sid_prof.max_grade_pct:.2f}%"
+                    )
 
             # Transitions, switches & signals
             cg_lp = f"{span_id}_lp{idx}"
@@ -2652,35 +2742,100 @@ class MicroNetworkBuilder:
                     tr["catenary_boundary"] = True
 
     def _prune_unidirectional_dead_ends(self) -> None:
-        """Marks orphaned throat stubs non-routable and rejects open non-cyclic one-way corridors."""
-        if all(e.get("routable", True) for e in self.edges.values()):
-            return
-        while True:
-            in_deg: Dict[str, int] = defaultdict(int)
-            out_deg: Dict[str, int] = defaultdict(int)
-            kept_transitions = []
-            changed = False
-            for tr in self.transitions:
-                fe, te = tr["from_edge"], tr["to_edge"]
-                if self.edges[fe].get("routable", True) and self.edges[te].get("routable", True):
-                    kept_transitions.append(tr)
-                    out_deg[fe] += 1
-                    in_deg[te] += 1
+        """Marks orphaned throat stubs non-routable and rejects corridor edges outside directed cycles."""
+        if not all(e.get("routable", True) for e in self.edges.values()):
+            while True:
+                in_deg: Dict[str, int] = defaultdict(int)
+                out_deg: Dict[str, int] = defaultdict(int)
+                kept_transitions = []
+                changed = False
+                for tr in self.transitions:
+                    fe, te = tr["from_edge"], tr["to_edge"]
+                    if self.edges[fe].get("routable", True) and self.edges[te].get("routable", True):
+                        kept_transitions.append(tr)
+                        out_deg[fe] += 1
+                        in_deg[te] += 1
+                    else:
+                        changed = True
+                self.transitions = kept_transitions
+                for eid, e in self.edges.items():
+                    if e.get("routable", True) and (in_deg[eid] == 0 or out_deg[eid] == 0):
+                        if e.get("corridor_id") is not None:
+                            raise ValueError(
+                                f"Unidirectional corridor {e['corridor_id']} (edge {eid}) is not part of a closed directed cycle "
+                                f"and cannot support round-trip routing"
+                            )
+                        e["routable"] = False
+                        changed = True
+                if not changed:
+                    break
+            self._transition_keys = {(tr["node_id"], tr["from_edge"], tr["to_edge"]) for tr in self.transitions}
+
+        # Verify every remaining routable corridor edge belongs to a directed cycle via iterative Tarjan SCC
+        routable_edges = [eid for eid, e in self.edges.items() if e.get("routable", True)]
+        adj: Dict[str, List[str]] = defaultdict(list)
+        self_loops: set[str] = set()
+        for tr in self.transitions:
+            fe, te = tr["from_edge"], tr["to_edge"]
+            if self.edges[fe].get("routable", True) and self.edges[te].get("routable", True):
+                adj[fe].append(te)
+                if fe == te:
+                    self_loops.add(fe)
+
+        idx_ctr = 0
+        indices: Dict[str, int] = {}
+        lowlink: Dict[str, int] = {}
+        on_stack: set[str] = set()
+        t_stack: List[str] = []
+        scc_size: Dict[str, int] = {}
+
+        for root in routable_edges:
+            if root in indices:
+                continue
+            call_stack: List[Tuple[str, int]] = [(root, 0)]
+            indices[root] = lowlink[root] = idx_ctr
+            idx_ctr += 1
+            t_stack.append(root)
+            on_stack.add(root)
+            while call_stack:
+                v, ni = call_stack[-1]
+                nbrs = adj.get(v, ())
+                if ni < len(nbrs):
+                    call_stack[-1] = (v, ni + 1)
+                    w = nbrs[ni]
+                    if w not in indices:
+                        indices[w] = lowlink[w] = idx_ctr
+                        idx_ctr += 1
+                        t_stack.append(w)
+                        on_stack.add(w)
+                        call_stack.append((w, 0))
+                    elif w in on_stack and indices[w] < lowlink[v]:
+                        lowlink[v] = indices[w]
                 else:
-                    changed = True
-            self.transitions = kept_transitions
-            for eid, e in self.edges.items():
-                if e.get("routable", True) and (in_deg[eid] == 0 or out_deg[eid] == 0):
-                    if e.get("corridor_id") is not None:
-                        raise ValueError(
-                            f"Unidirectional corridor {e['corridor_id']} (edge {eid}) is not part of a closed directed cycle "
-                            f"and cannot support round-trip routing"
-                        )
-                    e["routable"] = False
-                    changed = True
-            if not changed:
-                break
-        self._transition_keys = {(tr["node_id"], tr["from_edge"], tr["to_edge"]) for tr in self.transitions}
+                    call_stack.pop()
+                    if call_stack:
+                        parent = call_stack[-1][0]
+                        if lowlink[v] < lowlink[parent]:
+                            lowlink[parent] = lowlink[v]
+                    if lowlink[v] == indices[v]:
+                        comp: List[str] = []
+                        while True:
+                            w = t_stack.pop()
+                            on_stack.remove(w)
+                            comp.append(w)
+                            if w == v:
+                                break
+                        sz = len(comp)
+                        for w in comp:
+                            scc_size[w] = sz
+
+        for eid in routable_edges:
+            e = self.edges[eid]
+            if e.get("corridor_id") is not None and scc_size.get(eid, 0) < 2 and eid not in self_loops:
+                raise ValueError(
+                    f"Unidirectional corridor {e['corridor_id']} (edge {eid}) is not part of a closed directed cycle "
+                    f"and cannot support round-trip routing"
+                )
 
     def build(self) -> Dict[str, Any]:
         self._reset_build_state()

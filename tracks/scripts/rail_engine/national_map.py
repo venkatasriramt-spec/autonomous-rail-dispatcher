@@ -1525,6 +1525,10 @@ def audit_macro_plan(plan: NationalMacroPlan) -> Dict[str, List[str]]:
                 issues["alignment_warnings"].append(
                     f"Corridor {c.id} ({c.from_node}->{c.to_node}): dot0={dot0:.2f}, dot1={dot1:.2f}"
                 )
+        else:
+            issues["alignment_warnings"].append(
+                f"Corridor {c.id} ({c.from_node}->{c.to_node}): degenerate zero-length 2D alignment"
+            )
 
     polys: List[Tuple[str, List[Tuple[float, float, float]], List[Optional[str]]]] = []
     for c in plan.corridors:
@@ -1541,32 +1545,6 @@ def audit_macro_plan(plan: NationalMacroPlan) -> Dict[str, List[str]]:
         ]
         nids: List[Optional[str]] = [c.from_node.split(":")[0]] + [None] * max(0, len(pts) - 2) + [c.to_node.split(":")[0]]
         polys.append((c.id, pts, nids))
-
-    # Narrow intentional Turmbahnhof grade-separated crossings strictly to the named Kreuz interchange hubs
-    grade_sep_ringbahn_hubs = {
-        frozenset({"Ringbahn_Seg_1", "Ostkreuz_To_OuterWye"}): ("Ringbahn_1", "Ostkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_4", "Nordkreuz_To_OuterWye"}): ("Ringbahn_5", "Nordkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_5", "Nordkreuz_To_OuterWye"}): ("Ringbahn_5", "Nordkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_8_post", "Westkreuz_To_OuterWye"}): ("Ringbahn_9", "Westkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_9", "Westkreuz_To_OuterWye"}): ("Ringbahn_9", "Westkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_12", "Südkreuz_To_OuterWye"}): ("Ringbahn_13", "Südkreuz_Radial"),
-        frozenset({"Ringbahn_Seg_13", "Südkreuz_To_OuterWye"}): ("Ringbahn_13", "Südkreuz_Radial"),
-    }
-
-    def is_intended_turmbahnhof_crossing(c1: str, c2: str, ix: float, iy: float, dz: float) -> bool:
-        hub_pair = grade_sep_ringbahn_hubs.get(frozenset({c1, c2}))
-        if not hub_pair or dz < 6.0:
-            return False
-        ring_id, rad_id = hub_pair
-        st_ring = plan.stations.get(ring_id)
-        st_rad = plan.stations.get(rad_id)
-        if not st_ring or not st_rad:
-            return False
-        hub_radius = max(st_ring.platform_length_m, st_rad.platform_length_m) * 0.75 + 285.0
-        return (
-            math.hypot(ix - st_ring.x, iy - st_ring.y) <= hub_radius
-            and math.hypot(ix - st_rad.x, iy - st_rad.y) <= hub_radius
-        )
 
     def _is_stacked_turmbahnhof_touch(n1: Optional[str], n2: Optional[str], dz: float) -> bool:
         if dz < 6.0 or not n1 or not n2 or n1 == n2:
@@ -1622,10 +1600,7 @@ def audit_macro_plan(plan: NationalMacroPlan) -> Dict[str, List[str]]:
                             continue
                         if coincident_nids is not None and _is_stacked_turmbahnhof_touch(*coincident_nids, dz_min):
                             continue
-                        t = max(0.0, min(1.0, ((c_[0] - a[0]) * (d[1] - c_[1]) - (c_[1] - a[1]) * (d[0] - c_[0])) / denom))
-                        ix = a[0] + t * (b[0] - a[0])
-                        iy = a[1] + t * (b[1] - a[1])
-                        if dz_min >= 6.0 or is_intended_turmbahnhof_crossing(c1, c2, ix, iy, dz_min):
+                        if dz_min >= 6.0:
                             continue
                         issues["crossings"].append(f"{c1} crosses {c2} (dz={dz_min:.2f}m)")
     return issues

@@ -24,6 +24,7 @@ from rail_engine import (
     DEFAULT_TERRAIN,
     TRAIN_VAL_TEST_PRESETS,
     TRACK_PROFILES,
+    TURNOUT_SPECS,
     CountryTerrain,
     StationSpec,
     WyeLegSpec,
@@ -32,6 +33,7 @@ from rail_engine import (
     CorridorSpec,
     NationalMacroPlan,
     MicroNetworkBuilder,
+    compute_curve_speed_mps,
     get_port_pose,
     build_national_macro_plan,
     audit_macro_plan,
@@ -42,6 +44,7 @@ from rail_engine import (
     apply_procedural_perturbations,
 )
 from rail_engine.geometry import (
+    clean_sliced_polyline,
     compute_polyline_lengths,
     generate_tangent_spline,
     generate_quintic_turnout_offset,
@@ -49,6 +52,7 @@ from rail_engine.geometry import (
     slice_polyline,
     solve_vertical_profile,
     segment_intersection_min_dz,
+    shared_edge_interior_min_dz,
 )
 from rail_engine.micro_builder import _graduated_splits
 from validate_network import validate_graph, validate_slicing_and_perturbations
@@ -103,10 +107,21 @@ class TestTracksEngine(unittest.TestCase):
     def test_passing_loops_and_kopfbahnhoefe(self) -> None:
         loops = [e for e in self.net["edges"].values() if e["role"] == "passing_loop"]
         self.assertGreater(len(loops), 0)
+        siding_max = TRACK_PROFILES["siding"].max_grade_pct
+        for e in loops:
+            self.assertLessEqual(e["max_segment_grade_pct"], siding_max + 1e-6, e["id"])
         buffers = [n for n in self.net["nodes"].values() if n["type"] == "buffer_stop"]
         self.assertGreater(len(buffers), 10)
         xovs = [e for e in self.net["edges"].values() if e["role"] == "crossover"]
         self.assertGreater(len(xovs), 20)
+        home_r_edges = [e for eid, e in self.net["edges"].items() if "_R_hA_fw" in eid]
+        self.assertGreater(len(home_r_edges), 0)
+        for e in home_r_edges:
+            self.assertGreaterEqual(e["length_m"], 120.0, e["id"])
+        throat_sw = [sw for sw in self.net["switches"] if sw["turnout_type"] == "throat_turnout"]
+        self.assertGreater(len(throat_sw), 0)
+        throat_divs = {tr["max_speed_mps"] for tr in self.net["transitions"] if "_xsf" in tr["to_edge"] or "_xsf" in tr["from_edge"]}
+        self.assertEqual(throat_divs, {TURNOUT_SPECS["throat_turnout"].diverging_speed_mps})
 
     def test_zero_shot_region_slicing(self) -> None:
         for preset_name, split_map in TRAIN_VAL_TEST_PRESETS.items():
@@ -125,8 +140,15 @@ class TestTracksEngine(unittest.TestCase):
                     eid for eid, e in sub["edges"].items()
                     if e.get("routable", True) and e.get("boundary_portal_role") != "external_sink"
                 }
-                self.assertEqual(len(routable_in - in_set), 0)
-                self.assertEqual(len(routable_out - out_set), 0)
+        self.assertEqual(len(routable_in - in_set), 0)
+        self.assertEqual(len(routable_out - out_set), 0)
+        sub_coastal = slice_network_by_regions(
+            self.net,
+            TRAIN_VAL_TEST_PRESETS["coastal_industrial_split"]["test"],
+            slice_name="coastal_test_policy",
+        )
+        res_coastal = validate_graph(sub_coastal, check_crossings=False, expected_components=sub_coastal["station_components"])
+        self.assertTrue(res_coastal["valid"], res_coastal["errors"])
 
     def test_procedural_perturbations_preserve_connectivity(self) -> None:
         sp = validate_slicing_and_perturbations(self.net)
@@ -321,12 +343,22 @@ class TestEngineRegressions(unittest.TestCase):
         plan = NationalMacroPlan({"StA": stA, "StB": stB}, {}, [cAB], [])
         builder = MicroNetworkBuilder(plan, DEFAULT_TERRAIN)
         g1 = builder.build()
+        g1_nodes_snap = copy.deepcopy(g1["nodes"])
         g2 = builder.build()
+        self.assertEqual(g1["nodes"], g1_nodes_snap)
+        for key in ("nodes", "edges", "switches", "signals", "corridors", "transitions", "blocks", "stations", "junctions"):
+            self.assertIsNot(g1[key], g2[key])
         self.assertEqual(len(g1["nodes"]), len(g2["nodes"]))
         self.assertEqual(len(g1["edges"]), len(g2["edges"]))
         self.assertEqual(len(g1["switches"]), len(g2["switches"]))
         self.assertEqual(len(g1["signals"]), len(g2["signals"]))
         self.assertEqual(len(g1["corridors"]), len(g2["corridors"]))
+        # Revising plan attributes and calling build() must refresh portals & track counts
+        cAB.num_tracks = 1
+        cAB.profile = "branch"
+        g3 = builder.build()
+        self.assertEqual(g3["corridors"][0]["num_tracks"], 1)
+        self.assertEqual(len(g3["stations"][0]["back_portal_nodes"]), 1)
 
     def test_unidirectional_corridor_and_two_track_mixed_spacing(self) -> None:
         # Closed cyclic 1-way corridors across mixed 2-track spacings (freight 4.2m -> regional 4.0m)
@@ -704,6 +736,7 @@ class TestEngineRegressions(unittest.TestCase):
             bad_sink["transitions"] = [tr for tr in bad_sink["transitions"] if tr["to_edge"] != "e_out"]
             sp_bad = validate_slicing_and_perturbations(bad_sink)
             self.assertFalse(sp_bad["valid"])
+            self.assertEqual(sp_bad["slices"]["p:s"]["dead_in"], 1)
 
     def test_geometry_short_lead_pins_and_viaduct_crest_preserved(self) -> None:
         # Short 2.0m straight lead (0 < lead <= 5m) must preserve its arc_p0 vertex through deduping
@@ -768,6 +801,7 @@ class TestEngineRegressions(unittest.TestCase):
         self.assertEqual(rep.tsr_edges.get("m_fw"), 12.0)
         self.assertEqual(p_net["transitions"][0]["max_speed_mps"], 12.0)
         self.assertEqual(p_net["transitions"][1]["max_speed_mps"], 0.0)
+        self.assertEqual(p_net["transitions"][2]["max_speed_mps"], 12.0)
         self.assertEqual(p_net["blocks"][0]["max_speed_mps"], 12.0)
 
     def test_slicing_clipped_compound_blocks_and_separate_scc_bridge(self) -> None:
@@ -964,6 +998,238 @@ class TestEngineRegressions(unittest.TestCase):
                 self.assertIn("cross_b_fw", crossing_errs[0])
                 self.assertNotIn("bad1_fw", crossing_errs[0])
                 self.assertNotIn("bad2_fw", crossing_errs[0])
+
+    def test_curve_speed_terrain_cutoff_and_slicing_isolation(self) -> None:
+        self.assertEqual(compute_curve_speed_mps(float("inf")), 100.0)
+        for bad_r in (float("nan"), 0.0, -50.0, float("-inf")):
+            with self.assertRaises(ValueError):
+                compute_curve_speed_mps(bad_r)
+
+        # Continuous terrain across 4,500m river cutoff
+        z_in = DEFAULT_TERRAIN.elevation(-65000.0 + 4499.0, 6000.0)
+        z_out = DEFAULT_TERRAIN.elevation(-65000.0 + 4501.0, 6000.0)
+        self.assertLess(abs(z_in - z_out), 0.1)
+
+        # Slice isolation: mutating sliced region dict must not affect base; corridor stops filtered
+        base = {
+            "schema_version": "2.0.0",
+            "standards": {},
+            "regions": {"r1": {"name": "Region 1"}, "r2": {"name": "Region 2"}},
+            "stations": [{"id": "S1", "region_id": "r1", "platform_edge_ids": ["e1"]}],
+            "junctions": [],
+            "corridors": [{"id": "C1", "region_id": "r1", "edge_ids": ["e1"], "stops": ["S1", "S2_ext"]}],
+            "nodes": {"n0": {"id": "n0", "region_id": "r1", "type": "signal", "x": 0, "y": 0, "z": 0}},
+            "edges": {"e1": {"id": "e1", "from_node": "n0", "to_node": "n0", "reverse_edge_id": "e1", "routable": False}},
+            "transitions": [], "switches": [], "signals": [], "blocks": [],
+        }
+        sub = slice_network_by_regions(base, ["r1"], slice_name="iso")
+        sub["regions"]["r1"]["name"] = "MUTATED"
+        self.assertEqual(base["regions"]["r1"]["name"], "Region 1")
+        self.assertEqual(sub["corridors"][0]["stops"], ["S1"])
+
+    def test_geometry_short_span_three_sample_crest_prev_skipped_and_endpoint_touch(self) -> None:
+        # 1. Retained prev_skipped must block tail replacement when replacement breaks prior-segment tol
+        raw = [
+            (0.0, 0.0, 0.0),
+            (5.0, 0.015, 0.0),
+            (10.0, 0.0, 0.0),
+            (12.0, -0.02, 0.0),
+        ]
+        cleaned = clean_sliced_polyline(raw, min_spacing=10.0, geom_tol=0.02)
+        self.assertIn((10.0, 0.0, 0.0), cleaned)
+
+        # 2. Short span (< 1m) preserves distinct valid rounded z1 and rejects steep grade
+        ok_pts, _ = solve_vertical_profile([(0.0, 0.0), (0.8, 0.0)], 10.0, 10.01, DEFAULT_TERRAIN, max_grade_pct=2.0)
+        self.assertEqual(ok_pts[0][2], 10.0)
+        self.assertEqual(ok_pts[-1][2], 10.01)
+        with self.assertRaises(ValueError):
+            solve_vertical_profile([(0.0, 0.0), (0.8, 0.0)], 10.0, 10.05, DEFAULT_TERRAIN, max_grade_pct=2.0)
+
+        # 3. Three-sample polyline with elevated_offset_m restores reachable crest before check
+        class _FlatTerrain:
+            def elevation(self, x: float, y: float) -> float:
+                return 0.0
+            def river_at(self, x: float, y: float) -> Optional[str]:
+                return None
+        pts3, _ = solve_vertical_profile([(0.0, 0.0), (500.0, 0.0), (1000.0, 0.0)], 0.0, 0.0, _FlatTerrain(), max_grade_pct=2.5, flat_apron_m=0.0, elevated_offset_m=4.0)
+        self.assertGreaterEqual(pts3[1][2], 4.0)
+
+        # 4. Separate terminal crossing near shared vertex must not be exempted
+        dz = shared_edge_interior_min_dz(
+            [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)],
+            [(0.0, 0.0, 0.0), (10.0, 0.0, 0.0), (0.2, -0.2, 0.0), (0.2, 0.2, 0.0)],
+            [(0.0, 0.0)],
+        )
+        self.assertIsNotNone(dz)
+        self.assertLess(dz, 1.0)
+
+    def test_scc_one_way_dumbbell_passing_loop_grade_and_macro_zero_xy(self) -> None:
+        # 1. One-way bridge connecting two reversible cycles has in_deg,out_deg > 0 yet is non-cyclic -> must fail!
+        k1 = StationSpec("K1", "K1", "town", "capital_metro", -3000.0, 0.0, 0.0, 180.0, 2, is_terminal=True)
+        k2 = StationSpec("K2", "K2", "town", "capital_metro", 0.0, 3000.0, 0.0, 90.0, 2, is_terminal=True)
+        wyeL = JunctionSpec(
+            "WL", "WL", "capital_metro", 0.0, 0.0, 0.0,
+            legs=[
+                WyeLegSpec("west", 180.0, 2, "regional", 500.0),
+                WyeLegSpec("north", 90.0, 2, "regional", 500.0),
+                WyeLegSpec("east", 0.0, 2, "regional", 500.0),
+            ],
+            connected_pairs=[("west", "north"), ("west", "east"), ("north", "east")],
+        )
+        wyeR = JunctionSpec(
+            "WR", "WR", "capital_metro", 3000.0, 0.0, 0.0,
+            legs=[
+                WyeLegSpec("west", 180.0, 2, "regional", 500.0),
+                WyeLegSpec("north", 90.0, 2, "regional", 500.0),
+                WyeLegSpec("east", 0.0, 2, "regional", 500.0),
+            ],
+            connected_pairs=[("west", "north"), ("west", "east"), ("north", "east")],
+        )
+        k3 = StationSpec("K3", "K3", "town", "capital_metro", 3000.0, 3000.0, 0.0, 90.0, 2, is_terminal=True)
+        k4 = StationSpec("K4", "K4", "town", "capital_metro", 6000.0, 0.0, 0.0, 0.0, 2, is_terminal=True)
+        with self.assertRaises(ValueError):
+            MicroNetworkBuilder(
+                NationalMacroPlan(
+                    {"K1": k1, "K2": k2, "K3": k3, "K4": k4},
+                    {"WL": wyeL, "WR": wyeR},
+                    [
+                        CorridorSpec("L1", "L1", "capital_metro", "K1:back", "WL:west", "regional", 2),
+                        CorridorSpec("L2", "L2", "capital_metro", "WL:north", "K2:back", "regional", 2),
+                        CorridorSpec("BR", "BR", "capital_metro", "WL:east", "WR:west", "regional", 2, bidirectional=False),
+                        CorridorSpec("R1", "R1", "capital_metro", "WR:north", "K3:back", "regional", 2),
+                        CorridorSpec("R2", "R2", "capital_metro", "WR:east", "K4:back", "regional", 2),
+                    ],
+                    [],
+                ),
+                DEFAULT_TERRAIN,
+            ).build()
+
+        # 2. Steep single-track span with passing loop exceeding 0.5% must be rejected
+        stS1 = StationSpec("SL1", "S1", "town", "capital_metro", 0.0, 0.0, 0.0, 180.0, 2, is_terminal=True, electrification="none")
+        stS2 = StationSpec("SL2", "S2", "town", "capital_metro", 4000.0, 0.0, 80.0, 0.0, 2, is_terminal=True, electrification="none")
+        with self.assertRaises(ValueError):
+            MicroNetworkBuilder(
+                NationalMacroPlan(
+                    {"SL1": stS1, "SL2": stS2}, {},
+                    [CorridorSpec("C_steep", "Steep", "capital_metro", "SL1:back", "SL2:back", "branch", 1, passing_loops=1)], [],
+                ),
+                DEFAULT_TERRAIN,
+            ).build()
+
+        # 3. Stacked coincident XY ports with different z must report degenerate alignment
+        s_low = StationSpec("Z0", "Z0", "town", "capital_metro", 0.0, 0.0, 0.0, 0.0, 2, is_terminal=True)
+        s_hi = StationSpec("Z1", "Z1", "town", "capital_metro", 0.0, 0.0, 10.0, 0.0, 2, is_terminal=True)
+        iss = audit_macro_plan(NationalMacroPlan({"Z0": s_low, "Z1": s_hi}, {}, [CorridorSpec("DZ", "DZ", "capital_metro", "Z0:back", "Z1:back", "regional", 2)], []))
+        self.assertEqual(len(iss["alignment_warnings"]), 1)
+
+    def test_rollback_interrupt_protection_perturbations_and_validator_hardening(self) -> None:
+        # 1. Rollback retains backup if KeyboardInterrupt interrupts restoration
+        with tempfile.TemporaryDirectory() as tmpdir:
+            p1 = os.path.join(tmpdir, "rail_network.json")
+            p2 = os.path.join(tmpdir, "network_geometry.json")
+            with open(p1, "w", encoding="utf-8") as f:
+                f.write('{"v": 1}')
+            with open(p2, "w", encoding="utf-8") as f:
+                f.write('{"g": 1}')
+            real_replace = os.replace
+            cnt = {"n": 0}
+            def interrupt_on_restore(src, dst):
+                cnt["n"] += 1
+                if dst == p2:
+                    raise OSError("fail second")
+                if dst == p1 and cnt["n"] >= 2:
+                    raise KeyboardInterrupt("interrupted during restore")
+                return real_replace(src, dst)
+            with mock.patch("build_network.os.replace", side_effect=interrupt_on_restore):
+                with self.assertRaises(KeyboardInterrupt):
+                    _write_json_pair_atomic([(p1, {"v": 2}), (p2, {"g": 2})])
+            bak_files = [fn for fn in os.listdir(tmpdir) if fn.startswith(".bak_")]
+            self.assertEqual(len(bak_files), 1)
+
+        # 2. Multi-component perturbation connectivity + single-span 2-track closure + active start_e routable fallback + speed + mutual edge intersection
+        two_comp = {
+            "stations": [
+                {"id": "A1", "platform_edge_ids": ["a1_fw", "a1_bw"], "yard_edge_ids": [], "electrification": "none"},
+                {"id": "A2", "platform_edge_ids": ["a2_fw", "a2_bw"], "yard_edge_ids": [], "electrification": "none"},
+                {"id": "B1", "platform_edge_ids": ["b1_fw", "b1_bw"], "yard_edge_ids": [], "electrification": "none"},
+                {"id": "B2", "platform_edge_ids": ["b2_fw", "b2_bw"], "yard_edge_ids": [], "electrification": "none"},
+            ],
+            "corridors": [
+                {"id": "CA", "num_tracks": 2, "line_group": "mainline"},
+                {"id": "CB", "num_tracks": 2, "line_group": "mainline"},
+            ],
+            "nodes": {
+                "na0": {"id": "na0", "type": "buffer_stop", "x": 0.0, "y": 0.0, "z": 0.0},
+                "na1": {"id": "na1", "type": "signal", "x": 100.0, "y": 0.0, "z": 0.0},
+                "na2": {"id": "na2", "type": "signal", "x": 200.0, "y": 0.0, "z": 0.0},
+                "na3": {"id": "na3", "type": "buffer_stop", "x": 300.0, "y": 0.0, "z": 0.0},
+                "nb0": {"id": "nb0", "type": "buffer_stop", "x": 500.0, "y": 0.0, "z": 0.0},
+                "nb1": {"id": "nb1", "type": "signal", "x": 600.0, "y": 0.0, "z": 0.0},
+                "nb2": {"id": "nb2", "type": "signal", "x": 700.0, "y": 0.0, "z": 0.0},
+                "nb3": {"id": "nb3", "type": "buffer_stop", "x": 800.0, "y": 0.0, "z": 0.0},
+            },
+            "edges": {
+                "dummy_nr_first": {"id": "dummy_nr_first", "from_node": "na1", "to_node": "na0", "reverse_edge_id": "dummy_nr_rev", "routable": False, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[100.0, 0.0, 0.0], [0.0, 0.0, 0.0]]},
+                "dummy_nr_rev": {"id": "dummy_nr_rev", "from_node": "na0", "to_node": "na1", "reverse_edge_id": "dummy_nr_first", "routable": False, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0]]},
+                "a1_fw": {"id": "a1_fw", "from_node": "na0", "to_node": "na1", "reverse_edge_id": "a1_bw", "station_id": "A1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0]]},
+                "a1_bw": {"id": "a1_bw", "from_node": "na1", "to_node": "na0", "reverse_edge_id": "a1_fw", "station_id": "A1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[100.0, 0.0, 0.0], [0.0, 0.0, 0.0]]},
+                "a2_fw": {"id": "a2_fw", "from_node": "na2", "to_node": "na3", "reverse_edge_id": "a2_bw", "station_id": "A2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[200.0, 0.0, 0.0], [300.0, 0.0, 0.0]]},
+                "a2_bw": {"id": "a2_bw", "from_node": "na3", "to_node": "na2", "reverse_edge_id": "a2_fw", "station_id": "A2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[300.0, 0.0, 0.0], [200.0, 0.0, 0.0]]},
+                "CA_s1_TR_b0_fw": {"id": "CA_s1_TR_b0_fw", "corridor_id": "CA", "role": "mainline", "nominal_direction": True, "from_node": "na1", "to_node": "na2", "reverse_edge_id": "CA_s1_TR_b0_bw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[100.0, 0.0, 0.0], [200.0, 0.0, 0.0]]},
+                "CA_s1_TR_b0_bw": {"id": "CA_s1_TR_b0_bw", "corridor_id": "CA", "role": "mainline", "nominal_direction": False, "from_node": "na2", "to_node": "na1", "reverse_edge_id": "CA_s1_TR_b0_fw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[200.0, 0.0, 0.0], [100.0, 0.0, 0.0]]},
+                "CA_s2_TR_b0_fw": {"id": "CA_s2_TR_b0_fw", "corridor_id": "CA", "role": "mainline", "nominal_direction": True, "from_node": "na1", "to_node": "na2", "reverse_edge_id": "CA_s2_TR_b0_bw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[100.0, 2.0, 0.0], [200.0, 2.0, 0.0]]},
+                "CA_s2_TR_b0_bw": {"id": "CA_s2_TR_b0_bw", "corridor_id": "CA", "role": "mainline", "nominal_direction": False, "from_node": "na2", "to_node": "na1", "reverse_edge_id": "CA_s2_TR_b0_fw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[200.0, 2.0, 0.0], [100.0, 2.0, 0.0]]},
+                "b1_fw": {"id": "b1_fw", "from_node": "nb0", "to_node": "nb1", "reverse_edge_id": "b1_bw", "station_id": "B1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[500.0, 0.0, 0.0], [600.0, 0.0, 0.0]]},
+                "b1_bw": {"id": "b1_bw", "from_node": "nb1", "to_node": "nb0", "reverse_edge_id": "b1_fw", "station_id": "B1", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[600.0, 0.0, 0.0], [500.0, 0.0, 0.0]]},
+                "b2_fw": {"id": "b2_fw", "from_node": "nb2", "to_node": "nb3", "reverse_edge_id": "b2_bw", "station_id": "B2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[700.0, 0.0, 0.0], [800.0, 0.0, 0.0]]},
+                "b2_bw": {"id": "b2_bw", "from_node": "nb3", "to_node": "nb2", "reverse_edge_id": "b2_fw", "station_id": "B2", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "role": "platform", "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[800.0, 0.0, 0.0], [700.0, 0.0, 0.0]]},
+                "CB_s1_TR_b0_fw": {"id": "CB_s1_TR_b0_fw", "corridor_id": "CB", "role": "mainline", "nominal_direction": True, "from_node": "nb1", "to_node": "nb2", "reverse_edge_id": "CB_s1_TR_b0_bw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[600.0, 0.0, 0.0], [700.0, 0.0, 0.0]]},
+                "CB_s1_TR_b0_bw": {"id": "CB_s1_TR_b0_bw", "corridor_id": "CB", "role": "mainline", "nominal_direction": False, "from_node": "nb2", "to_node": "nb1", "reverse_edge_id": "CB_s1_TR_b0_fw", "routable": True, "length_m": 100.0, "max_segment_grade_pct": 0.0, "grade_pct": 0.0, "track_class": "branch", "max_speed_mps": 20.0, "electrification": "none", "geometry": [[700.0, 0.0, 0.0], [600.0, 0.0, 0.0]]},
+            },
+            "transitions": [
+                {"node_id": "na1", "from_edge": "a1_fw", "to_edge": "CA_s1_TR_b0_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na1", "from_edge": "a1_fw", "to_edge": "CA_s2_TR_b0_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na2", "from_edge": "CA_s1_TR_b0_fw", "to_edge": "a2_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na2", "from_edge": "CA_s2_TR_b0_fw", "to_edge": "a2_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na3", "from_edge": "a2_fw", "to_edge": "a2_bw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                {"node_id": "na2", "from_edge": "a2_bw", "to_edge": "CA_s1_TR_b0_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na2", "from_edge": "a2_bw", "to_edge": "CA_s2_TR_b0_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na1", "from_edge": "CA_s1_TR_b0_bw", "to_edge": "a1_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na1", "from_edge": "CA_s2_TR_b0_bw", "to_edge": "a1_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "na0", "from_edge": "a1_bw", "to_edge": "a1_fw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                {"node_id": "nb1", "from_edge": "b1_fw", "to_edge": "CB_s1_TR_b0_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "nb2", "from_edge": "CB_s1_TR_b0_fw", "to_edge": "b2_fw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "nb3", "from_edge": "b2_fw", "to_edge": "b2_bw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+                {"node_id": "nb2", "from_edge": "b2_bw", "to_edge": "CB_s1_TR_b0_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "nb1", "from_edge": "CB_s1_TR_b0_bw", "to_edge": "b1_bw", "type": "through", "turn_angle_deg": 0.0},
+                {"node_id": "nb0", "from_edge": "b1_bw", "to_edge": "b1_fw", "type": "portal_reversal", "turn_angle_deg": 180.0},
+            ],
+            "signals": [], "switches": [],
+        }
+        res_strict = validate_graph(two_comp, check_crossings=False)
+        self.assertFalse(res_strict["valid"])
+        res_ok = validate_graph(two_comp, check_crossings=False, expected_components=[["A1", "A2"], ["B1", "B2"]])
+        self.assertTrue(res_ok["valid"], res_ok["errors"])
+        p_mc, rep_mc = apply_procedural_perturbations(
+            two_comp, PerturbationConfig(seed=4, single_track_outage_prob=1.0, tsr_prob=0.0, platform_outage_prob=0.0)
+        )
+        # Span-scoped single-track closure only closes one span (CA_s1 or CA_s2, not both!) and keeps CB_s1 open!
+        ca_closed = [eid for eid in rep_mc.closed_edges if eid.startswith("CA_")]
+        self.assertEqual(len(ca_closed), 2)  # fw+bw of 1 span only
+        self.assertEqual([eid for eid in rep_mc.closed_edges if eid.startswith("CB_")], [])
+        self.assertTrue(any(s.startswith("CA_s") for s in rep_mc.forced_single_track_spans))
+
+        # Validate active start_e skips initial non-routable edge
+        res_p = validate_graph(p_mc, check_crossings=False, expected_components=[["A1", "A2"], ["B1", "B2"]])
+        self.assertTrue(res_p["valid"], res_p["errors"])
+
+        # Bad edge geometry + open speed > curve_speed must record validation errors without crashing
+        bad_g = copy.deepcopy(two_comp)
+        bad_g["edges"]["a1_fw"]["geometry"] = []
+        bad_g["edges"]["b1_fw"]["design_speed_mps"] = 10.0
+        res_bg = validate_graph(bad_g, check_crossings=True, expected_components=[["A1", "A2"], ["B1", "B2"]])
+        self.assertTrue(any("missing valid geometry" in e for e in res_bg["errors"]))
+        self.assertTrue(any("exceeds design_speed_mps" in e for e in res_bg["errors"]))
 
 
 if __name__ == "__main__":

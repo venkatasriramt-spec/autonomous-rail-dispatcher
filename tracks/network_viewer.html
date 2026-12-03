@@ -98,12 +98,35 @@
     }
     .legend-title {
       font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
-      color: #94a3b8; margin-bottom: 8px; display: flex; justify-content: space-between;
+      color: #94a3b8; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
+    .legend-meta { display: flex; align-items: center; gap: 6px; }
+    .legend-toggle {
+      display: none; background: rgba(30, 41, 59, 0.9); color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 5px;
+      padding: 2px 7px; font-size: 10px; font-weight: 600; cursor: pointer;
+    }
+    .legend-toggle:focus-visible { outline: 2px solid #00f0ff; outline-offset: 2px; }
     .legend-grid { display: flex; flex-direction: column; gap: 5px; }
     .legend-row { display: flex; align-items: center; gap: 8px; }
-    .legend-line { width: 22px; height: 3.5px; border-radius: 2px; }
+    .legend-line { width: 22px; height: 3.5px; border-radius: 2px; flex-shrink: 0; }
     .legend-label { color: #cbd5e1; font-size: 11px; }
+
+    @media (max-width: 720px) {
+      .floating-camera-tools { right: 12px; bottom: 12px; }
+      .map-legend {
+        left: 12px; bottom: 12px; padding: 8px 10px;
+        width: min(260px, calc(100vw - 76px));
+        max-width: calc(100vw - 76px);
+        max-height: 38vh; overflow-y: auto;
+      }
+      .legend-toggle { display: inline-flex; align-items: center; }
+      .map-legend.collapsed .legend-grid { display: none; }
+      .map-legend.collapsed .legend-title { margin-bottom: 0; }
+      .legend-label { font-size: 10px; }
+      .legend-line { width: 16px; }
+      .status-footer { display: none; }
+    }
 
     .station-hud {
       position: absolute; top: 76px; right: 20px; width: min(330px, calc(100vw - 40px));
@@ -224,10 +247,13 @@
       <button class="cam-btn" onclick="resetView()" title="Reset View (Space)">&#9974;</button>
     </div>
 
-    <div class="map-legend glass-panel">
+    <div id="map-legend" class="map-legend glass-panel">
       <div class="legend-title">
-        <span>Infrastructure Legend</span>
-        <span id="zoom-indicator">1.0x</span>
+        <span>Legend</span>
+        <div class="legend-meta">
+          <span id="zoom-indicator">1.0x</span>
+          <button type="button" id="legend-toggle" class="legend-toggle" aria-expanded="true" aria-controls="legend-grid">Hide</button>
+        </div>
       </div>
       <div class="legend-grid" id="legend-grid"></div>
     </div>
@@ -395,8 +421,55 @@
       if (Array.isArray(data.stations)) {
         for (let i = 0; i < data.stations.length; i++) {
           const s = data.stations[i];
-          if (!s || typeof s !== 'object' || !Number.isFinite(s.x) || !Number.isFinite(s.y) || typeof s.name !== 'string') {
+          if (
+            !s ||
+            typeof s !== 'object' ||
+            typeof s.id !== 'string' ||
+            !s.id.trim() ||
+            typeof s.name !== 'string' ||
+            !s.name.trim() ||
+            typeof s.tier !== 'string' ||
+            !s.tier.trim() ||
+            !Number.isFinite(s.x) ||
+            !Number.isFinite(s.y) ||
+            !Number.isFinite(s.z) ||
+            (s.region_id !== undefined && typeof s.region_id !== 'string') ||
+            (s.platforms !== undefined && !Number.isFinite(s.platforms)) ||
+            (s.platform_length_m !== undefined && !Number.isFinite(s.platform_length_m)) ||
+            (s.yards !== undefined && !Number.isFinite(s.yards)) ||
+            (s.thru_tracks !== undefined && !Number.isFinite(s.thru_tracks)) ||
+            (s.electrification !== undefined && typeof s.electrification !== 'string')
+          ) {
             throw new Error(`Invalid station entry at index ${i}.`);
+          }
+        }
+      }
+      if (Array.isArray(data.buffer_stops)) {
+        for (let i = 0; i < data.buffer_stops.length; i++) {
+          const b = data.buffer_stops[i];
+          if (!b || typeof b !== 'object' || !Number.isFinite(b.x) || !Number.isFinite(b.y)) {
+            throw new Error(`Invalid buffer stop entry at index ${i}.`);
+          }
+        }
+      }
+      if (Array.isArray(data.signals)) {
+        for (let i = 0; i < data.signals.length; i++) {
+          const sg = data.signals[i];
+          if (!sg || typeof sg !== 'object' || !Number.isFinite(sg.x) || !Number.isFinite(sg.y)) {
+            throw new Error(`Invalid signal entry at index ${i}.`);
+          }
+        }
+      }
+      if (data.rivers && typeof data.rivers === 'object') {
+        for (const [rName, rpts] of Object.entries(data.rivers)) {
+          if (!Array.isArray(rpts) || rpts.length < 2) {
+            throw new Error(`Invalid river polyline "${rName}": expected >= 2 points.`);
+          }
+          for (let j = 0; j < rpts.length; j++) {
+            const pt = rpts[j];
+            if (!Array.isArray(pt) || pt.length < 2 || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) {
+              throw new Error(`Invalid river coordinate for "${rName}" at point ${j}.`);
+            }
           }
         }
       }
@@ -452,6 +525,7 @@
       resetView();
       if (!uiBound) {
         uiBound = true;
+        setupLegendResponsive();
         setupInteractions();
         setupSearch();
       }
@@ -774,6 +848,21 @@
       selectedStation = null;
       document.getElementById('station-hud').style.display = 'none';
       requestRender();
+    }
+
+    function setupLegendResponsive() {
+      const legend = document.getElementById('map-legend');
+      const toggleBtn = document.getElementById('legend-toggle');
+      if (!legend || !toggleBtn) return;
+      function syncLegendToggle(collapsed) {
+        legend.classList.toggle('collapsed', collapsed);
+        toggleBtn.textContent = collapsed ? 'Show' : 'Hide';
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      }
+      syncLegendToggle(window.innerWidth <= 480);
+      toggleBtn.addEventListener('click', () => {
+        syncLegendToggle(!legend.classList.contains('collapsed'));
+      });
     }
 
     function setupInteractions() {
