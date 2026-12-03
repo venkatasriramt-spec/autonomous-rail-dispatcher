@@ -28,10 +28,6 @@ def left_normal(v: Vec2D) -> Vec2D:
     return (-v[1], v[0])
 
 
-def right_normal(v: Vec2D) -> Vec2D:
-    return (v[1], -v[0])
-
-
 def compute_polyline_lengths(pts: List[Point3D]) -> List[float]:
     dists = [0.0] * len(pts)
     for i in range(1, len(pts)):

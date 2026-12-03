@@ -42,7 +42,6 @@ from .geometry import (
     generate_tangent_spline,
     generate_quintic_turnout_offset,
     solve_vertical_profile,
-    segment_intersection_min_dz,
     shared_edge_interior_min_dz,
 )
 from .national_map import (
@@ -50,7 +49,6 @@ from .national_map import (
     StationSpec,
     JunctionSpec,
     CorridorSpec,
-    IntermediateStopSpec,
     build_national_macro_plan,
 )
 

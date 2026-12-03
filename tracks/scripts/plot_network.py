@@ -74,8 +74,6 @@ def _draw_lanes(ax, lanes, lw_scale: float = 1.0, show_details: bool = False) ->
     for bname, b in buckets.items():
         if not b["lines"]:
             continue
-        if not show_details and bname in ("crossover", "yard", "pocket") and lw_scale < 1.0:
-            pass
         lc = LineCollection(
             b["lines"], colors=b["color"], linewidths=b["lw"],
             linestyles=b["ls"], alpha=b["alpha"], zorder=b["z"],

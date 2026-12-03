@@ -26,7 +26,6 @@ from rail_engine import (
     TRAIN_VAL_TEST_PRESETS,
     TRACK_PROFILES,
     TURNOUT_SPECS,
-    CountryTerrain,
     StationSpec,
     WyeLegSpec,
     JunctionSpec,

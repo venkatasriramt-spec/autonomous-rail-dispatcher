@@ -105,31 +105,6 @@ def _reachable_station_sets_both(
     return fwd_stns, rev_stns
 
 
-def _reachable_station_counts_both(net: Dict[str, Any], disabled_edges: Set[str]) -> Tuple[int, int]:
-    fwd_adj: Dict[str, List[str]] = defaultdict(list)
-    rev_adj: Dict[str, List[str]] = defaultdict(list)
-    for tr in net["transitions"]:
-        f, t = tr["from_edge"], tr["to_edge"]
-        if f not in disabled_edges and t not in disabled_edges:
-            fwd_adj[f].append(t)
-            rev_adj[t].append(f)
-    fwd_stns, rev_stns = _reachable_station_sets_both(net, fwd_adj, rev_adj, disabled_edges)
-    return len(fwd_stns), len(rev_stns)
-
-
-def _reachable_station_count(net: Dict[str, Any], disabled_edges: Set[str]) -> Tuple[int, Set[str]]:
-    edges = net["edges"]
-    start_edge = _pick_start_edge(net, disabled_edges)
-    if not start_edge:
-        return 0, set()
-    adj: Dict[str, List[str]] = defaultdict(list)
-    for tr in net["transitions"]:
-        f, t = tr["from_edge"], tr["to_edge"]
-        if f not in disabled_edges and t not in disabled_edges:
-            adj[f].append(t)
-    return _bfs_stations_count(edges, adj, start_edge, disabled_edges)
-
-
 _TWO_TRACK_SPAN_RE = re.compile(
     r"^(?P<span>.+?)(?:_x\d+)?_(?P<side>TR|TL|Rpre|Lpre|Rmid|Lmid|Rpost|Lpost)(?:_b\d+)?_(?:fw|bw)$"
 )
