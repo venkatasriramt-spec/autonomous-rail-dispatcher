@@ -1,0 +1,284 @@
+"""
+trains/sim/network_graph.py
+Consumes tracks/network_data/rail_network.json (or any slices/*.json) and provides
+consist-aware physical compatibility checks and multi-stop Dijkstra pathfinding.
+"""
+
+import heapq
+import json
+from collections import defaultdict
+from dataclasses import dataclass
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+from .physics import compute_minimum_runtime_sec
+
+
+@dataclass
+class RoutePlan:
+    edge_ids: List[str]
+    block_ids: List[str]
+    stop_edge_indices: List[int]
+    stop_stations: List[str]
+    total_length_m: float
+    min_runtime_sec: float
+
+
+class RailGraph:
+    """Indexed physical railway graph for routing, interlocking, and simulation."""
+
+    def __init__(self, net_dict: Dict[str, Any]) -> None:
+        self.net = net_dict
+        self.nodes: Dict[str, Dict[str, Any]] = net_dict["nodes"]
+        self.edges: Dict[str, Dict[str, Any]] = net_dict["edges"]
+        self.stations: List[Dict[str, Any]] = net_dict["stations"]
+        self.stations_by_id: Dict[str, Dict[str, Any]] = {s["id"]: s for s in self.stations}
+        self.blocks: List[Dict[str, Any]] = net_dict.get("blocks", [])
+        self.blocks_by_id: Dict[str, Dict[str, Any]] = {b["id"]: b for b in self.blocks}
+        self.switches: List[Dict[str, Any]] = net_dict.get("switches", [])
+        self.signals: List[Dict[str, Any]] = net_dict.get("signals", [])
+        self.corridors: List[Dict[str, Any]] = net_dict.get("corridors", [])
+
+        self.block_of_edge: Dict[str, str] = {}
+        for b in self.blocks:
+            bid = b["id"]
+            for eid in b["edge_ids"]:
+                self.block_of_edge[eid] = bid
+
+        self.transitions_from: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        self.transition_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for tr in net_dict.get("transitions", []):
+            fe, te = tr["from_edge"], tr["to_edge"]
+            self.transitions_from[fe].append(tr)
+            self.transition_map[(fe, te)] = tr
+
+    @classmethod
+    def from_file(cls, path: str) -> "RailGraph":
+        with open(path, "r", encoding="utf-8") as f:
+            return cls(json.load(f))
+
+    def is_edge_compatible(self, eid: str, consist: Dict[str, Any]) -> bool:
+        e = self.edges.get(eid)
+        if e is None:
+            return False
+        if not e.get("routable", True) or not e.get("active", True):
+            return False
+        if e.get("gauge_mm", 1435) != consist.get("track_gauge_mm", 1435):
+            return False
+        if float(e.get("capacity_tons", 0.0)) < float(consist.get("gross_weight_tons", 0.0)):
+            return False
+        supported = consist.get("supported_voltages", ("15kV_AC",))
+        if e.get("electrification", "none") not in supported:
+            return False
+        return True
+
+    def station_candidate_edges(
+        self,
+        station_id: str,
+        consist: Dict[str, Any],
+        allow_platform: bool = True,
+        allow_yard: bool = False,
+        allow_thru: bool = False,
+    ) -> List[str]:
+        st = self.stations_by_id.get(station_id)
+        if st is None:
+            return []
+        train_len = float(consist.get("total_length_m", 0.0))
+        plat_len = float(st.get("platform_length_m", 0.0))
+        cands: List[str] = []
+
+        if allow_platform and plat_len >= train_len:
+            for eid in st.get("platform_edge_ids", []):
+                if self.is_edge_compatible(eid, consist):
+                    cands.append(eid)
+        if allow_yard:
+            for eid in st.get("yard_edge_ids", []):
+                e = self.edges.get(eid)
+                if e is not None and float(e.get("length_m", 0.0)) >= train_len and self.is_edge_compatible(eid, consist):
+                    cands.append(eid)
+        if allow_thru:
+            for eid in st.get("thru_edge_ids", []):
+                if self.is_edge_compatible(eid, consist):
+                    cands.append(eid)
+        return cands
+
+    def find_leg_route(
+        self,
+        start_edges: Sequence[str],
+        goal_edges: Set[str],
+        consist: Dict[str, Any],
+        allow_reversal_stations: Optional[Set[str]] = None,
+        prefer_thru: bool = True,
+        allow_yard_transit: bool = False,
+    ) -> Optional[List[str]]:
+        """Finds minimum-travel-time edge sequence from any edge in `start_edges` to `goal_edges`."""
+        if not start_edges or not goal_edges:
+            return None
+
+        c_vmax = float(consist["max_speed_mps"])
+        rev_stns = allow_reversal_stations or set()
+        pq: List[Tuple[float, str]] = []
+        dist: Dict[str, float] = {}
+        parent: Dict[str, Optional[str]] = {}
+
+        for se in start_edges:
+            if self.is_edge_compatible(se, consist):
+                c0 = 0.0 if self.edges[se].get("nominal_direction", True) else 500.0
+                dist[se] = c0
+                parent[se] = None
+                heapq.heappush(pq, (c0, se))
+
+        best_goal: Optional[str] = None
+        while pq:
+            cost, u = heapq.heappop(pq)
+            if cost > dist.get(u, float("inf")):
+                continue
+            if u in goal_edges:
+                best_goal = u
+                break
+
+            for tr in self.transitions_from.get(u, ()):
+                v = tr["to_edge"]
+                if not self.is_edge_compatible(v, consist):
+                    continue
+                tr_type = tr.get("type", "")
+                if "reversal" in tr_type:
+                    st_id = self.edges[u].get("station_id")
+                    if st_id not in rev_stns:
+                        continue
+                    step_cost = 180.0  # Penalize reversals vs through running
+                else:
+                    ve = self.edges[v]
+                    v_lim = min(c_vmax, float(ve["max_speed_mps"]))
+                    tr_lim = float(tr.get("max_speed_mps", v_lim))
+                    if tr_lim > 0.0:
+                        v_lim = min(v_lim, tr_lim)
+                    step_cost = float(ve["length_m"]) / max(1.0, v_lim)
+                    if tr_type == "switch_diverging":
+                        step_cost += 6.0
+                    if ve.get("nominal_direction") is False:
+                        step_cost += 500.0
+                    if not allow_yard_transit:
+                        st_id = ve.get("station_id")
+                        if ve.get("role") == "yard" or (
+                            st_id and self.stations_by_id.get(st_id, {}).get("tier") == "freight_yard" and st_id not in rev_stns
+                        ):
+                            step_cost += 5000.0
+                    if not prefer_thru and ve.get("role") == "thru":
+                        step_cost += 40.0
+                    elif prefer_thru and ve.get("role") == "platform" and ve.get("station_id") not in rev_stns:
+                        step_cost += 12.0
+
+                nc = cost + step_cost
+                if nc < dist.get(v, float("inf")):
+                    dist[v] = nc
+                    parent[v] = u
+                    heapq.heappush(pq, (nc, v))
+
+        if best_goal is None:
+            return None
+        path: List[str] = []
+        cur: Optional[str] = best_goal
+        while cur is not None:
+            path.append(cur)
+            cur = parent[cur]
+        path.reverse()
+        return path
+
+    def find_route(
+        self,
+        stop_station_ids: Sequence[str],
+        consist: Dict[str, Any],
+        dwells_sec: Optional[Sequence[float]] = None,
+        allow_yard_endpoints: bool = False,
+        prefer_thru: bool = True,
+    ) -> Optional[RoutePlan]:
+        """
+        Finds a complete physically compatible multi-stop route across `stop_station_ids`.
+        Allows cab-swap / buffer reversals at origin, intermediate stops, and destination.
+        """
+        if len(stop_station_ids) < 2:
+            return None
+
+        n_stops = len(stop_station_ids)
+        first_cands = self.station_candidate_edges(
+            stop_station_ids[0],
+            consist,
+            allow_platform=True,
+            allow_yard=allow_yard_endpoints,
+        )
+        if not first_cands:
+            return None
+
+        full_edges: List[str] = []
+        stop_indices: List[int] = []
+        cur_starts = first_cands
+
+        for idx in range(n_stops - 1):
+            s_from = stop_station_ids[idx]
+            s_to = stop_station_ids[idx + 1]
+            is_last = (idx == n_stops - 2)
+            target_cands = set(
+                self.station_candidate_edges(
+                    s_to,
+                    consist,
+                    allow_platform=True,
+                    allow_yard=allow_yard_endpoints,
+                )
+            )
+            if not target_cands:
+                return None
+            leg = self.find_leg_route(
+                cur_starts,
+                target_cands,
+                consist,
+                allow_reversal_stations={s_from, s_to},
+                prefer_thru=prefer_thru,
+                allow_yard_transit=allow_yard_endpoints,
+            )
+            if not leg:
+                return None
+
+            if not full_edges:
+                full_edges.extend(leg)
+                stop_indices.append(0)
+            else:
+                # Stitch at shared boundary edge (leg[0] == full_edges[-1])
+                full_edges.extend(leg[1:])
+            stop_indices.append(len(full_edges) - 1)
+            cur_starts = [full_edges[-1]]
+
+        # Collapse blocks in order of traversal
+        block_ids: List[str] = []
+        for eid in full_edges:
+            bid = self.block_of_edge.get(eid)
+            if bid and (not block_ids or block_ids[-1] != bid):
+                block_ids.append(bid)
+
+        tr_speeds: List[float] = []
+        for i in range(len(full_edges) - 1):
+            tr = self.transition_map.get((full_edges[i], full_edges[i + 1]))
+            tr_speeds.append(float(tr["max_speed_mps"]) if tr else float(self.edges[full_edges[i + 1]]["max_speed_mps"]))
+
+        dwell_map: Dict[int, float] = {}
+        if dwells_sec:
+            for k, s_idx in enumerate(stop_indices):
+                if k < len(dwells_sec) and 0 < k < len(stop_indices) - 1:
+                    dwell_map[s_idx] = float(dwells_sec[k])
+
+        edge_dicts = [self.edges[eid] for eid in full_edges]
+        total_len = sum(float(e["length_m"]) for e in edge_dicts)
+        min_t = compute_minimum_runtime_sec(
+            edge_dicts,
+            consist,
+            transition_speeds=tr_speeds,
+            stop_edge_indices=set(stop_indices),
+            dwell_by_index=dwell_map,
+        )
+        return RoutePlan(
+            edge_ids=full_edges,
+            block_ids=block_ids,
+            stop_edge_indices=stop_indices,
+            stop_stations=list(stop_station_ids),
+            total_length_m=round(total_len, 2),
+            min_runtime_sec=min_t,
+        )

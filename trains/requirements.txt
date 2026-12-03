@@ -1,8 +1,3 @@
-# Train Scheduling & Rolling Stock Management System
-# Core scripts utilize Python 3.10+ standard libraries (sqlite3, json, xml, subprocess, argparse).
-# External system requirement: Eclipse SUMO (Simulation of Urban MObility) binaries (sumo, duarouter, netconvert).
-
-# Optional Python bindings for SUMO / TraCI automation:
-# eclipse-sumo
-# traci
-# sumolib
+# Train Scheduling, Rolling Stock & Custom-Physics Simulation Engine
+# Uses Python 3.10+ standard libraries (json, math, heapq, sqlite3, dataclasses, argparse, unittest).
+# Consumes tracks/network_data/rail_network.json and slices/*.json directly (no external simulator binary required).
