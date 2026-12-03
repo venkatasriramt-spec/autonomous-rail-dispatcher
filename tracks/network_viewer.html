@@ -384,11 +384,31 @@
         throw new Error('Invalid network geometry payload: missing valid lanes or bounds.');
       }
 
+      if (
+        (data.stations !== undefined && !Array.isArray(data.stations)) ||
+        (data.buffer_stops !== undefined && !Array.isArray(data.buffer_stops)) ||
+        (data.signals !== undefined && !Array.isArray(data.signals)) ||
+        (data.rivers !== undefined && (!data.rivers || typeof data.rivers !== 'object' || Array.isArray(data.rivers)))
+      ) {
+        throw new Error('Invalid network geometry payload: malformed auxiliary entity collections.');
+      }
+      if (Array.isArray(data.stations)) {
+        for (let i = 0; i < data.stations.length; i++) {
+          const s = data.stations[i];
+          if (!s || typeof s !== 'object' || !Number.isFinite(s.x) || !Number.isFinite(s.y) || typeof s.name !== 'string') {
+            throw new Error(`Invalid station entry at index ${i}.`);
+          }
+        }
+      }
+
       const rawLanes = data.lanes;
       const laneBboxes = new Array(rawLanes.length);
       for (let i = 0; i < rawLanes.length; i++) {
         const lane = rawLanes[i];
-        const coords = lane && lane.coordinates;
+        if (!lane || typeof lane !== 'object' || typeof lane.track_class !== 'string' || !lane.track_class) {
+          throw new Error(`Invalid lane metadata at index ${i}: missing track_class.`);
+        }
+        const coords = lane.coordinates;
         if (!Array.isArray(coords) || coords.length < 2) {
           throw new Error(`Invalid lane coordinates at index ${i}.`);
         }

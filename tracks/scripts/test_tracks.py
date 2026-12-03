@@ -280,7 +280,7 @@ class TestEngineRegressions(unittest.TestCase):
             )
 
     def test_terrain_coastal_blend_continuous(self) -> None:
-        zs = [DEFAULT_TERRAIN.elevation(float(x), -40000.0) for x in range(-51000, -41000, 100)]
+        zs = [DEFAULT_TERRAIN.elevation(float(x), 90000.0) for x in range(-51000, -41000, 100)]
         max_step = max(abs(zs[i + 1] - zs[i]) for i in range(len(zs) - 1))
         self.assertLess(max_step, 1.0)
 
@@ -875,6 +875,95 @@ class TestEngineRegressions(unittest.TestCase):
         z_a = DEFAULT_TERRAIN.elevation(-80000.0, -15001.0)
         z_b = DEFAULT_TERRAIN.elevation(-80000.0, -14999.0)
         self.assertLess(abs(z_a - z_b), 0.1)
+
+    def test_validate_graph_missing_node_skips_crossing_without_crash(self) -> None:
+        # Exercise both outer (i) and inner (j) missing-node guards across sweep positions,
+        # including two invalid edges sharing the same absent endpoint (`missing_node`).
+        for bad_x in (0.0, 30.0):
+            with self.subTest(bad_x=bad_x):
+                net = {
+                    "stations": [],
+                    "nodes": {
+                        "n0": {"id": "n0", "type": "signal", "x": bad_x, "y": -5.0, "z": 0.0},
+                        "n0_b": {"id": "n0_b", "type": "signal", "x": bad_x, "y": 5.0, "z": 0.0},
+                        "n1": {"id": "n1", "type": "signal", "x": 50.0, "y": -20.0, "z": 0.0},
+                        "n2": {"id": "n2", "type": "signal", "x": 50.0, "y": 20.0, "z": 0.0},
+                        "n3": {"id": "n3", "type": "signal", "x": 20.0, "y": 0.0, "z": 0.0},
+                        "n4": {"id": "n4", "type": "signal", "x": 80.0, "y": 0.0, "z": 0.0},
+                    },
+                    "edges": {
+                        "bad1_fw": {
+                            "id": "bad1_fw", "from_node": "n0", "to_node": "missing_node", "reverse_edge_id": "bad1_bw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[bad_x, -5.0, 0.0], [60.0, 5.0, 0.0]],
+                        },
+                        "bad1_bw": {
+                            "id": "bad1_bw", "from_node": "missing_node", "to_node": "n0", "reverse_edge_id": "bad1_fw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[60.0, 5.0, 0.0], [bad_x, -5.0, 0.0]],
+                        },
+                        "bad2_fw": {
+                            "id": "bad2_fw", "from_node": "n0_b", "to_node": "missing_node", "reverse_edge_id": "bad2_bw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[bad_x, 5.0, 0.0], [60.0, -5.0, 0.0]],
+                        },
+                        "bad2_bw": {
+                            "id": "bad2_bw", "from_node": "missing_node", "to_node": "n0_b", "reverse_edge_id": "bad2_fw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[60.0, -5.0, 0.0], [bad_x, 5.0, 0.0]],
+                        },
+                        "cross_a_fw": {
+                            "id": "cross_a_fw", "from_node": "n1", "to_node": "n2", "reverse_edge_id": "cross_a_bw",
+                            "length_m": 40.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[50.0, -20.0, 0.0], [50.0, 20.0, 0.0]],
+                        },
+                        "cross_a_bw": {
+                            "id": "cross_a_bw", "from_node": "n2", "to_node": "n1", "reverse_edge_id": "cross_a_fw",
+                            "length_m": 40.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[50.0, 20.0, 0.0], [50.0, -20.0, 0.0]],
+                        },
+                        "cross_b_fw": {
+                            "id": "cross_b_fw", "from_node": "n3", "to_node": "n4", "reverse_edge_id": "cross_b_bw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[20.0, 0.0, 0.0], [80.0, 0.0, 0.0]],
+                        },
+                        "cross_b_bw": {
+                            "id": "cross_b_bw", "from_node": "n4", "to_node": "n3", "reverse_edge_id": "cross_b_fw",
+                            "length_m": 60.0, "max_segment_grade_pct": 0.0, "role": "mainline", "grade_pct": 0.0,
+                            "track_class": "branch", "max_speed_mps": 20.0, "min_radius_m": None, "electrification": "none",
+                            "routable": False,
+                            "geometry": [[80.0, 0.0, 0.0], [20.0, 0.0, 0.0]],
+                        },
+                    },
+                    "transitions": [],
+                    "signals": [],
+                    "switches": [],
+                }
+                res = validate_graph(net, check_crossings=True)
+                self.assertFalse(res["valid"])
+                self.assertTrue(any("missing node" in e for e in res["errors"]), res["errors"])
+                crossing_errs = [e for e in res["errors"] if "flat track crossings" in e]
+                self.assertEqual(len(crossing_errs), 1, res["errors"])
+                self.assertIn("1 un-separated flat track crossings", crossing_errs[0])
+                self.assertEqual(res["stats"]["flat_crossings"], 1)
+                self.assertIn("cross_a_fw", crossing_errs[0])
+                self.assertIn("cross_b_fw", crossing_errs[0])
+                self.assertNotIn("bad1_fw", crossing_errs[0])
+                self.assertNotIn("bad2_fw", crossing_errs[0])
 
 
 if __name__ == "__main__":

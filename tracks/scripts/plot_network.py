@@ -10,6 +10,7 @@ for Capital Metro and Alpine Gotthard Pass.
 import json
 import os
 import time
+from typing import Any, Dict
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.lines import Line2D
@@ -81,11 +82,6 @@ def _draw_lanes(ax, lanes, lw_scale: float = 1.0, show_details: bool = False) ->
         )
         ax.add_collection(lc)
 
-
-def render_preview(geom_path: str = GEOM_FILE, out_img: str = OUTPUT_IMG) -> None:
-    t0 = time.time()
-    with open(geom_path, "r", encoding="utf-8") as f:
-        data = json.load(f)
 
 def _populate_preview_figure(ax, data: Dict[str, Any]) -> None:
     stations = data["stations"]

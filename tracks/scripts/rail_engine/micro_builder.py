@@ -1893,23 +1893,6 @@ class MicroNetworkBuilder:
             "edge_ids": corr_edge_ids,
         })
 
-    def _connect_portal_endpoints(
-        self,
-        portal: PortalAnchor,
-        portal_off: float,
-        edge_fw_into: str,
-        edge_bw_out: str,
-        is_start: bool,
-    ) -> None:
-        """Connects an existing portal_anchor node cleanly to the adjacent edge inside station/junction."""
-        nid = portal.track_nodes[portal_off]
-        for ie in self._edges_to_node.get(nid, ()):
-            if ie != edge_bw_out and self.edges[ie].get("routable", True):
-                self._add_transition(nid, ie, edge_fw_into if is_start else edge_bw_out, "through")
-        for oe in self._edges_from_node.get(nid, ()):
-            if oe != edge_fw_into and self.edges[oe].get("routable", True):
-                self._add_transition(nid, edge_bw_out if is_start else edge_fw_into, oe, "through")
-
     def _wire_span_portals(
         self,
         port_u: PortalAnchor,

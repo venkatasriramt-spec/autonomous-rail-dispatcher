@@ -228,10 +228,14 @@ def validate_graph(net: Dict[str, Any], check_crossings: bool = True) -> Dict[st
         fw_edges.sort(key=lambda item: item[3])  # Sort by min_x for sweep-line pruning
         for i in range(len(fw_edges)):
             id1, u1, v1, x1a, y1a, x1b, y1b, p1 = fw_edges[i]
+            if u1 not in nodes or v1 not in nodes:
+                continue
             for j in range(i + 1, len(fw_edges)):
                 id2, u2, v2, x2a, y2a, x2b, y2b, p2 = fw_edges[j]
                 if x2a > x1b + _GEOM_EPS:
                     break
+                if u2 not in nodes or v2 not in nodes:
+                    continue
                 if y1b < y2a - _GEOM_EPS or y2b < y1a - _GEOM_EPS:
                     continue
                 shared_nids = {u1, v1} & {u2, v2}
