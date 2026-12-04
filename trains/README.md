@@ -25,7 +25,7 @@ trains/
 └── scripts/
     ├── generate_master_timetable.py  # Algorithmic 24h + multi-day NightJet / Owl S-Bahn / Freight + slice episode generator
     ├── export_to_db.py               # Exports rolling stock, rakes, and timetable into trains/data/trains.db
-    ├── validate_timetable.py         # Static graph/DB audit + headless 48-hour RailSimulator verification
+    ├── validate_timetable.py         # Static graph/DB/rake audit + headless 60-hour RailSimulator verification
     └── test_trains.py                # Unit and integration tests (unittest)
 ```
 
@@ -60,7 +60,7 @@ python trains\scripts\generate_master_timetable.py
 # 2. Export normalized SQLite database (trains/data/trains.db)
 python trains\scripts\export_to_db.py
 
-# 3. Validate static graph/DB consistency + 48-hour physics simulation
+# 3. Validate static graph/DB/rake consistency + 60-hour physics simulation
 python trains\scripts\validate_timetable.py
 
 # 4. Run unit and integration test suite

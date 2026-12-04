@@ -2,7 +2,7 @@
 trains/scripts/validate_timetable.py
 Validates the generated master timetable, physical rakes roster, rolling stock specs,
 and SQLite database against tracks/network_data/rail_network.json, then runs a
-headless multi-day (48-hour) RailSimulator check asserting 0 collisions and 0 deadlocks.
+headless multi-day (60-hour) RailSimulator check asserting 0 collisions and 0 deadlocks.
 """
 
 import json
@@ -116,6 +116,40 @@ def validate_static(
         if arr_abs <= dep_abs:
             errors.append(f"{tn}: abs arrival ({arr_abs}) <= abs departure ({dep_abs})")
 
+    # Physical rake roster consistency: no empty rakes, overlaps, teleports, or turnaround/cycle violations
+    svc_by_num = {s["train_number"]: s for s in services}
+    for rk in rakes:
+        rk_id = rk["rake_id"]
+        assigned = [svc_by_num[tn] for tn in rk.get("service_numbers", []) if tn in svc_by_num]
+        if len(assigned) != len(rk.get("service_numbers", [])):
+            errors.append(f"Rake '{rk_id}' references unknown train_number(s).")
+        if not assigned:
+            errors.append(f"Rake '{rk_id}' has 0 assigned services.")
+            continue
+        assigned.sort(key=lambda s: float(s["departure_day_offset"]) * 86400.0 + float(s["departure_sec"]))
+        min_turn = float(rolling_stock.get(rk["rolling_stock_type"], {}).get("min_turnaround_sec", 0.0))
+        max_arr_day = max(int(s.get("arrival_day_offset", 0)) for s in assigned)
+        if max_arr_day + 1 > int(rk.get("cycle_days", 1)):
+            errors.append(
+                f"Rake '{rk_id}' spans arrival_day_offset={max_arr_day} exceeding cycle_days={rk.get('cycle_days')}"
+            )
+        for idx in range(len(assigned) - 1):
+            a, b = assigned[idx], assigned[idx + 1]
+            if a.get("assigned_rake") != rk_id or b.get("assigned_rake") != rk_id:
+                errors.append(f"Rake '{rk_id}' mismatch with service.assigned_rake.")
+            a_arr = float(a.get("arrival_day_offset", 0)) * 86400.0 + float(a["arrival_sec"])
+            b_dep = float(b.get("departure_day_offset", 0)) * 86400.0 + float(b["departure_sec"])
+            if b_dep < a_arr:
+                errors.append(f"Rake '{rk_id}' overlaps: {a['train_number']} arr={a_arr}s > {b['train_number']} dep={b_dep}s")
+            elif (b_dep - a_arr) < (min_turn - 1.0):
+                errors.append(
+                    f"Rake '{rk_id}' insufficient turnaround {b_dep - a_arr:.0f}s < {min_turn:.0f}s between {a['train_number']} and {b['train_number']}"
+                )
+            if a["dest_station"] != b["origin_station"]:
+                errors.append(
+                    f"Rake '{rk_id}' teleports from {a['dest_station']} ({a['train_number']}) to {b['origin_station']} ({b['train_number']})"
+                )
+
     # Validate SQLite DB parity if present
     if os.path.exists(DB_PATH):
         conn = sqlite3.connect(DB_PATH)
@@ -186,7 +220,7 @@ def main() -> None:
         raise SystemExit(f"Static validation failed with {len(static_res['errors'])} error(s).")
 
     sim_res = validate_simulation(net_dict, rolling_stock, services)
-    print(f"[Sim 48h] Completed: {sim_res['completed_trains']}/{sim_res['total_trains']}, "
+    print(f"[Sim 60h] Completed: {sim_res['completed_trains']}/{sim_res['total_trains']}, "
           f"Collisions: {sim_res['collisions']}, Deadlocks: {sim_res['deadlocks']}, "
           f"Sim time reached: {sim_res['time_sec']:.0f}s")
 
@@ -196,7 +230,7 @@ def main() -> None:
             f"collisions={sim_res['collisions']}, deadlocks={sim_res['deadlocks']}"
         )
 
-    print("[+] Timetable, physical rakes, SQLite DB, and 48h physics simulation PASSED!")
+    print("[+] Timetable, physical rakes, SQLite DB, and 60h physics simulation PASSED!")
 
 
 if __name__ == "__main__":

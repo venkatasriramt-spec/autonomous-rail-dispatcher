@@ -162,7 +162,7 @@ class RailGraph:
                         if ve.get("role") == "yard" or (
                             st_id and self.stations_by_id.get(st_id, {}).get("tier") == "freight_yard" and st_id not in rev_stns
                         ):
-                            step_cost += 5000.0
+                            continue
                     if not prefer_thru and ve.get("role") == "thru":
                         step_cost += 40.0
                     elif prefer_thru and ve.get("role") == "platform" and ve.get("station_id") not in rev_stns:

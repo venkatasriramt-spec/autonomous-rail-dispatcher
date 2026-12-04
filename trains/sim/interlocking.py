@@ -18,6 +18,7 @@ class InterlockingController:
         self.resource_owner: Dict[str, str] = {}
         self.conflict_owner: Dict[str, str] = {}
         self.train_blocks: Dict[str, Set[str]] = {}
+        self.train_block_cgs: Dict[str, Dict[str, Set[str]]] = {}
 
     def can_reserve_block(
         self,
@@ -60,10 +61,12 @@ class InterlockingController:
         res_id = b.get("resource_id") or block_id
         self.block_owner[block_id] = train_id
         self.resource_owner[res_id] = train_id
-        for cg in conflict_groups:
-            if cg:
-                self.conflict_owner[cg] = train_id
+        clean_cgs = {cg for cg in conflict_groups if cg}
+        for cg in clean_cgs:
+            self.conflict_owner[cg] = train_id
         self.train_blocks.setdefault(train_id, set()).add(block_id)
+        if clean_cgs:
+            self.train_block_cgs.setdefault(train_id, {}).setdefault(block_id, set()).update(clean_cgs)
         return True
 
     def release_block(self, train_id: str, block_id: str) -> None:
@@ -81,14 +84,28 @@ class InterlockingController:
             )
             if not still_uses_res and self.resource_owner.get(res_id) == train_id:
                 del self.resource_owner[res_id]
+
+        t_cgs = self.train_block_cgs.get(train_id)
+        if t_cgs and block_id in t_cgs:
+            released_cgs = t_cgs.pop(block_id)
+            for cg in released_cgs:
+                if not any(cg in other_cgs for other_cgs in t_cgs.values()):
+                    if self.conflict_owner.get(cg) == train_id:
+                        del self.conflict_owner[cg]
+            if not t_cgs:
+                del self.train_block_cgs[train_id]
+
         if block_id in self.train_blocks.get(train_id, ()):
             self.train_blocks[train_id].discard(block_id)
+            if not self.train_blocks[train_id]:
+                del self.train_blocks[train_id]
 
     def release_all_for_train(self, train_id: str) -> None:
         for bid in list(self.train_blocks.get(train_id, ())):
             self.release_block(train_id, bid)
         for cg in [k for k, v in self.conflict_owner.items() if v == train_id]:
             del self.conflict_owner[cg]
+        self.train_block_cgs.pop(train_id, None)
         self.train_blocks.pop(train_id, None)
 
     def current_owner_of_resource(self, block_id: str) -> Optional[str]:

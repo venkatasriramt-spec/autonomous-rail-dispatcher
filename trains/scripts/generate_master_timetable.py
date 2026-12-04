@@ -8,7 +8,7 @@ Produces:
 - 24h integrated clockface baseline (Taktfahrplan) across all 5 regions
 - Cross-midnight multi-day overnight passenger services (NightJet sleeper + Owl S-Bahn)
 - Multi-day physical rake rotation cycles (cycle_days = 1 or 2)
-- Daytime and nocturnal heavy freight (including GAR 8,500 t unit trains)
+- Daytime and nocturnal heavy freight (including GAR 4,400 t unit trains)
 - Procedural episode schedule synthesizer for RL training & held-out slice generalization
 """
 
@@ -72,7 +72,8 @@ def _build_service_record(
     for eid in route.edge_ids:
         cum_len.append(cum_len[-1] + float(graph.edges[eid]["length_m"]))
     tot_len = max(1.0, cum_len[-1])
-    total_dwell = sum(dwells_sec[1:-1]) if len(dwells_sec) > 2 else 0.0
+    total_dwell = sum(float(d) for d in dwells_sec[1:-1]) if len(dwells_sec) > 2 else 0.0
+    # Subtract exact edge dwell time from stop-to-stop running budget; any overnight layover stays in dwell_sec
     run_budget = max(60.0, planned_runtime - total_dwell)
 
     stops_out: List[Dict[str, Any]] = []
@@ -179,7 +180,7 @@ def generate_master_timetable(
             }
         return rake_id
 
-    # Line definitions: (prefix, label, consist_id, stops_fw, dwells_fw, dep_hours_fw, dep_hours_bw, min_offset_fw, min_offset_bw, days, rakes_count, allow_yards, is_sleeper)
+    # Line definitions: (prefix, label, consist_id, stops_fw, dwells_fw, dep_hours_fw, dep_hours_bw, min_offset_fw, min_offset_bw, days, allow_yards)
     line_specs = [
         # 1. International 25kV High-Speed Trunk (West <-> Capital <-> East Border)
         (
@@ -188,16 +189,16 @@ def generate_master_timetable(
             [0, 150, 150, 0],
             [6, 7, 8, 9, 10, 12, 14, 16, 17, 18, 20],
             [6, 7, 8, 10, 12, 14, 16, 17, 18, 19, 21],
-            0, 30, ["Daily"], 4, False, False,
+            0, 30, ["Daily"], False,
         ),
         # 2. North-South High-Speed Trunk
         (
             "ICE2", "NS_Trunk_HS", "high_speed_emu_300",
-            ["Northport_Hub", "Capital_Central_NS", "Donau_River_City", "South_Gateway"],
-            [0, 150, 120, 0],
+            ["Northport_Hub", "Capital_Central_NS", "Wittenberg_Elbe", "South_Gateway"],
+            [0, 150, 90, 0],
             [6, 7, 8, 10, 12, 14, 16, 17, 18, 20],
             [6, 7, 9, 11, 13, 15, 16, 17, 19, 21],
-            15, 45, ["Daily"], 4, False, False,
+            15, 45, ["Daily"], False,
         ),
         # 3. Alpine Gotthard Base Tunnel High-Speed Short EMU
         (
@@ -206,7 +207,7 @@ def generate_master_timetable(
             [0, 120, 120, 0],
             [7, 9, 11, 13, 15, 17, 19],
             [8, 10, 12, 14, 16, 18, 20],
-            20, 50, ["Daily"], 3, False, False,
+            20, 50, ["Daily"], False,
         ),
         # 4. Regional Express lines across all 5 regions
         (
@@ -215,7 +216,7 @@ def generate_master_timetable(
             [0, 120, 60, 60, 0],
             [5, 7, 8, 9, 11, 13, 15, 17, 18, 20],
             [6, 7, 8, 10, 12, 14, 16, 17, 19, 21],
-            10, 40, ["Daily"], 3, False, False,
+            10, 40, ["Daily"], False,
         ),
         (
             "RE20", "North_Capital_RE", "regional_emu_120",
@@ -223,7 +224,7 @@ def generate_master_timetable(
             [0, 60, 90, 60, 0],
             [6, 8, 10, 12, 14, 16, 18, 20],
             [7, 9, 11, 13, 15, 17, 19, 21],
-            25, 55, ["Daily"], 3, False, False,
+            25, 55, ["Daily"], False,
         ),
         (
             "RE30", "SouthEast_RE", "regional_emu_120",
@@ -231,7 +232,7 @@ def generate_master_timetable(
             [0, 60, 90, 90, 0],
             [6, 12, 18],
             [9, 15, 21],
-            0, 10, ["Daily"], 3, False, False,
+            0, 10, ["Daily"], False,
         ),
         # 5. Capital S-Bahn Stammstrecken & Ringbahn + Night Owl S-Bahn (non-freight nocturnal!)
         (
@@ -240,7 +241,7 @@ def generate_master_timetable(
             [0, 45, 60, 45, 0],
             [5, 6, 7, 8, 9, 11, 13, 15, 16, 17, 18, 20, 22, 23],
             [5, 6, 7, 8, 9, 11, 13, 15, 16, 17, 18, 20, 22, 23],
-            12, 42, ["Daily"], 3, False, False,
+            12, 42, ["Daily"], False,
         ),
         (
             "S2", "Cap_SBahn_NS", "sbahn_emu_100",
@@ -248,7 +249,7 @@ def generate_master_timetable(
             [0, 60, 45, 0],
             [6, 7, 8, 10, 12, 14, 16, 17, 18, 20, 23],
             [6, 7, 8, 10, 12, 14, 16, 17, 18, 20, 23],
-            18, 48, ["Daily"], 2, False, False,
+            18, 48, ["Daily"], False,
         ),
         (
             "S41", "Ringbahn_CW", "sbahn_emu_100",
@@ -256,7 +257,7 @@ def generate_master_timetable(
             [0, 40, 40, 40, 0],
             [6, 7, 8, 9, 12, 15, 17, 18, 21, 23],
             [],
-            5, 0, ["Daily"], 2, False, False,
+            5, 0, ["Daily"], False,
         ),
         (
             "S_OWL", "Cap_NightOwl_SBahn", "sbahn_emu_100",
@@ -264,7 +265,7 @@ def generate_master_timetable(
             [0, 60, 0],
             [0, 1, 2, 3],
             [0, 1, 2, 3],
-            15, 45, ["Daily"], 1, False, False,
+            15, 45, ["Daily"], False,
         ),
         # 6. Alpine Single-Track Panorama & Diesel Glacier Branches
         (
@@ -273,7 +274,7 @@ def generate_master_timetable(
             [0, 60, 60, 60, 60, 0],
             [7, 10, 13, 16, 19],
             [8, 11, 14, 17, 20],
-            10, 10, ["Daily"], 2, False, False,
+            10, 10, ["Daily"], False,
         ),
         (
             "ALP2", "Glacier_Branch", "regional_dmu_120",
@@ -281,7 +282,7 @@ def generate_master_timetable(
             [0, 0],
             [6, 12, 21],
             [6, 12, 21],
-            5, 37, ["Daily"], 1, False, False,
+            5, 37, ["Daily"], False,
         ),
         (
             "RUHR1", "Ruhr_Diesel_Branch", "regional_dmu_120",
@@ -289,64 +290,64 @@ def generate_master_timetable(
             [0, 45, 45, 0],
             [6, 8, 12, 16, 18],
             [7, 9, 13, 17, 19],
-            15, 45, ["Mon-Fri"], 1, False, False,
+            15, 45, ["Mon-Fri"], False,
         ),
-        # 7. Multi-Day Overnight Passenger Sleeper Trains (NightJet - cross midnight!)
+        # 7. Multi-Day Overnight Passenger Sleeper Trains (NightJet - cross midnight, 2-day cycles!)
         (
             "NJ101", "NightJet_EastWest", "nightjet_sleeper",
             ["East_Border_Terminal", "East_Lakes_Capital", "Capital_Central_EW", "West_Metropolis", "Rivermouth_Port"],
-            [0, 600, 900, 600, 0],
+            [0, 3600, 9000, 3600, 0],
             [22],
             [22],
-            15, 30, ["Daily"], 2, False, True,
+            15, 30, ["Daily"], True,
         ),
         (
             "NJ201", "NightJet_NorthSouth", "nightjet_sleeper",
-            ["Northport_Hub", "Capital_Central_NS", "Donau_River_City", "South_Gateway"],
-            [0, 900, 600, 0],
+            ["Northport_Hub", "Capital_Central_NS", "Donau_River_City", "Suncoast_Metropolis", "South_Gateway"],
+            [0, 5400, 3600, 3600, 0],
             [22],
             [22],
-            45, 45, ["Daily"], 2, False, True,
+            45, 45, ["Daily"], True,
         ),
         # 8. Daytime & Cross-Midnight Heavy Freight Wave
         (
             "FR_E", "Vectron_Trunk_Freight", "electric_trunk_freight",
             ["Depot_West_Steel", "Depot_Capital", "Depot_East_Lakes"],
             [0, 600, 0],
-            [11, 22],
-            [13, 23],
-            10, 20, ["Daily"], 2, True, True,
+            [11, 20],
+            [14, 23],
+            10, 40, ["Daily"], True,
         ),
         (
             "FR_ALP", "Alpine_Ore_Freight", "heavy_freight_cargo",
             ["Depot_West_Steel", "Neustadt_Crossroads", "Depot_Northport"],
-            [0, 300, 0],
-            [10, 22],
-            [14, 23],
-            30, 15, ["Mon-Fri"], 2, True, True,
+            [0, 600, 0],
+            [10, 21],
+            [15, 23],
+            15, 30, ["Mon-Fri"], True,
         ),
         (
             "FR_PORT", "Port_Intermodal_Freight", "intermodal_container_freight",
             ["Depot_Rhine_Port", "Depot_South_Delta"],
             [0, 0],
             [12, 23],
-            [15, 1],
-            0, 30, ["Daily"], 2, True, False,
+            [15, 23],
+            0, 30, ["Daily"], True,
         ),
         (
             "FR_GAR", "GAR_Heavy_Haul", "gar_heavy_ore_freight",
             ["Depot_Rhine_Port", "Depot_South_Delta"],
             [0, 0],
             [22],
-            [23],
-            40, 10, ["Daily"], 2, True, True,
+            [22],
+            40, 55, ["Daily"], True,
         ),
     ]
 
     seq_num = 100
     for (
         prefix, label, consist_id, stops_fw, dwells_fw,
-        hours_fw, hours_bw, min_fw, min_bw, days, n_rakes, allow_yards, cross_midnight_pad
+        hours_fw, hours_bw, min_fw, min_bw, days, allow_yards
     ) in line_specs:
         route_fw = _route_for_line(graph, rolling_stock, stops_fw, dwells_fw, consist_id, allow_yard_endpoints=allow_yards)
         stops_bw = list(reversed(stops_fw))
@@ -356,45 +357,71 @@ def generate_master_timetable(
         if route_fw is None or (hours_bw and route_bw is None):
             raise RuntimeError(f"Failed to route line {prefix} ({label}) with consist {consist_id}: {stops_fw}")
 
-        cycle_days = 2 if cross_midnight_pad else 1
-        home_depot = stops_fw[0]
-        rake_ids = [ensure_rake(f"{prefix}-Rake-{i+1:02d}", consist_id, home_depot, cycle_days=cycle_days) for i in range(n_rakes)]
+        consist = rolling_stock[consist_id]
+        min_turnaround = float(consist.get("min_turnaround_sec", 600))
+        is_night_express = consist["service_class"] == "NightExpress"
 
-        for idx_h, hr in enumerate(hours_fw):
-            dep_sec = hr * 3600.0 + min_fw * 60.0
-            # For NightJet / cross-midnight sleepers, add realistic overnight technical cruise/hold so arrival lands at ~05:30 (+1d)
-            extra_hold = max(0.0, (25200.0 - route_fw.min_runtime_sec)) if (cross_midnight_pad and rolling_stock[consist_id]["service_class"] == "NightExpress") else (
-                max(0.0, (16200.0 - route_fw.min_runtime_sec)) if (cross_midnight_pad and dep_sec >= 22 * 3600) else 0.0
-            )
+        # Build candidate trip departures (both Day 0 and Day 1 return legs for NightExpress)
+        candidate_trips: List[Tuple[float, str, Sequence[str], Sequence[float], RoutePlan, int, int, int]] = []
+        day_offsets = [0, 1] if is_night_express else [0]
+        for dep_day in day_offsets:
+            for hr in hours_fw:
+                candidate_trips.append((
+                    dep_day * 86400.0 + hr * 3600.0 + min_fw * 60.0,
+                    "Forward", stops_fw, dwells_fw, route_fw, dep_day, hr, min_fw,
+                ))
+            if route_bw is not None:
+                for hr in hours_bw:
+                    candidate_trips.append((
+                        dep_day * 86400.0 + hr * 3600.0 + min_bw * 60.0,
+                        "Reverse", stops_bw, dwells_bw, route_bw, dep_day, hr, min_bw,
+                    ))
+
+        candidate_trips.sort(key=lambda t: (t[0], t[1]))
+
+        # Chronological depot/turnaround rake allocation: 0 overlaps, 0 teleports, 0 unused rakes
+        line_rakes: List[Dict[str, Any]] = []
+        padding_sec = 180.0
+        for dep_abs, direction, stops, dwells, route, dep_day, hr, m_off in candidate_trips:
+            dep_sec = hr * 3600.0 + m_off * 60.0
+            planned_rt = round(route.min_runtime_sec + padding_sec, 1)
+            arr_abs = dep_abs + planned_rt
+            orig = stops[0]
+            dest = stops[-1]
+
+            chosen_rk: Optional[Dict[str, Any]] = None
+            best_free = -1.0
+            for rk_state in line_rakes:
+                if rk_state["cur_station"] == orig and rk_state["free_after_sec"] <= dep_abs:
+                    if rk_state["free_after_sec"] > best_free:
+                        best_free = rk_state["free_after_sec"]
+                        chosen_rk = rk_state
+
+            if chosen_rk is None:
+                rk_id = f"{prefix}-Rake-{len(line_rakes) + 1:02d}"
+                chosen_rk = {
+                    "rake_id": ensure_rake(rk_id, consist_id, orig, cycle_days=1),
+                    "cur_station": orig,
+                    "free_after_sec": dep_abs,
+                    "max_arr_day": 0,
+                }
+                line_rakes.append(chosen_rk)
+
             seq_num += 1
             tnum = f"{prefix}-{seq_num}"
-            rk = rake_ids[idx_h % len(rake_ids)]
+            name = f"{label} {hr:02d}:{m_off:02d}" if direction == "Forward" else f"{label} Return {hr:02d}:{m_off:02d}"
             svc = _build_service_record(
-                graph, rolling_stock, tnum, f"{label} {hr:02d}:{min_fw:02d}", label, "Forward",
-                consist_id, stops_fw, dwells_fw, dep_sec, 0, days, rk, route_fw,
-                padding_sec=180.0, extra_overnight_hold_sec=extra_hold,
+                graph, rolling_stock, tnum, name, label, direction,
+                consist_id, stops, dwells, dep_sec, dep_day, days, chosen_rk["rake_id"], route,
+                padding_sec=padding_sec, extra_overnight_hold_sec=0.0,
             )
             services.append(svc)
-            rakes_map[rk]["service_numbers"].append(tnum)
+            rakes_map[chosen_rk["rake_id"]]["service_numbers"].append(tnum)
 
-        if route_bw is not None:
-            for idx_h, hr in enumerate(hours_bw):
-                dep_sec = hr * 3600.0 + min_bw * 60.0
-                # Multi-day return leg for NightJet rakes starts on Day 1 (cycle_days = 2)!
-                dep_day = 1 if (cycle_days == 2 and rolling_stock[consist_id]["service_class"] == "NightExpress") else 0
-                extra_hold = max(0.0, (25200.0 - route_bw.min_runtime_sec)) if (cross_midnight_pad and rolling_stock[consist_id]["service_class"] == "NightExpress") else (
-                    max(0.0, (16200.0 - route_bw.min_runtime_sec)) if (cross_midnight_pad and dep_sec >= 22 * 3600) else 0.0
-                )
-                seq_num += 1
-                tnum = f"{prefix}-{seq_num}"
-                rk = rake_ids[idx_h % len(rake_ids)]
-                svc = _build_service_record(
-                    graph, rolling_stock, tnum, f"{label} Return {hr:02d}:{min_bw:02d}", label, "Reverse",
-                    consist_id, stops_bw, dwells_bw, dep_sec, dep_day, days, rk, route_bw,
-                    padding_sec=180.0, extra_overnight_hold_sec=extra_hold,
-                )
-                services.append(svc)
-                rakes_map[rk]["service_numbers"].append(tnum)
+            chosen_rk["cur_station"] = dest
+            chosen_rk["free_after_sec"] = arr_abs + min_turnaround
+            chosen_rk["max_arr_day"] = max(chosen_rk["max_arr_day"], int(svc["arrival_day_offset"]))
+            rakes_map[chosen_rk["rake_id"]]["cycle_days"] = max(1, chosen_rk["max_arr_day"] + 1)
 
     services.sort(key=lambda s: (s["departure_day_offset"], s["departure_sec"], s["train_number"]))
     rakes = sorted(rakes_map.values(), key=lambda r: r["rake_id"])

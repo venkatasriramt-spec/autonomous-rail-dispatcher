@@ -6,23 +6,15 @@
     "cycle_days": 1,
     "service_numbers": [
       "ALP1-267",
+      "ALP1-268",
       "ALP1-269",
+      "ALP1-270",
       "ALP1-271",
       "ALP1-272",
-      "ALP1-274",
-      "ALP1-276"
-    ]
-  },
-  {
-    "rake_id": "ALP1-Rake-02",
-    "rolling_stock_type": "regional_dmu_120",
-    "home_depot": "Altdorf_Junction",
-    "cycle_days": 1,
-    "service_numbers": [
-      "ALP1-268",
-      "ALP1-270",
       "ALP1-273",
-      "ALP1-275"
+      "ALP1-274",
+      "ALP1-275",
+      "ALP1-276"
     ]
   },
   {
@@ -32,10 +24,18 @@
     "cycle_days": 1,
     "service_numbers": [
       "ALP2-277",
+      "ALP2-280",
+      "ALP2-281"
+    ]
+  },
+  {
+    "rake_id": "ALP2-Rake-02",
+    "rolling_stock_type": "regional_dmu_120",
+    "home_depot": "Glacier_Peak_Term",
+    "cycle_days": 1,
+    "service_numbers": [
       "ALP2-278",
       "ALP2-279",
-      "ALP2-280",
-      "ALP2-281",
       "ALP2-282"
     ]
   },
@@ -43,20 +43,20 @@
     "rake_id": "FR_ALP-Rake-01",
     "rolling_stock_type": "heavy_freight_cargo",
     "home_depot": "Depot_West_Steel",
-    "cycle_days": 2,
+    "cycle_days": 1,
     "service_numbers": [
-      "FR_ALP-301",
-      "FR_ALP-303"
+      "FR_ALP-305",
+      "FR_ALP-306",
+      "FR_ALP-307"
     ]
   },
   {
     "rake_id": "FR_ALP-Rake-02",
     "rolling_stock_type": "heavy_freight_cargo",
-    "home_depot": "Depot_West_Steel",
+    "home_depot": "Depot_Northport",
     "cycle_days": 2,
     "service_numbers": [
-      "FR_ALP-302",
-      "FR_ALP-304"
+      "FR_ALP-308"
     ]
   },
   {
@@ -65,55 +65,56 @@
     "home_depot": "Depot_West_Steel",
     "cycle_days": 2,
     "service_numbers": [
-      "FR_E-297",
-      "FR_E-299"
+      "FR_E-301",
+      "FR_E-304"
     ]
   },
   {
     "rake_id": "FR_E-Rake-02",
     "rolling_stock_type": "electric_trunk_freight",
-    "home_depot": "Depot_West_Steel",
+    "home_depot": "Depot_East_Lakes",
     "cycle_days": 2,
     "service_numbers": [
-      "FR_E-298",
-      "FR_E-300"
+      "FR_E-302",
+      "FR_E-303"
     ]
   },
   {
     "rake_id": "FR_GAR-Rake-01",
     "rolling_stock_type": "gar_heavy_ore_freight",
     "home_depot": "Depot_Rhine_Port",
-    "cycle_days": 2,
+    "cycle_days": 1,
     "service_numbers": [
-      "FR_GAR-309",
-      "FR_GAR-310"
+      "FR_GAR-313"
     ]
   },
   {
     "rake_id": "FR_GAR-Rake-02",
     "rolling_stock_type": "gar_heavy_ore_freight",
-    "home_depot": "Depot_Rhine_Port",
+    "home_depot": "Depot_South_Delta",
     "cycle_days": 2,
-    "service_numbers": []
+    "service_numbers": [
+      "FR_GAR-314"
+    ]
   },
   {
     "rake_id": "FR_PORT-Rake-01",
     "rolling_stock_type": "intermodal_container_freight",
     "home_depot": "Depot_Rhine_Port",
-    "cycle_days": 1,
+    "cycle_days": 2,
     "service_numbers": [
-      "FR_PORT-305",
-      "FR_PORT-307"
+      "FR_PORT-309",
+      "FR_PORT-310",
+      "FR_PORT-311"
     ]
   },
   {
     "rake_id": "FR_PORT-Rake-02",
     "rolling_stock_type": "intermodal_container_freight",
-    "home_depot": "Depot_Rhine_Port",
-    "cycle_days": 1,
+    "home_depot": "Depot_South_Delta",
+    "cycle_days": 2,
     "service_numbers": [
-      "FR_PORT-306",
-      "FR_PORT-308"
+      "FR_PORT-312"
     ]
   },
   {
@@ -123,25 +124,23 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE1-101",
-      "ICE1-105",
+      "ICE1-104",
+      "ICE1-107",
       "ICE1-109",
-      "ICE1-112",
-      "ICE1-116",
-      "ICE1-120"
+      "ICE1-110",
+      "ICE1-113",
+      "ICE1-114",
+      "ICE1-117"
     ]
   },
   {
     "rake_id": "ICE1-Rake-02",
     "rolling_stock_type": "high_speed_intl_25kv",
-    "home_depot": "West_Metropolis",
+    "home_depot": "East_Border_Terminal",
     "cycle_days": 1,
     "service_numbers": [
       "ICE1-102",
-      "ICE1-106",
-      "ICE1-110",
-      "ICE1-113",
-      "ICE1-117",
-      "ICE1-121"
+      "ICE1-105"
     ]
   },
   {
@@ -151,11 +150,13 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE1-103",
-      "ICE1-107",
+      "ICE1-106",
+      "ICE1-108",
       "ICE1-111",
-      "ICE1-114",
+      "ICE1-112",
+      "ICE1-115",
       "ICE1-118",
-      "ICE1-122"
+      "ICE1-120"
     ]
   },
   {
@@ -164,10 +165,10 @@
     "home_depot": "West_Metropolis",
     "cycle_days": 1,
     "service_numbers": [
-      "ICE1-104",
-      "ICE1-108",
-      "ICE1-115",
-      "ICE1-119"
+      "ICE1-116",
+      "ICE1-119",
+      "ICE1-121",
+      "ICE1-122"
     ]
   },
   {
@@ -177,24 +178,28 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE2-123",
-      "ICE2-127",
-      "ICE2-131",
+      "ICE2-126",
+      "ICE2-129",
+      "ICE2-130",
       "ICE2-133",
-      "ICE2-137",
-      "ICE2-141"
+      "ICE2-134",
+      "ICE2-137"
     ]
   },
   {
     "rake_id": "ICE2-Rake-02",
     "rolling_stock_type": "high_speed_emu_300",
-    "home_depot": "Northport_Hub",
+    "home_depot": "South_Gateway",
     "cycle_days": 1,
     "service_numbers": [
       "ICE2-124",
+      "ICE2-127",
       "ICE2-128",
+      "ICE2-131",
       "ICE2-132",
-      "ICE2-134",
+      "ICE2-135",
       "ICE2-138",
+      "ICE2-141",
       "ICE2-142"
     ]
   },
@@ -205,20 +210,8 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE2-125",
-      "ICE2-129",
-      "ICE2-135",
-      "ICE2-139"
-    ]
-  },
-  {
-    "rake_id": "ICE2-Rake-04",
-    "rolling_stock_type": "high_speed_emu_300",
-    "home_depot": "Northport_Hub",
-    "cycle_days": 1,
-    "service_numbers": [
-      "ICE2-126",
-      "ICE2-130",
       "ICE2-136",
+      "ICE2-139",
       "ICE2-140"
     ]
   },
@@ -229,22 +222,18 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE3-143",
-      "ICE3-146",
-      "ICE3-149",
-      "ICE3-150",
-      "ICE3-153",
-      "ICE3-156"
+      "ICE3-148",
+      "ICE3-153"
     ]
   },
   {
     "rake_id": "ICE3-Rake-02",
     "rolling_stock_type": "high_speed_emu_single",
-    "home_depot": "West_Metropolis",
+    "home_depot": "Bayside_City",
     "cycle_days": 1,
     "service_numbers": [
       "ICE3-144",
-      "ICE3-147",
-      "ICE3-151",
+      "ICE3-149",
       "ICE3-154"
     ]
   },
@@ -255,44 +244,70 @@
     "cycle_days": 1,
     "service_numbers": [
       "ICE3-145",
-      "ICE3-148",
-      "ICE3-152",
+      "ICE3-150",
       "ICE3-155"
+    ]
+  },
+  {
+    "rake_id": "ICE3-Rake-04",
+    "rolling_stock_type": "high_speed_emu_single",
+    "home_depot": "Bayside_City",
+    "cycle_days": 2,
+    "service_numbers": [
+      "ICE3-146",
+      "ICE3-151",
+      "ICE3-156"
+    ]
+  },
+  {
+    "rake_id": "ICE3-Rake-05",
+    "rolling_stock_type": "high_speed_emu_single",
+    "home_depot": "West_Metropolis",
+    "cycle_days": 1,
+    "service_numbers": [
+      "ICE3-147",
+      "ICE3-152"
     ]
   },
   {
     "rake_id": "NJ101-Rake-01",
     "rolling_stock_type": "nightjet_sleeper",
     "home_depot": "East_Border_Terminal",
-    "cycle_days": 2,
+    "cycle_days": 3,
     "service_numbers": [
       "NJ101-293",
-      "NJ101-294"
+      "NJ101-296"
     ]
   },
   {
     "rake_id": "NJ101-Rake-02",
     "rolling_stock_type": "nightjet_sleeper",
-    "home_depot": "East_Border_Terminal",
-    "cycle_days": 2,
-    "service_numbers": []
+    "home_depot": "Rivermouth_Port",
+    "cycle_days": 3,
+    "service_numbers": [
+      "NJ101-294",
+      "NJ101-295"
+    ]
   },
   {
     "rake_id": "NJ201-Rake-01",
     "rolling_stock_type": "nightjet_sleeper",
     "home_depot": "Northport_Hub",
-    "cycle_days": 2,
+    "cycle_days": 3,
     "service_numbers": [
-      "NJ201-295",
-      "NJ201-296"
+      "NJ201-297",
+      "NJ201-300"
     ]
   },
   {
     "rake_id": "NJ201-Rake-02",
     "rolling_stock_type": "nightjet_sleeper",
-    "home_depot": "Northport_Hub",
-    "cycle_days": 2,
-    "service_numbers": []
+    "home_depot": "South_Gateway",
+    "cycle_days": 3,
+    "service_numbers": [
+      "NJ201-298",
+      "NJ201-299"
+    ]
   },
   {
     "rake_id": "RE10-Rake-01",
@@ -301,12 +316,10 @@
     "cycle_days": 1,
     "service_numbers": [
       "RE10-157",
-      "RE10-160",
-      "RE10-163",
-      "RE10-166",
-      "RE10-167",
-      "RE10-170",
-      "RE10-173",
+      "RE10-158",
+      "RE10-161",
+      "RE10-172",
+      "RE10-175",
       "RE10-176"
     ]
   },
@@ -316,26 +329,28 @@
     "home_depot": "Rivermouth_Port",
     "cycle_days": 1,
     "service_numbers": [
-      "RE10-158",
-      "RE10-161",
-      "RE10-164",
-      "RE10-168",
-      "RE10-171",
+      "RE10-159",
+      "RE10-162",
+      "RE10-165",
+      "RE10-166",
+      "RE10-169",
+      "RE10-170",
+      "RE10-173",
       "RE10-174"
     ]
   },
   {
     "rake_id": "RE10-Rake-03",
     "rolling_stock_type": "regional_emu_120",
-    "home_depot": "Rivermouth_Port",
+    "home_depot": "Capital_Central_EW",
     "cycle_days": 1,
     "service_numbers": [
-      "RE10-159",
-      "RE10-162",
-      "RE10-165",
-      "RE10-169",
-      "RE10-172",
-      "RE10-175"
+      "RE10-160",
+      "RE10-163",
+      "RE10-164",
+      "RE10-167",
+      "RE10-168",
+      "RE10-171"
     ]
   },
   {
@@ -347,23 +362,22 @@
       "RE20-177",
       "RE20-180",
       "RE20-183",
-      "RE20-185",
-      "RE20-188",
-      "RE20-191"
+      "RE20-186",
+      "RE20-189",
+      "RE20-192"
     ]
   },
   {
     "rake_id": "RE20-Rake-02",
     "rolling_stock_type": "regional_emu_120",
-    "home_depot": "Northport_Hub",
+    "home_depot": "Nordkreuz_Radial",
     "cycle_days": 1,
     "service_numbers": [
       "RE20-178",
       "RE20-181",
       "RE20-184",
-      "RE20-186",
-      "RE20-189",
-      "RE20-192"
+      "RE20-187",
+      "RE20-190"
     ]
   },
   {
@@ -374,8 +388,9 @@
     "service_numbers": [
       "RE20-179",
       "RE20-182",
-      "RE20-187",
-      "RE20-190"
+      "RE20-185",
+      "RE20-188",
+      "RE20-191"
     ]
   },
   {
@@ -391,7 +406,7 @@
   {
     "rake_id": "RE30-Rake-02",
     "rolling_stock_type": "regional_emu_120",
-    "home_depot": "East_Lakes_Capital",
+    "home_depot": "South_Gateway",
     "cycle_days": 1,
     "service_numbers": [
       "RE30-194",
@@ -402,7 +417,7 @@
     "rake_id": "RE30-Rake-03",
     "rolling_stock_type": "regional_emu_120",
     "home_depot": "East_Lakes_Capital",
-    "cycle_days": 1,
+    "cycle_days": 2,
     "service_numbers": [
       "RE30-195",
       "RE30-198"
@@ -416,50 +431,56 @@
     "service_numbers": [
       "RUHR1-283",
       "RUHR1-284",
+      "RUHR1-291",
+      "RUHR1-292"
+    ]
+  },
+  {
+    "rake_id": "RUHR1-Rake-02",
+    "rolling_stock_type": "regional_dmu_120",
+    "home_depot": "West_Metropolis",
+    "cycle_days": 1,
+    "service_numbers": [
       "RUHR1-285",
       "RUHR1-286",
       "RUHR1-287",
       "RUHR1-288",
       "RUHR1-289",
-      "RUHR1-290",
-      "RUHR1-291",
-      "RUHR1-292"
+      "RUHR1-290"
     ]
   },
   {
     "rake_id": "S1-Rake-01",
     "rolling_stock_type": "sbahn_emu_100",
     "home_depot": "CapSBahn_West_Term",
-    "cycle_days": 1,
+    "cycle_days": 2,
     "service_numbers": [
       "S1-199",
       "S1-202",
       "S1-205",
       "S1-208",
-      "S1-211",
+      "S1-209",
+      "S1-212",
       "S1-213",
       "S1-216",
       "S1-219",
       "S1-222",
-      "S1-225"
+      "S1-223",
+      "S1-226"
     ]
   },
   {
     "rake_id": "S1-Rake-02",
     "rolling_stock_type": "sbahn_emu_100",
-    "home_depot": "CapSBahn_West_Term",
-    "cycle_days": 1,
+    "home_depot": "CapSBahn_East_Term",
+    "cycle_days": 2,
     "service_numbers": [
       "S1-200",
       "S1-203",
       "S1-206",
-      "S1-209",
-      "S1-212",
-      "S1-214",
-      "S1-217",
-      "S1-220",
-      "S1-223",
-      "S1-226"
+      "S1-215",
+      "S1-218",
+      "S1-225"
     ]
   },
   {
@@ -472,8 +493,10 @@
       "S1-204",
       "S1-207",
       "S1-210",
-      "S1-215",
-      "S1-218",
+      "S1-211",
+      "S1-214",
+      "S1-217",
+      "S1-220",
       "S1-221",
       "S1-224"
     ]
@@ -482,37 +505,45 @@
     "rake_id": "S2-Rake-01",
     "rolling_stock_type": "sbahn_emu_100",
     "home_depot": "CapSBahn_Airport_Term",
-    "cycle_days": 1,
+    "cycle_days": 2,
     "service_numbers": [
       "S2-227",
-      "S2-229",
-      "S2-231",
-      "S2-233",
-      "S2-235",
-      "S2-237",
-      "S2-238",
-      "S2-240",
-      "S2-242",
+      "S2-230",
+      "S2-241",
       "S2-244",
-      "S2-246",
+      "S2-245",
       "S2-248"
     ]
   },
   {
     "rake_id": "S2-Rake-02",
     "rolling_stock_type": "sbahn_emu_100",
-    "home_depot": "CapSBahn_Airport_Term",
+    "home_depot": "CapSBahn_South_Term",
     "cycle_days": 1,
     "service_numbers": [
       "S2-228",
-      "S2-230",
-      "S2-232",
+      "S2-231",
       "S2-234",
-      "S2-236",
+      "S2-235",
+      "S2-238",
       "S2-239",
-      "S2-241",
+      "S2-242"
+    ]
+  },
+  {
+    "rake_id": "S2-Rake-03",
+    "rolling_stock_type": "sbahn_emu_100",
+    "home_depot": "CapSBahn_Airport_Term",
+    "cycle_days": 2,
+    "service_numbers": [
+      "S2-229",
+      "S2-232",
+      "S2-233",
+      "S2-236",
+      "S2-237",
+      "S2-240",
       "S2-243",
-      "S2-245",
+      "S2-246",
       "S2-247"
     ]
   },
@@ -520,13 +551,13 @@
     "rake_id": "S41-Rake-01",
     "rolling_stock_type": "sbahn_emu_100",
     "home_depot": "Ringbahn_1",
-    "cycle_days": 1,
+    "cycle_days": 2,
     "service_numbers": [
       "S41-249",
       "S41-251",
-      "S41-253",
-      "S41-255",
-      "S41-257"
+      "S41-256",
+      "S41-257",
+      "S41-258"
     ]
   },
   {
@@ -537,9 +568,9 @@
     "service_numbers": [
       "S41-250",
       "S41-252",
+      "S41-253",
       "S41-254",
-      "S41-256",
-      "S41-258"
+      "S41-255"
     ]
   },
   {
@@ -549,13 +580,29 @@
     "cycle_days": 1,
     "service_numbers": [
       "S_OWL-259",
-      "S_OWL-260",
-      "S_OWL-261",
       "S_OWL-262",
+      "S_OWL-265"
+    ]
+  },
+  {
+    "rake_id": "S_OWL-Rake-02",
+    "rolling_stock_type": "sbahn_emu_100",
+    "home_depot": "CapSBahn_East_Term",
+    "cycle_days": 1,
+    "service_numbers": [
+      "S_OWL-260",
       "S_OWL-263",
-      "S_OWL-264",
-      "S_OWL-265",
       "S_OWL-266"
+    ]
+  },
+  {
+    "rake_id": "S_OWL-Rake-03",
+    "rolling_stock_type": "sbahn_emu_100",
+    "home_depot": "CapSBahn_West_Term",
+    "cycle_days": 1,
+    "service_numbers": [
+      "S_OWL-261",
+      "S_OWL-264"
     ]
   }
 ]

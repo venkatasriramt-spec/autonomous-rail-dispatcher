@@ -1,7 +1,7 @@
 """
 trains/scripts/test_trains.py
 Unit and integration tests for trains/sim/, rolling stock specs,
-procedural slice episode generation, SQLite export, and timetable integrity.
+procedural slice episode generation, rake rotation, SQLite export, and timetable integrity.
 """
 
 import json
@@ -29,6 +29,7 @@ from sim.physics import (  # noqa: E402
     compute_net_accel_mps2,
 )
 from sim.simulator import RailSimulator  # noqa: E402
+from validate_timetable import validate_static  # noqa: E402
 
 
 NET_PATH = os.path.join(ROOT_DIR, "tracks", "network_data", "rail_network.json")
@@ -104,7 +105,6 @@ class TestNetworkGraphAndInterlocking(unittest.TestCase):
 
     def test_interlocking_bidirectional_resource_exclusion(self) -> None:
         il = InterlockingController(self.graph)
-        # Find a block that has a shared resource_id
         shared_blocks = [b for b in self.graph.blocks if b.get("resource_id")]
         self.assertTrue(shared_blocks)
         b1 = shared_blocks[0]
@@ -116,6 +116,20 @@ class TestNetworkGraphAndInterlocking(unittest.TestCase):
         self.assertFalse(il.reserve_block("T2", b2_id))
         il.release_block("T1", b1["id"])
         self.assertTrue(il.reserve_block("T2", b2_id))
+
+    def test_interlocking_conflict_group_release(self) -> None:
+        il = InterlockingController(self.graph)
+        b1 = self.graph.blocks[0]["id"]
+        b2 = self.graph.blocks[1]["id"]
+        self.assertTrue(il.reserve_block("T1", b1, conflict_groups=("X_SW_1",)))
+        self.assertTrue(il.reserve_block("T1", b2, conflict_groups=("X_SW_1",)))
+        self.assertFalse(il.can_reserve_block("T2", b1, conflict_groups=("X_SW_1",)))
+        il.release_block("T1", b1)
+        # T1 still holds b2 with X_SW_1
+        self.assertFalse(il.can_reserve_block("T2", b1, conflict_groups=("X_SW_1",)))
+        il.release_block("T1", b2)
+        # Both blocks released -> conflict group X_SW_1 must now be free
+        self.assertTrue(il.reserve_block("T2", b1, conflict_groups=("X_SW_1",)))
 
 
 class TestSimulatorAndEpisodes(unittest.TestCase):
@@ -129,28 +143,99 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
             cls.tt = json.load(f)
         with open(RAKES_PATH, "r", encoding="utf-8") as f:
             cls.rakes = json.load(f)
+        cls.graph = RailGraph(cls.net)
 
-    def test_cross_midnight_and_signal_holding(self) -> None:
-        # Pick one NightExpress multi-day service and run simulator from 22:00 to 07:00 (+1d)
+    def test_cross_midnight_and_overnight_stop_holds(self) -> None:
         nj_services = [s for s in self.tt if s["service_class"] == "NightExpress"]
-        self.assertGreaterEqual(len(nj_services), 2)
+        self.assertGreaterEqual(len(nj_services), 4)
         svc = nj_services[0]
         self.assertTrue(svc["is_multi_day"])
         self.assertEqual(svc["arrival_day_offset"], 1)
 
+        dep_abs = svc["departure_day_offset"] * 86400.0 + svc["departure_sec"]
+        arr_abs = svc["arrival_day_offset"] * 86400.0 + svc["arrival_sec"]
         sim = RailSimulator(
             self.net,
             self.rs,
             [svc],
-            start_sec=21.0 * 3600.0,
-            horizon_sec=32.0 * 3600.0,
+            start_sec=dep_abs - 300.0,
+            horizon_sec=12.0 * 3600.0,
             dt_sec=2.0,
         )
         res = sim.run_until_complete()
-        # Interlocking must prevent any collision even under uncoordinated random episode traffic
         self.assertEqual(res["collisions"], 0)
-        self.assertGreaterEqual(res["completed_trains"], 1)
+        self.assertEqual(res["deadlocks"], 0)
         self.assertEqual(res["completed_trains"], 1)
+        tr = sim.trains[svc["train_number"]]
+        self.assertAlmostEqual(tr.actual_arrival_sec, arr_abs, delta=300.0)
+
+    def test_hold_train_smooth_braking_while_running(self) -> None:
+        ice = next(s for s in self.tt if s["service_class"] == "HighSpeed")
+        dep = ice["departure_sec"] + ice["departure_day_offset"] * 86400.0
+        sim = RailSimulator(self.net, self.rs, [ice], start_sec=dep, horizon_sec=dep + 3600.0, dt_sec=1.0)
+        for _ in range(120):
+            sim.step()
+        tr = sim.trains[ice["train_number"]]
+        v_before = tr.speed_mps
+        self.assertGreater(v_before, 20.0)
+        sim.hold_train(ice["train_number"], sim.time_sec + 120.0)
+        sim.step()
+        self.assertGreater(tr.speed_mps, 10.0)  # Physical deceleration, not instant 0
+        self.assertLess(tr.speed_mps, v_before)
+        for _ in range(100):
+            sim.step()
+        self.assertEqual(tr.speed_mps, 0.0)
+
+    def test_reroute_train_validates_remaps_and_releases_blocks(self) -> None:
+        ice = next(s for s in self.tt if s["service_class"] == "HighSpeed")
+        dep = ice["departure_sec"] + ice["departure_day_offset"] * 86400.0
+        sim = RailSimulator(self.net, self.rs, [ice], start_sec=dep, horizon_sec=dep + 3600.0, dt_sec=1.0)
+        for _ in range(15):
+            sim.step()
+        tn = ice["train_number"]
+        tr = sim.trains[tn]
+        cur_e = tr.route_edges[tr.edge_idx]
+        nxt_e = tr.route_edges[tr.edge_idx + 1]
+
+        # Reject disconnected / wrong-start reroute
+        self.assertFalse(sim.reroute_train(tn, [nxt_e]))
+        self.assertFalse(sim.reroute_train(tn, [cur_e, "NONEXISTENT_EDGE"]))
+
+        # Valid shorter reroute must remap/drop stale dwells without IndexError and free dropped blocks
+        self.assertTrue(sim.reroute_train(tn, [cur_e, nxt_e]))
+        sim.step()  # Should not raise IndexError
+
+    def test_turnout_speed_lookahead_compliance(self) -> None:
+        ice = next(s for s in self.tt if s["service_class"] == "HighSpeed")
+        dep = ice["departure_sec"] + ice["departure_day_offset"] * 86400.0
+        sim = RailSimulator(self.net, self.rs, [ice], start_sec=dep, horizon_sec=dep + 2400.0, dt_sec=1.0)
+        max_excess = 0.0
+        for _ in range(1500):
+            sim.step()
+            tr = sim.trains[ice["train_number"]]
+            if tr.status == "completed":
+                break
+            ce = sim.graph.edges[tr.route_edges[tr.edge_idx]]
+            vmax = min(float(tr.consist["max_speed_mps"]), float(ce["max_speed_mps"]))
+            max_excess = max(max_excess, tr.speed_mps - vmax)
+        self.assertLessEqual(max_excess, 2.0)
+
+    def test_collision_detection_counts_overlap(self) -> None:
+        ice = next(s for s in self.tt if s["service_class"] == "HighSpeed")
+        s1 = dict(ice, train_number="COL-1")
+        s2 = dict(ice, train_number="COL-2")
+        dep = ice["departure_sec"] + ice["departure_day_offset"] * 86400.0
+        sim = RailSimulator(self.net, self.rs, [s1, s2], start_sec=dep, horizon_sec=dep + 600.0, dt_sec=1.0)
+        # Force both trains physically onto the same track coordinates
+        t1, t2 = sim.trains["COL-1"], sim.trains["COL-2"]
+        t1.status = t2.status = "running"
+        t1.actual_departure_sec = t2.actual_departure_sec = dep
+        t1.edge_idx = t2.edge_idx = 5
+        t1.dist_along_route_m = t2.dist_along_route_m = t1.cum_edge_end_m[5] - 10.0
+        t1.reserved_blocks = [sim.graph.block_of_edge[t1.route_edges[5]]]
+        t2.reserved_blocks = [sim.graph.block_of_edge[t2.route_edges[5]]]
+        sim.step()
+        self.assertGreaterEqual(sim.collisions, 1)
 
     def test_breakdown_and_dispatcher_hooks(self) -> None:
         svc = next(s for s in self.tt if s["service_class"] == "SBahn")
@@ -163,7 +248,6 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
             horizon_sec=dep + 7200.0,
             dt_sec=1.0,
         )
-        # Advance until active
         for _ in range(30):
             sim.step()
         tn = svc["train_number"]
@@ -171,7 +255,11 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
         self.assertEqual(sim.trains[tn].status, "broken_down")
         for _ in range(40):
             sim.step()
-        self.assertIn(sim.trains[tn].status, ("running", "dwelling", "finished"))
+        self.assertIn(sim.trains[tn].status, ("running", "dwelling", "completed"))
+
+    def test_rake_rotation_and_static_integrity(self) -> None:
+        res = validate_static(self.graph, self.rs, self.tt, self.rakes)
+        self.assertEqual(res["errors"], [])
 
     def test_zero_shot_slice_episode_generator(self) -> None:
         self.assertTrue(os.path.exists(SLICE_PATH), f"Missing slice: {SLICE_PATH}")
@@ -196,7 +284,6 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
             dt_sec=2.0,
         )
         res = sim.run_until_complete()
-        # Interlocking must prevent any collision even under uncoordinated random episode traffic
         self.assertEqual(res["collisions"], 0)
         self.assertGreaterEqual(res["completed_trains"], 1)
 
