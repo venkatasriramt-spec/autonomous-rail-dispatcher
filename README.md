@@ -26,25 +26,24 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 │   ├── README.md                 # Detailed tracks subsystem documentation
 │   └── requirements.txt          # Tracks plotting dependencies (matplotlib, numpy)
 │
-├── trains/                       # Fleet Management, Timetabling & Simulation Runtime
-│   ├── data/                     # Authoritative railway data specifications
-│   │   ├── rolling_stock_types.json # 7 physical train consist definitions
-│   │   ├── timetable.json           # 242 scheduled train runs with calibrated dwells
-│   │   ├── rakes_roster.json        # 31 physical rakes and daily duty cycles
+├── trains/                       # Fleet Management, Multi-Day Timetable & 1D Physics / Interlocking Engine
+│   ├── data/                     # Authoritative v2 railway data specifications
+│   │   ├── rolling_stock_types.json # 12 physical train consist definitions
+│   │   ├── timetable.json           # 571 scheduled services covering all 149/149 stations
+│   │   ├── rakes_roster.json        # 103 physical rakes and multi-day turnaround cycles
 │   │   └── trains.db                # Normalized SQLite relational database
-│   ├── scripts/                  # Timetable compilers & simulation auditors
-│   │   ├── generate_master_timetable.py # Procedural master schedule generator
-│   │   ├── export_to_db.py              # Synchronizes JSON datasets into SQLite
-│   │   ├── export_to_sumo.py            # Compiles XML trips & routes via duarouter
-│   │   ├── validate_timetable.py        # Validates timetable against physical tracks
-│   │   └── verify_simulation.py         # Headless SUMO simulation & safety validator
-│   ├── sumo_config/              # Compiled microscopic simulation route files
-│   │   ├── train_simulation.sumocfg     # Master SUMO simulation configuration
-│   │   ├── trains_rakes.rou.xml         # 31 continuous physical rakes full-day routes
-│   │   ├── trains_services.rou.xml      # 242 discrete scheduled service routes
-│   │   └── viewsettings.xml             # High-contrast dark railway visual theme
+│   ├── sim/                      # Pure-Python 1D physics, routing & interlocking engine
+│   │   ├── physics.py               # Power/tractive-effort acceleration, Davis drag, grade gravity, braking
+│   │   ├── network_graph.py         # Consist-aware RailGraph & multi-stop Dijkstra router
+│   │   ├── interlocking.py          # Atomic reservation of blocks, shared resource_ids & conflict groups
+│   │   └── simulator.py             # Multi-day RailSimulator with hold/delay/breakdown/reroute hooks
+│   ├── scripts/                  # Timetable compiler, DB exporter, simulator validator & tests
+│   │   ├── generate_master_timetable.py # Taktfahrplan + multi-day NightJet + slice episode generator
+│   │   ├── export_to_db.py              # Synchronizes JSON datasets into SQLite (trains.db)
+│   │   ├── validate_timetable.py        # Static graph/DB/rake audit + 60-hour RailSimulator check
+│   │   └── test_trains.py               # Automated unittest suite
 │   ├── README.md                 # Detailed trains subsystem documentation
-│   └── requirements.txt          # Trains runtime dependencies
+│   └── requirements.txt          # Pure Python 3.10+ stdlib (no external binaries required)
 │
 ├── dispatcher/                   # Autonomous AI Train Dispatching, Dynamic Rerouting & Rescheduling
 │   ├── envs/                     # Gymnasium environment & TraCI microscopic bridges
@@ -123,11 +122,11 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 - **Scale & Interlocking:** Outputs **10,007 nodes**, **22,448 directed edges** (`2,488` switches, `8,743` signals, `20,536` block sections, and `26,178` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
 - *For detailed track documentation, see [tracks/README.md](tracks/README.md).*
 
-### B. Fleet & Timetabling Subsystem (`trains/`)
-- **Rolling Stock Fleet:** 7 physical consist models (`high_speed_emu_300`, `high_speed_emu_single`, `regional_emu_120`, `regional_dmu_120`, `heavy_freight_cargo`, `intermodal_container_freight`, `electric_trunk_freight`).
-- **Master Timetable (*Taktfahrplan*):** 242 daily train runs operating on a clockface cadence with morning and evening peak commuter surges, full-day density scaling, calibrated station dwells, and a nocturnal freight wave.
-- **Continuous Physical Rakes:** 31 physical trainsets tracked throughout their full daily lifecycle: dawn rollout from dedicated stabling sidings, revenue runs, station platform halts, terminal pocket reversals, midday yard layovers, and overnight resting.
-- **Microscopic Safety & Adherence:** Tested under microscopic simulation with headless SUMO: **0 collisions**, **0 teleports**, **0 fatal errors**, and **100% schedule punctuality**.
+### B. Fleet, Multi-Day Timetabling & Physics Engine (`trains/`)
+- **Rolling Stock Fleet:** 12 physically parameterized consist definitions (`high_speed_emu_300`, `high_speed_intl_25kv`, `high_speed_emu_single`, `nightjet_sleeper`, `regional_emu_120`, `sbahn_emu_100`, `regional_dmu_120`, `electric_trunk_freight`, `heavy_freight_cargo`, `intermodal_container_freight`, `gar_heavy_ore_freight`, `local_pickup_freight`).
+- **Master Timetable (*Taktfahrplan* + Multi-Day):** 571 scheduled services serving all **149/149 stations** across 5 regions, including NightJet cross-midnight sleeper cycles (`NJ101`/`NJ201`), nocturnal Owl S-Bahn, Ringbahn CW/CCW (`S41`/`S42`), 25 kV border expresses, and GAR/industrial freight.
+- **Chronological Physical Rakes:** 103 physical trainsets tracked end-to-end with verified non-overlapping turnarounds, zero station teleports, and 1–3 day rotation cycles.
+- **Pure-Python 1D Physics & Interlocking (`trains/sim/`):** Headless 60-hour `RailSimulator` verification completes **571/571 runs** with **0 collisions** and **0 deadlocks**.
 - *For detailed trains documentation, see [trains/README.md](trains/README.md).*
 
 ### C. Autonomous Dispatcher AI Subsystem (`dispatcher/`)
@@ -193,7 +192,7 @@ cd autonomous-rail-dispatcher
 
 This monorepo currently has two separate runnable tracks of tooling:
 
-### A. Active Custom-Physics Track Pipeline (`tracks/` v2)
+### A. Active Custom-Physics Track & Train Engine (`tracks/` + `trains/` v2)
 Self-contained custom-physics & interlocking workflow (requires only **Python 3.10+**; does **not** invoke SUMO):
 
 #### Step 1: Compile, Validate & Slice Physical Tracks
@@ -206,15 +205,24 @@ python tracks/scripts/build_network.py --export-slices
 ```bash
 python tracks/scripts/validate_network.py         # Full physics, crossing, slice & perturbation validation
 python -m unittest tracks/scripts/test_tracks.py -v
-pip install -r tracks/requirements.txt            # Needed only for optional matplotlib/numpy preview plotting
+python -m pip install -r tracks/requirements.txt  # Needed only for optional matplotlib/numpy preview plotting
 python tracks/scripts/plot_network.py             # High-resolution 2D national network preview
 python -m http.server 8000 --bind 127.0.0.1 --directory tracks  # Interactive HTML5 Canvas viewer at /network_viewer.html
 ```
 
+#### Step 3: Generate Timetable, Sync SQLite & Run 60-Hour Physics Validation
+```bash
+python trains/scripts/generate_master_timetable.py
+python trains/scripts/export_to_db.py
+python trains/scripts/validate_timetable.py
+python -m unittest trains/scripts/test_trains.py -v
+```
+*Generates 571 services and 103 physical rakes covering all 149/149 stations (`trains/data/timetable.json`, `trains/data/rakes_roster.json`, `trains/data/trains.db`) and verifies 0 collisions and 0 deadlocks in headless 1D physics simulation.*
+
 ---
 
-### B. Legacy SUMO v1 Simulation, Dispatcher & Web Stack Workflow
-> **Prerequisite (Not Yet Migrated from SUMO v1):** The downstream `trains/`, `dispatcher/`, `backend/`, and `frontend/` directories have not yet been migrated to consume `tracks/network_data/rail_network.json`. `tracks/scripts/build_network.py` no longer generates `tracks/network_data/dense_network.net.xml` or `dense_network.add.xml`, and no automatic JSON-to-SUMO converter is included in `tracks/`. To run Steps 3–9 below, install the shared monorepo Python/Node dependencies, have Eclipse SUMO installed (`sumo`, `netconvert`, `duarouter` on `PATH`), and restore the matching legacy v1 `dense_network.net.xml` and `dense_network.add.xml` files from pre-v2 Git commit `fbb8349` into `tracks/network_data/` (required directly by `trains/sumo_config/train_simulation.sumocfg`, `dispatcher/`, and `backend/`, since `TRACKS_DIR` is only checked by `trains/scripts/`):
+### B. Legacy SUMO v1 Dispatcher & Web Stack Workflow
+> **Prerequisite (Pending Migration from SUMO v1):** `tracks/` and `trains/` have migrated to the custom-physics `rail_network.json` + `trains/sim/` engine. The downstream `dispatcher/`, `backend/`, and `frontend/` directories are still wired to legacy SUMO v1 (`sumo`, `netconvert`, `duarouter`) and v1 `trains.db` columns until their upcoming migration. To run Steps 4–5 below before that migration completes, restore the legacy v1 XML assets from pre-v2 commits:
 >
 > ```bash
 > pip install -r requirements.txt
@@ -223,36 +231,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory tracks  # Interactive HT
 > git show fbb8349:tracks/network_data/dense_network.add.xml > tracks/network_data/dense_network.add.xml
 > ```
 
-#### Step 3: Generate Timetable & Sync Database
-```bash
-python3 trains/scripts/generate_master_timetable.py
-python3 trains/scripts/export_to_db.py
-```
-*Generates `trains/data/timetable.json`, `trains/data/rakes_roster.json`, and populates `trains/data/trains.db`.*
-
-#### Step 4: Compile Microscopic SUMO Routes
-```bash
-# Compile both continuous rakes and discrete services routes:
-python3 trains/scripts/export_to_sumo.py --mode both
-```
-*Executes `duarouter` against `tracks/network_data/dense_network.net.xml` (restored from legacy v1 assets) and generates verified route files in `trains/sumo_config/`.*
-
-#### Step 5: Validate Timetable Feasibility
-```bash
-python3 trains/scripts/validate_timetable.py --mode both
-```
-*Audits physical runtimes ($T_{\text{planned}} \ge T_{\min}$), route distance adherence ($\Delta d \le 0.05\text{ km}$), turnaround intervals, and stabling synchronization.*
-
-#### Step 6: Execute Headless Simulation & Safety Audit
-```bash
-# Verify 24-hour simulation for Monday in continuous rakes mode:
-python3 trains/scripts/verify_simulation.py 86400 -m rakes -d mon
-
-# Sweep across all 8 operating schedules (Mon-Sun + All):
-python3 trains/scripts/verify_simulation.py 86400 -m rakes --all-days
-```
-
-#### Step 7: Train & Evaluate Autonomous Dispatcher AI
+#### Step 4: Train & Evaluate Autonomous Dispatcher AI (v1 Legacy Pipeline)
 ```bash
 # Automated end-to-end retraining & 6-model benchmark suite:
 python3 dispatcher/training/train_and_benchmark_all.py
@@ -282,12 +261,7 @@ python3 dispatcher/evaluation/visualize_weekly_audit.py --json dispatcher/logs/e
 python3 dispatcher/evaluation/visualize_marl.py
 ```
 
-#### Step 8: Interactive Inspection in SUMO GUI
-```bash
-sumo-gui -c trains/sumo_config/train_simulation.sumocfg
-```
-
-#### Step 9: Launch Full-Stack Web Simulation Platform
+#### Step 5: Launch Full-Stack Web Simulation Platform (v1 Legacy Pipeline)
 ```bash
 # Terminal 1: Start FastAPI & WebSocket Server (Port 8000)
 python3 backend/run_server.py --port 8000 --host 127.0.0.1

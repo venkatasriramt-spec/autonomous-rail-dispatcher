@@ -14,21 +14,21 @@ import unittest
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 TRAINS_DIR = os.path.dirname(SCRIPT_DIR)
 ROOT_DIR = os.path.dirname(TRAINS_DIR)
-if TRAINS_DIR not in sys.path:
-    sys.path.insert(0, TRAINS_DIR)
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
 from export_to_db import convert_to_sqlite  # noqa: E402
 from generate_master_timetable import generate_episode_timetable  # noqa: E402
-from sim.interlocking import InterlockingController  # noqa: E402
-from sim.network_graph import RailGraph  # noqa: E402
-from sim.physics import (  # noqa: E402
+from trains.sim.interlocking import InterlockingController  # noqa: E402
+from trains.sim.network_graph import RailGraph  # noqa: E402
+from trains.sim.physics import (  # noqa: E402
     compute_braking_distance_m,
     compute_minimum_runtime_sec,
     compute_net_accel_mps2,
 )
-from sim.simulator import RailSimulator  # noqa: E402
+from trains.sim.simulator import RailSimulator  # noqa: E402
 from validate_timetable import validate_static  # noqa: E402
 
 

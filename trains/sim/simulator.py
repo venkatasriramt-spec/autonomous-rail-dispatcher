@@ -182,7 +182,14 @@ class RailSimulator:
         suffix_start = tr.edge_idx
         search_cursor = suffix_start + 1
         for old_idx in sorted(tr.stop_edge_dwells.keys()):
-            if old_idx in tr.completed_stops or old_idx <= suffix_start:
+            if old_idx in tr.completed_stops or old_idx < suffix_start:
+                continue
+            if old_idx == suffix_start:
+                new_dwells[suffix_start] = tr.stop_edge_dwells[old_idx]
+                if old_idx in tr.stop_edge_sched_dep:
+                    new_sched_deps[suffix_start] = tr.stop_edge_sched_dep[old_idx]
+                if old_idx in tr.stop_edge_stations:
+                    new_stop_stations[suffix_start] = tr.stop_edge_stations[old_idx]
                 continue
             st_id = tr.stop_edge_stations.get(old_idx)
             if not st_id:

@@ -2,8 +2,8 @@
 perturbations.py
 Procedural Episode Track Perturbations for AI Generalization & Dispatch Resilience.
 
-Mutates a deep copy (or produces an overlay) of the canonical rail graph per training
-episode without breaking graph integrity:
+Produces a lightweight perturbed view/copy of the canonical rail graph per training
+episode without breaking graph integrity or deep-copying static geometry arrays:
   1. Single-track closures on double-track corridors (forces Gleiswechselbetrieb via crossovers)
   2. Quad-to-dual degradation (closes fast or slow pair on 4-track segments)
   3. Temporary Speed Restrictions (Langsamfahrstellen / TSRs) over maintenance zones
@@ -13,7 +13,6 @@ Includes an invariant check verifying that all active stations remain reachable
 (or automatically backing off a cut-edge closure if it would isolate a terminal/single-track).
 """
 
-import copy
 import random
 import re
 from collections import defaultdict, deque
@@ -129,11 +128,17 @@ def apply_procedural_perturbations(
     """
     cfg = cfg or PerturbationConfig()
     rng = random.Random(cfg.seed)
-    net = copy.deepcopy(base_net)
+    # Shallow-clone mutable edge dicts while sharing static geometry/nodes/metadata for fast VM/parallel resets
+    net: Dict[str, Any] = dict(base_net)
+    edges: Dict[str, Any] = {eid: dict(e) for eid, e in base_net["edges"].items()}
+    net["edges"] = edges
     report = PerturbationReport(seed=cfg.seed)
 
-    edges = net["edges"]
-    disabled: Set[str] = set()
+    pre_disabled: Set[str] = {
+        eid for eid, e in edges.items()
+        if not e.get("routable", True) or not e.get("active", True)
+    }
+    disabled: Set[str] = set(pre_disabled)
     base_fwd_adj: Dict[str, List[str]] = defaultdict(list)
     base_rev_adj: Dict[str, List[str]] = defaultdict(list)
     for tr in net["transitions"]:
@@ -246,8 +251,9 @@ def apply_procedural_perturbations(
                 disabled |= to_disable
                 report.closed_platforms.append(pid)
 
-    # Mark disabled edges cleanly in episode graph
-    for eid in sorted(disabled):
+    # Mark disabled edges cleanly in episode graph without mutating pre-disabled/non-routable edges
+    newly_disabled = disabled - pre_disabled
+    for eid in sorted(newly_disabled):
         edges[eid]["operational_status"] = "closed_maintenance"
         edges[eid]["active"] = False
         report.closed_edges.append(eid)
@@ -259,7 +265,7 @@ def apply_procedural_perturbations(
 
     # 4. Temporary Speed Restrictions (TSRs / Langsamfahrstellen) on active open blocks
     for eid, e in edges.items():
-        if not e["active"] or e["role"] not in ("mainline", "fast", "slow"):
+        if not e.get("active", True) or not e.get("routable", True) or e.get("role") not in ("mainline", "fast", "slow"):
             continue
         if eid.endswith("_bw"):
             continue  # Apply symmetrically on both directions of track segment
@@ -277,7 +283,8 @@ def apply_procedural_perturbations(
                     report.tsr_edges[rev] = tsr_spd
 
     if report.tsr_edges:
-        for tr in net.get("transitions", []):
+        new_transitions = list(net.get("transitions", []))
+        for idx, tr in enumerate(new_transitions):
             fe = tr["from_edge"]
             te = tr["to_edge"]
             if (
@@ -287,16 +294,24 @@ def apply_procedural_perturbations(
                 and fe in edges
                 and te in edges
             ):
-                tr["max_speed_mps"] = min(
-                    tr["max_speed_mps"],
+                tr_copy = dict(tr)
+                tr_copy["max_speed_mps"] = min(
+                    tr_copy["max_speed_mps"],
                     edges[fe]["max_speed_mps"],
                     edges[te]["max_speed_mps"],
                 )
-        for blk in net.get("blocks", []):
+                new_transitions[idx] = tr_copy
+        net["transitions"] = new_transitions
+
+        new_blocks = list(net.get("blocks", []))
+        for idx, blk in enumerate(new_blocks):
             if any(eid in report.tsr_edges for eid in blk["edge_ids"]):
-                blk["max_speed_mps"] = min(
-                    edges[eid]["max_speed_mps"] for eid in blk["edge_ids"] if eid in edges
+                blk_copy = dict(blk)
+                blk_copy["max_speed_mps"] = min(
+                    edges[eid]["max_speed_mps"] for eid in blk_copy["edge_ids"] if eid in edges
                 )
+                new_blocks[idx] = blk_copy
+        net["blocks"] = new_blocks
 
     net["perturbation_report"] = {
         "seed": report.seed,

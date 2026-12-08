@@ -12,9 +12,9 @@ trains/
 ├── README.md
 ├── requirements.txt                  # Pure Python 3.10+ stdlib (no external SUMO/TraCI dependencies)
 ├── data/
-│   ├── rolling_stock_types.json      # 11 physically parameterized consists (ICE, NightJet, S-Bahn, Regional, Freight)
-│   ├── timetable.json                # Generated 24h Taktfahrplan + cross-midnight multi-day services
-│   ├── rakes_roster.json             # Physical trainsets (single-day & 2-day cycle rakes)
+│   ├── rolling_stock_types.json      # 12 physically parameterized consists (ICE, NightJet, S-Bahn, Regional, Freight)
+│   ├── timetable.json                # Generated 571-service 24h Taktfahrplan + cross-midnight multi-day schedule
+│   ├── rakes_roster.json             # 103 physical trainsets (chronological single-day & multi-day cycles)
 │   └── trains.db                     # Normalized SQLite export of fleet, rakes, services, days, and stops
 ├── sim/
 │   ├── __init__.py
@@ -43,7 +43,7 @@ trains/
    - Multi-day time handling (`departure_day_offset`, `arrival_day_offset`) and live dispatcher interventions (`hold_train`, `inject_delay`, `trigger_breakdown`, `reroute_train`).
 
 3. **24h *Taktfahrplan*, Overnight Passenger & Multi-Day Runs (`scripts/generate_master_timetable.py`)**
-   - Generates a national clockface timetable across 19 corridors (High-Speed ICE, 25 kV International Border ICE, Regional RE/DMU, S-Bahn + Ringbahn, Heavy Freight).
+   - Generates a national clockface timetable across all **149/149 stations** in 5 regions (**571 services**, **103 physical rakes**: High-Speed ICE, 25 kV Border Express, Regional RE/RB/DMU, Capital + Regional S-Bahn, Ringbahn CW/CCW `S41`/`S42`, Heavy & Feeder Freight).
    - Includes **cross-midnight multi-day** runs (`arrival_day_offset = 1`, `cycle_days = 2` rakes) and **nocturnal passenger services** (`NJ101`/`NJ201` `NightExpress` sleepers and `S_OWL` night S-Bahn alongside daytime/nocturnal freight).
    - Provides `generate_episode_timetable(...)` to spawn conflict-rich episodes directly on held-out `tracks/network_data/slices/*.json` graphs.
 

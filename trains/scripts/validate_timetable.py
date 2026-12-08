@@ -14,11 +14,11 @@ from collections import Counter
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 TRAINS_DIR = os.path.dirname(SCRIPT_DIR)
 ROOT_DIR = os.path.dirname(TRAINS_DIR)
-if TRAINS_DIR not in sys.path:
-    sys.path.insert(0, TRAINS_DIR)
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
 
-from sim.network_graph import RailGraph  # noqa: E402
-from sim.simulator import RailSimulator  # noqa: E402
+from trains.sim.network_graph import RailGraph  # noqa: E402
+from trains.sim.simulator import RailSimulator  # noqa: E402
 
 
 NET_PATH = os.path.join(ROOT_DIR, "tracks", "network_data", "rail_network.json")

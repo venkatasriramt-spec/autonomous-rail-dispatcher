@@ -166,6 +166,8 @@ def slice_network_by_regions(
         and sw["stem_edge_id"] in kept_edge_ids
         and sw["normal_edge_id"] in kept_edge_ids
         and sw["diverging_edge_id"] in kept_edge_ids
+        and all(se in kept_edge_ids for se in (sw.get("stem_edge_ids") or ()))
+        and all(de in kept_edge_ids for de in (sw.get("diverging_edge_ids") or ()))
     ]
     sliced_signals = [
         copy.deepcopy(sg) for sg in net["signals"]

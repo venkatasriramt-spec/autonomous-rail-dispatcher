@@ -262,5 +262,29 @@
     "passenger_capacity": 0,
     "priority": 5,
     "min_turnaround_sec": 1500
+  },
+  "local_pickup_freight": {
+    "type_id": "local_pickup_freight",
+    "name": "Regional Feeder & Industrial Siding Freight (Dual-Mode)",
+    "service_class": "Freight",
+    "supported_voltages": ["15kV_AC", "25kV_AC", "dual_15_25kV", "none"],
+    "is_electric": false,
+    "power_supply": "Diesel-Electric Branch Freight",
+    "track_gauge_mm": 1435,
+    "max_speed_kmh": 100,
+    "max_speed_mps": 27.78,
+    "max_power_kw": 2900.0,
+    "max_tractive_effort_kn": 280.0,
+    "davis_a_kn": 18.0,
+    "davis_b_kn_per_mps": 0.34,
+    "davis_c_kn_per_mps2": 0.012,
+    "service_decel_mps2": 0.72,
+    "emergency_decel_mps2": 1.5,
+    "total_length_m": 240.0,
+    "carriages_count": 14,
+    "gross_weight_tons": 1200.0,
+    "passenger_capacity": 0,
+    "priority": 4,
+    "min_turnaround_sec": 720
   }
 }
