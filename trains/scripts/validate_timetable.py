@@ -89,20 +89,28 @@ def validate_static(
                     errors.append(f"{tn}: missing transition '{eid}' -> '{route[i + 1]}'")
                     break
 
-        # Platform / yard length check at each stop
+        # Platform / yard / pocket length check at each stop
         train_len = float(consist.get("total_length_m", 0.0))
         is_freight = consist.get("service_class") == "Freight"
+        is_non_rev = svc.get("service_type", "revenue") != "revenue"
         for st_stop in svc.get("stops", []):
             sid = st_stop["station_id"]
             st_obj = graph.stations_by_id.get(sid)
             if st_obj is None:
                 errors.append(f"{tn}: unknown stop station '{sid}'")
                 continue
-            plat_len = float(st_obj.get("platform_length_m", 0.0))
-            if not is_freight and plat_len < train_len:
-                errors.append(
-                    f"{tn}: station '{sid}' platform_length_m={plat_len} < train_length={train_len}"
-                )
+            eid = st_stop.get("edge_id", "")
+            e_role = graph.edges.get(eid, {}).get("role", "platform")
+            if e_role in ("yard", "pocket"):
+                e_len = float(graph.edges.get(eid, {}).get("length_m", 0.0))
+                if e_len < train_len:
+                    errors.append(f"{tn}: {e_role} edge '{eid}' length={e_len} < train_length={train_len}")
+            else:
+                plat_len = float(st_obj.get("platform_length_m", 0.0))
+                if not is_freight and not is_non_rev and plat_len < train_len:
+                    errors.append(
+                        f"{tn}: station '{sid}' platform_length_m={plat_len} < train_length={train_len}"
+                    )
 
         # Runtime feasibility: T_planned >= T_min
         min_rt = float(svc.get("min_runtime_sec", 0.0))
@@ -133,21 +141,35 @@ def validate_static(
             errors.append(
                 f"Rake '{rk_id}' spans arrival_day_offset={max_arr_day} exceeding cycle_days={rk.get('cycle_days')}"
             )
+        home_dep = rk.get("home_depot")
+        if home_dep and (assigned[0]["origin_station"] != home_dep or assigned[-1]["dest_station"] != home_dep):
+            errors.append(
+                f"Rake '{rk_id}' cycle not closed to home_depot '{home_dep}': starts={assigned[0]['origin_station']}, ends={assigned[-1]['dest_station']}"
+            )
         for idx in range(len(assigned) - 1):
             a, b = assigned[idx], assigned[idx + 1]
             if a.get("assigned_rake") != rk_id or b.get("assigned_rake") != rk_id:
                 errors.append(f"Rake '{rk_id}' mismatch with service.assigned_rake.")
             a_arr = float(a.get("arrival_day_offset", 0)) * 86400.0 + float(a["arrival_sec"])
             b_dep = float(b.get("departure_day_offset", 0)) * 86400.0 + float(b["departure_sec"])
+            req_gap = min_turn if (a.get("service_type", "revenue") == "revenue" and b.get("service_type", "revenue") == "revenue") else 30.0
             if b_dep < a_arr:
                 errors.append(f"Rake '{rk_id}' overlaps: {a['train_number']} arr={a_arr}s > {b['train_number']} dep={b_dep}s")
-            elif (b_dep - a_arr) < (min_turn - 1.0):
+            elif (b_dep - a_arr) < (req_gap - 1.0):
                 errors.append(
-                    f"Rake '{rk_id}' insufficient turnaround {b_dep - a_arr:.0f}s < {min_turn:.0f}s between {a['train_number']} and {b['train_number']}"
+                    f"Rake '{rk_id}' insufficient turnaround {b_dep - a_arr:.0f}s < {req_gap:.0f}s between {a['train_number']} and {b['train_number']}"
                 )
             if a["dest_station"] != b["origin_station"]:
                 errors.append(
                     f"Rake '{rk_id}' teleports from {a['dest_station']} ({a['train_number']}) to {b['origin_station']} ({b['train_number']})"
+                )
+            a_bid = graph.block_of_edge.get(a["dest_edge"])
+            b_bid = graph.block_of_edge.get(b["origin_edge"])
+            a_res = graph.blocks_by_id.get(a_bid, {}).get("resource_id") if a_bid else a["dest_edge"]
+            b_res = graph.blocks_by_id.get(b_bid, {}).get("resource_id") if b_bid else b["origin_edge"]
+            if a_res != b_res:
+                errors.append(
+                    f"Rake '{rk_id}' edge-level teleport from {a['dest_edge']} ({a_res}) to {b['origin_edge']} ({b_res})"
                 )
 
     # Validate SQLite DB parity if present
@@ -178,8 +200,8 @@ def validate_static(
     }
 
 
-def validate_simulation(net_dict: dict, rolling_stock: dict, services: list) -> dict:
-    # Run 60-hour horizon (0..216000s) so Day-0 + Day-1 cross-midnight Day-2 arrivals all complete.
+def validate_simulation(net_dict: dict, rolling_stock: dict, services: list, rakes: list | None = None) -> dict:
+    # Run 60-hour horizon (0..216000s) so Day-0 + Day-1 cross-midnight Day-2 arrivals & ECS returns all complete.
     sim = RailSimulator(
         net_dict=net_dict,
         rolling_stock=rolling_stock,
@@ -188,6 +210,8 @@ def validate_simulation(net_dict: dict, rolling_stock: dict, services: list) -> 
         horizon_sec=60.0 * 3600.0,
         dt_sec=4.0,
         deadlock_timeout_sec=1800.0,
+        rakes=rakes,
+        chain_rakes=bool(rakes),
     )
     return sim.run_until_complete()
 
@@ -219,10 +243,12 @@ def main() -> None:
             print(f"[FAIL] {err}")
         raise SystemExit(f"Static validation failed with {len(static_res['errors'])} error(s).")
 
-    sim_res = validate_simulation(net_dict, rolling_stock, services)
-    print(f"[Sim 60h] Completed: {sim_res['completed_trains']}/{sim_res['total_trains']}, "
+    sim_res = validate_simulation(net_dict, rolling_stock, services, rakes=rakes)
+    print(f"[Sim 60h] Completed: {sim_res['completed_trains']}/{sim_res['total_trains']} "
+          f"(revenue={sim_res.get('revenue_completed', sim_res['completed_trains'])}), "
           f"Collisions: {sim_res['collisions']}, Deadlocks: {sim_res['deadlocks']}, "
-          f"Sim time reached: {sim_res['time_sec']:.0f}s")
+          f"Mean delay: {sim_res['mean_delay_sec']}s, On-time: {sim_res['on_time_pct']}%, "
+          f"Sim time: {sim_res['time_sec']:.0f}s")
 
     if sim_res["collisions"] > 0 or sim_res["deadlocks"] > 0 or sim_res["completed_trains"] != sim_res["total_trains"]:
         raise SystemExit(

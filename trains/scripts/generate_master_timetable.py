@@ -27,6 +27,7 @@ if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 from trains.sim.network_graph import RailGraph, RoutePlan
+from trains.sim.physics import compute_minimum_runtime_sec
 
 DATA_DIR = os.path.join(TRAINS_DIR, "data")
 DEFAULT_NET_PATH = os.path.join(REPO_ROOT, "tracks", "network_data", "rail_network.json")
@@ -58,6 +59,7 @@ def _build_service_record(
     route: RoutePlan,
     padding_sec: float = 120.0,
     extra_overnight_hold_sec: float = 0.0,
+    service_type: str = "revenue",
 ) -> Dict[str, Any]:
     """Builds a canonical timetable service record from a physically verified RoutePlan."""
     consist = rolling_stock[consist_id]
@@ -67,31 +69,53 @@ def _build_service_record(
     arr_day_offset = int(abs_arr // 86400.0)
     arr_sec_of_day = abs_arr % 86400.0
 
-    # Distribute stop arrival/departure times proportionally by cumulative edge length
-    cum_len = [0.0]
-    for eid in route.edge_ids:
-        cum_len.append(cum_len[-1] + float(graph.edges[eid]["length_m"]))
-    tot_len = max(1.0, cum_len[-1])
+    # Integrate stop arrival/departure times from per-leg physics runtimes (not raw distance ratios)
+    n_stops = len(stop_stations)
     total_dwell = sum(float(d) for d in dwells_sec[1:-1]) if len(dwells_sec) > 2 else 0.0
-    # Subtract exact edge dwell time from stop-to-stop running budget; any overnight layover stays in dwell_sec
     run_budget = max(60.0, planned_runtime - total_dwell)
 
+    leg_phys_sec: List[float] = []
+    if n_stops > 2:
+        tr_speeds_all = [
+            float(graph.transition_map[(route.edge_ids[i], route.edge_ids[i + 1])]["max_speed_mps"])
+            if (route.edge_ids[i], route.edge_ids[i + 1]) in graph.transition_map
+            else float(graph.edges[route.edge_ids[i + 1]]["max_speed_mps"])
+            for i in range(len(route.edge_ids) - 1)
+        ]
+        for k in range(n_stops - 1):
+            i0 = route.stop_edge_indices[k]
+            i1 = route.stop_edge_indices[k + 1]
+            if i1 <= i0:
+                leg_phys_sec.append(1.0)
+            else:
+                sub_edges = [graph.edges[eid] for eid in route.edge_ids[i0 : i1 + 1]]
+                sub_tr = tr_speeds_all[i0:i1]
+                leg_t = compute_minimum_runtime_sec(
+                    sub_edges,
+                    consist,
+                    transition_speeds=sub_tr,
+                    stop_edge_indices={0, len(sub_edges) - 1},
+                )
+                leg_phys_sec.append(max(10.0, leg_t))
+    tot_phys = sum(leg_phys_sec) if leg_phys_sec else 1.0
+
     stops_out: List[Dict[str, Any]] = []
+    acc_run = 0.0
     acc_dwell = 0.0
     for k, st_id in enumerate(stop_stations):
         e_idx = route.stop_edge_indices[k]
-        frac = cum_len[e_idx + 1] / tot_len if k > 0 else 0.0
         if k == 0:
             s_arr = abs_dep
             s_dep = abs_dep
             dwell = 0.0
-        elif k == len(stop_stations) - 1:
+        elif k == n_stops - 1:
             s_arr = abs_arr
             s_dep = abs_arr
             dwell = 0.0
         else:
+            acc_run += run_budget * (leg_phys_sec[k - 1] / tot_phys)
             dwell = float(dwells_sec[k]) if k < len(dwells_sec) else 60.0
-            s_arr = abs_dep + run_budget * frac + acc_dwell
+            s_arr = abs_dep + acc_run + acc_dwell
             s_dep = s_arr + dwell
             acc_dwell += dwell
         stops_out.append({
@@ -112,6 +136,7 @@ def _build_service_record(
     return {
         "train_number": train_number,
         "train_name": train_name,
+        "service_type": service_type,
         "service_class": consist["service_class"],
         "rolling_stock_type": consist_id,
         "assigned_rake": assigned_rake,
@@ -145,16 +170,73 @@ def _route_for_line(
     dwells: Sequence[float],
     consist_id: str,
     allow_yard_endpoints: bool = False,
+    start_edge_override: Optional[Sequence[str]] = None,
+    goal_edge_override: Optional[Sequence[str]] = None,
+    allow_pocket_endpoints: bool = False,
+    edge_penalties: Optional[Dict[str, float]] = None,
+    max_leg_cost: Optional[float] = None,
+    extra_reversal_stations: Optional[set[str]] = None,
+    prefer_thru_override: Optional[bool] = None,
 ) -> Optional[RoutePlan]:
     if not all(s in graph.stations_by_id for s in stops):
         return None
+    prefer_thru = (
+        prefer_thru_override
+        if prefer_thru_override is not None
+        else (rolling_stock[consist_id]["service_class"] in ("HighSpeed", "NightExpress", "Freight"))
+    )
     return graph.find_route(
         stops,
         rolling_stock[consist_id],
         dwells_sec=dwells,
         allow_yard_endpoints=allow_yard_endpoints,
-        prefer_thru=(rolling_stock[consist_id]["service_class"] in ("HighSpeed", "NightExpress", "Freight")),
+        prefer_thru=prefer_thru,
+        start_edge_override=start_edge_override,
+        goal_edge_override=goal_edge_override,
+        allow_pocket_endpoints=allow_pocket_endpoints,
+        edge_penalties=edge_penalties,
+        max_leg_cost=max_leg_cost,
+        extra_reversal_stations=extra_reversal_stations,
     )
+
+
+def _edge_resource_id(graph: RailGraph, eid: str) -> str:
+    bid = graph.block_of_edge.get(eid)
+    if bid and bid in graph.blocks_by_id:
+        return str(graph.blocks_by_id[bid].get("resource_id") or bid)
+    rev = graph.edges[eid].get("reverse_edge_id") or eid
+    return min(eid, rev)
+
+
+def _same_physical_edge_pair(graph: RailGraph, eid: str) -> List[str]:
+    rev = graph.edges[eid].get("reverse_edge_id")
+    if rev and rev in graph.edges and rev != eid:
+        return [eid, rev]
+    return [eid]
+
+
+def _canon_yard_edges(graph: RailGraph, stn_id: str, consist: Dict[str, Any]) -> List[str]:
+    """Returns one canonical edge per compatible physical yard track at `stn_id`."""
+    seen_res: set[str] = set()
+    out: List[str] = []
+    for eid in graph.station_candidate_edges(stn_id, consist, allow_platform=False, allow_yard=True):
+        rid = _edge_resource_id(graph, eid)
+        if rid not in seen_res:
+            seen_res.add(rid)
+            out.append(eid)
+    return out
+
+
+def _canon_pocket_edges(graph: RailGraph, stn_id: str, consist: Dict[str, Any]) -> List[str]:
+    """Returns one canonical edge per compatible physical pocket/yard siding at `stn_id`."""
+    seen_res: set[str] = set()
+    out: List[str] = []
+    for eid in graph.station_candidate_edges(stn_id, consist, allow_platform=False, allow_yard=True, allow_pocket=True):
+        rid = _edge_resource_id(graph, eid)
+        if rid not in seen_res:
+            seen_res.add(rid)
+            out.append(eid)
+    return out
 
 
 def generate_master_timetable(
@@ -560,7 +642,66 @@ def generate_master_timetable(
         ),
     ]
 
-    seq_num = 100
+    # Time-indexed physical track occupancy registry: resource_id -> [(start_s, end_s, owner)]
+    track_bookings: Dict[str, List[Tuple[float, float, str]]] = defaultdict(list)
+    # Physical tracks currently occupied by an idle rake between legs: resource_id -> rake_id
+    parked_on_res: Dict[str, str] = {}
+
+    def is_res_free(res_id: str, start_s: float, end_s: float, ignore_owner: Optional[str] = None) -> bool:
+        parked_owner = parked_on_res.get(res_id)
+        if parked_owner is not None and parked_owner != ignore_owner:
+            return False
+        for a, b, owner in track_bookings.get(res_id, ()):
+            if ignore_owner and owner == ignore_owner:
+                continue
+            if min(end_s, b) - max(start_s, a) > 0.0:
+                return False
+        return True
+
+    def book_res(res_id: str, start_s: float, end_s: float, owner: str) -> None:
+        track_bookings[res_id].append((start_s, end_s, owner))
+
+    def book_route_yard_transits(route: RoutePlan, t_start: float, t_end: float, owner: str) -> None:
+        total_m = max(1.0, float(route.total_length_m))
+        dur_s = max(1.0, t_end - t_start)
+        cum_m = 0.0
+        n_edges = len(route.edge_ids)
+        for idx_e, eid in enumerate(route.edge_ids):
+            eo = graph.edges[eid]
+            seg_m = float(eo["length_m"])
+            st_id = eo.get("station_id") or ""
+            if 0 < idx_e < n_edges - 1 and eo.get("role") == "yard" and not st_id.startswith("Depot_"):
+                t_mid = t_start + dur_s * ((cum_m + 0.5 * seg_m) / total_m)
+                book_res(_edge_resource_id(graph, eid), max(0.0, t_mid - 300.0), t_mid + 300.0, owner)
+            cum_m += seg_m
+
+    def build_stop_penalties(
+        stop_windows: Sequence[Tuple[str, float, float]],
+        consist: Dict[str, Any],
+        allow_yards: bool,
+        ignore_owner: Optional[str] = None,
+    ) -> Dict[str, float]:
+        penalties: Dict[str, float] = {}
+        is_freight = consist.get("service_class") == "Freight"
+        for st_id, w0, w1 in stop_windows:
+            has_yard = allow_yards and bool(_canon_yard_edges(graph, st_id, consist))
+            for eid in graph.station_candidate_edges(st_id, consist, allow_platform=True, allow_yard=allow_yards):
+                rid = _edge_resource_id(graph, eid)
+                pen = 0.0
+                if is_freight and has_yard and graph.edges[eid].get("role") == "platform":
+                    pen += 5000.0
+                if not is_res_free(rid, w0 - 90.0, w1 + 90.0, ignore_owner=ignore_owner):
+                    pen += 8000.0
+                if pen > 0.0:
+                    penalties[eid] = pen
+                    rev = graph.edges[eid].get("reverse_edge_id")
+                    if rev:
+                        penalties[rev] = pen
+        return penalties
+
+    # 1. Pre-route baseline corridors & sort ALL trips globally by (dep_abs, priority, prefix)
+    #    so NightJet / long-dwell bookings happen before later trains, letting Dijkstra pick free platforms!
+    all_candidate_trips: List[Tuple[float, int, str, str, str, str, Sequence[str], Sequence[float], RoutePlan, int, int, int, Sequence[str], bool]] = []
     for (
         prefix, label, consist_id, stops_fw, dwells_fw,
         hours_fw, hours_bw, min_fw, min_bw, days, allow_yards
@@ -574,70 +715,582 @@ def generate_master_timetable(
             raise RuntimeError(f"Failed to route line {prefix} ({label}) with consist {consist_id}: {stops_fw}")
 
         consist = rolling_stock[consist_id]
-        min_turnaround = float(consist.get("min_turnaround_sec", 600))
+        prio = int(consist.get("priority", 3))
         is_night_express = consist["service_class"] == "NightExpress"
-
-        # Build candidate trip departures (both Day 0 and Day 1 return legs for NightExpress)
-        candidate_trips: List[Tuple[float, str, Sequence[str], Sequence[float], RoutePlan, int, int, int]] = []
         day_offsets = [0, 1] if is_night_express else [0]
         for dep_day in day_offsets:
             for hr in hours_fw:
-                candidate_trips.append((
+                all_candidate_trips.append((
                     dep_day * 86400.0 + hr * 3600.0 + min_fw * 60.0,
-                    "Forward", stops_fw, dwells_fw, route_fw, dep_day, hr, min_fw,
+                    prio, prefix, label, "Forward", consist_id,
+                    stops_fw, dwells_fw, route_fw, dep_day, hr, min_fw, days, allow_yards,
                 ))
             if route_bw is not None:
                 for hr in hours_bw:
-                    candidate_trips.append((
+                    all_candidate_trips.append((
                         dep_day * 86400.0 + hr * 3600.0 + min_bw * 60.0,
-                        "Reverse", stops_bw, dwells_bw, route_bw, dep_day, hr, min_bw,
+                        prio, prefix, label, "Reverse", consist_id,
+                        stops_bw, dwells_bw, route_bw, dep_day, hr, min_bw, days, allow_yards,
                     ))
 
-        candidate_trips.sort(key=lambda t: (t[0], t[1]))
+    all_candidate_trips.sort(key=lambda t: (t[0], t[1], t[2], t[4]))
 
-        # Chronological depot/turnaround rake allocation: 0 overlaps, 0 teleports, 0 unused rakes
-        line_rakes: List[Dict[str, Any]] = []
-        padding_sec = 180.0
-        for dep_abs, direction, stops, dwells, route, dep_day, hr, m_off in candidate_trips:
-            dep_sec = hr * 3600.0 + m_off * 60.0
-            planned_rt = round(route.min_runtime_sec + padding_sec, 1)
-            arr_abs = dep_abs + planned_rt
-            orig = stops[0]
-            dest = stops[-1]
+    # 2. Chronological rake assignment + conflict-aware platform selection
+    rakes_by_line: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    all_rakes_states: List[Dict[str, Any]] = []
+    seq_num = 100
+    padding_sec = 180.0
 
-            chosen_rk: Optional[Dict[str, Any]] = None
-            best_free = -1.0
-            for rk_state in line_rakes:
-                if rk_state["cur_station"] == orig and rk_state["free_after_sec"] <= dep_abs:
-                    if rk_state["free_after_sec"] > best_free:
-                        best_free = rk_state["free_after_sec"]
-                        chosen_rk = rk_state
+    for (
+        dep_abs, _prio, prefix, label, direction, consist_id,
+        stops, dwells, base_route, dep_day, hr, m_off, days, allow_yards
+    ) in all_candidate_trips:
+        consist = rolling_stock[consist_id]
+        min_turnaround = float(consist.get("min_turnaround_sec", 600))
+        pre_prep = float(consist.get("pre_departure_prep_sec", 120.0))
+        post_clear = float(consist.get("post_arrival_clear_sec", 120.0))
+        dep_sec = hr * 3600.0 + m_off * 60.0
+        orig = stops[0]
+        dest = stops[-1]
 
-            if chosen_rk is None:
-                rk_id = f"{prefix}-Rake-{len(line_rakes) + 1:02d}"
-                chosen_rk = {
-                    "rake_id": ensure_rake(rk_id, consist_id, orig, cycle_days=1),
-                    "cur_station": orig,
-                    "free_after_sec": dep_abs,
-                    "max_arr_day": 0,
-                }
-                line_rakes.append(chosen_rk)
-
-            seq_num += 1
-            tnum = f"{prefix}-{seq_num}"
-            name = f"{label} {hr:02d}:{m_off:02d}" if direction == "Forward" else f"{label} Return {hr:02d}:{m_off:02d}"
-            svc = _build_service_record(
-                graph, rolling_stock, tnum, name, label, direction,
-                consist_id, stops, dwells, dep_sec, dep_day, days, chosen_rk["rake_id"], route,
-                padding_sec=padding_sec, extra_overnight_hold_sec=0.0,
+        line_rakes = rakes_by_line[prefix]
+        # Estimate stop time windows from base_route, then re-route around busy platforms
+        approx_svc = _build_service_record(
+            graph, rolling_stock, "TMP", "TMP", label, direction,
+            consist_id, stops, dwells, dep_sec, dep_day, days, prefix, base_route,
+            padding_sec=padding_sec,
+        )
+        stop_windows = [
+            (
+                st["station_id"],
+                st["arrival_day_offset"] * 86400.0 + st["arrival_sec"],
+                st["departure_day_offset"] * 86400.0 + st["departure_sec"],
             )
-            services.append(svc)
-            rakes_map[chosen_rk["rake_id"]]["service_numbers"].append(tnum)
+            for st in approx_svc["stops"]
+        ]
 
-            chosen_rk["cur_station"] = dest
-            chosen_rk["free_after_sec"] = arr_abs + min_turnaround
-            chosen_rk["max_arr_day"] = max(chosen_rk["max_arr_day"], int(svc["arrival_day_offset"]))
-            rakes_map[chosen_rk["rake_id"]]["cycle_days"] = max(1, chosen_rk["max_arr_day"] + 1)
+        def _plan_on_rake(cand_rk: Optional[Dict[str, Any]]) -> Optional[Tuple[RoutePlan, Optional[str], Optional[RoutePlan], Optional[RoutePlan], Optional[RoutePlan]]]:
+            rk_tag = cand_rk["rake_id"] if cand_rk else "__NEW__"
+            penalties = build_stop_penalties(stop_windows, consist, allow_yards, ignore_owner=rk_tag)
+            if cand_rk is None or not cand_rk["legs"]:
+                if not penalties:
+                    return base_route, None, None, None, None
+                r_plan = _route_for_line(
+                    graph, rolling_stock, stops, dwells, consist_id,
+                    allow_yard_endpoints=allow_yards,
+                    edge_penalties=penalties,
+                ) or base_route
+                return r_plan, None, None, None, None
+
+            prev_leg = cand_rk["legs"][-1]
+            prev_arr_abs = prev_leg["arr_abs"]
+            prev_dest_edge = prev_leg["route"].edge_ids[-1]
+            prev_rid = _edge_resource_id(graph, prev_dest_edge)
+            gap = dep_abs - prev_arr_abs
+
+            # Option A: Pocket/yard layover shunt if gap is large AND local <= 3000m shunts fit in gap
+            if (
+                gap >= min_turnaround + 900.0
+                and consist.get("service_class") != "Freight"
+                and graph.stations_by_id[orig].get("tier") != "freight_yard"
+            ):
+                pocket_cands = _canon_pocket_edges(graph, orig, consist)
+                if pocket_cands:
+                    r_alt = base_route if not penalties else _route_for_line(
+                        graph, rolling_stock, stops, dwells, consist_id,
+                        allow_yard_endpoints=allow_yards,
+                        edge_penalties=penalties,
+                    )
+                    if r_alt is not None:
+                        cur_orig_e = r_alt.edge_ids[0]
+                        cur_orig_rid = _edge_resource_id(graph, cur_orig_e)
+                        for pe in pocket_cands:
+                            p_rid = _edge_resource_id(graph, pe)
+                            if p_rid in (prev_rid, cur_orig_rid):
+                                continue
+                            if not is_res_free(p_rid, prev_arr_abs + post_clear + 30.0, dep_abs - pre_prep - 30.0, ignore_owner=rk_tag):
+                                continue
+                            s1_r = _route_for_line(
+                                graph, rolling_stock, [orig, orig], [0.0, 0.0], consist_id,
+                                allow_yard_endpoints=True, allow_pocket_endpoints=True,
+                                start_edge_override=_same_physical_edge_pair(graph, prev_dest_edge),
+                                goal_edge_override=_same_physical_edge_pair(graph, pe),
+                                max_leg_cost=360.0,
+                            )
+                            s2_r = _route_for_line(
+                                graph, rolling_stock, [orig, orig], [0.0, 0.0], consist_id,
+                                allow_yard_endpoints=True, allow_pocket_endpoints=True,
+                                start_edge_override=_same_physical_edge_pair(graph, pe),
+                                goal_edge_override=_same_physical_edge_pair(graph, cur_orig_e),
+                                max_leg_cost=360.0,
+                            ) if (s1_r is not None and len(s1_r.edge_ids) >= 2) else None
+                            if (
+                                s1_r is not None and s2_r is not None
+                                and len(s1_r.edge_ids) >= 2 and len(s2_r.edge_ids) >= 2
+                                and s1_r.total_length_m <= 3000.0 and s2_r.total_length_m <= 3000.0
+                            ):
+                                s1_dep = prev_arr_abs + post_clear + 30.0
+                                s1_rt = round(s1_r.min_runtime_sec + 60.0, 1)
+                                s2_rt = round(s2_r.min_runtime_sec + 60.0, 1)
+                                s2_dep = dep_abs - pre_prep - s2_rt - 30.0
+                                if s1_dep + s1_rt + 120.0 <= s2_dep:
+                                    return r_alt, pe, s1_r, s2_r, None
+
+            # Option B: Stay on the exact arrival track (prevent multi-hour platform hogs at megacity hubs)
+            prev_role = graph.edges[prev_dest_edge].get("role")
+            is_megacity = graph.stations_by_id.get(orig, {}).get("tier") == "megacity"
+            allow_stay = (
+                consist.get("service_class") in ("NightExpress", "Freight")
+                or prev_role != "platform"
+                or not is_megacity
+                or gap <= 14400.0
+            )
+            if allow_stay and is_res_free(prev_rid, prev_arr_abs, dep_abs + 120.0, ignore_owner=rk_tag):
+                if _edge_resource_id(graph, base_route.edge_ids[0]) == prev_rid and not penalties:
+                    return base_route, None, None, None, None
+                r_same = _route_for_line(
+                    graph, rolling_stock, stops, dwells, consist_id,
+                    allow_yard_endpoints=allow_yards,
+                    start_edge_override=_same_physical_edge_pair(graph, prev_dest_edge),
+                    edge_penalties=penalties,
+                )
+                if r_same is not None:
+                    return r_same, None, None, None, None
+
+            # Option C: Short intra-station shunt (<= 3000m) to a free track that fits inside gap
+            r_free = _route_for_line(
+                graph, rolling_stock, stops, dwells, consist_id,
+                allow_yard_endpoints=allow_yards,
+                edge_penalties=penalties,
+            )
+            if r_free is not None:
+                cur_orig_e = r_free.edge_ids[0]
+                cur_rid = _edge_resource_id(graph, cur_orig_e)
+                if cur_rid == prev_rid:
+                    if allow_stay and is_res_free(prev_rid, prev_arr_abs, dep_abs + 120.0, ignore_owner=rk_tag):
+                        return r_free, None, None, None, None
+                    return None
+                sh_r = _route_for_line(
+                    graph, rolling_stock, [orig, orig], [0.0, 0.0], consist_id,
+                    allow_yard_endpoints=True,
+                    start_edge_override=_same_physical_edge_pair(graph, prev_dest_edge),
+                    goal_edge_override=_same_physical_edge_pair(graph, cur_orig_e),
+                    max_leg_cost=360.0,
+                )
+                if sh_r is not None and sh_r.total_length_m <= 3000.0:
+                    sh_dep = prev_arr_abs + post_clear + 30.0
+                    sh_rt = round(sh_r.min_runtime_sec + 60.0, 1)
+                    if (
+                        sh_dep + sh_rt + pre_prep <= dep_abs
+                        and is_res_free(cur_rid, sh_dep + sh_rt - 30.0, dep_abs + 120.0, ignore_owner=rk_tag)
+                    ):
+                        return r_free, None, None, None, sh_r
+            return None
+
+        chosen_rk: Optional[Dict[str, Any]] = None
+        chosen_plan = None
+        cand_rakes = [
+            rk_state for rk_state in line_rakes
+            if rk_state["cur_station"] == orig and rk_state["free_after_sec"] <= dep_abs
+        ]
+        cand_rakes.sort(key=lambda r: -r["free_after_sec"])
+        for rk_state in cand_rakes:
+            plan = _plan_on_rake(rk_state)
+            if plan is not None:
+                chosen_rk = rk_state
+                chosen_plan = plan
+                break
+
+        if chosen_rk is None:
+            rk_id = f"{prefix}-Rake-{len(line_rakes) + 1:02d}"
+            chosen_rk = {
+                "rake_id": rk_id,
+                "prefix": prefix,
+                "consist_id": consist_id,
+                "days": days,
+                "allow_yards": allow_yards,
+                "cur_station": orig,
+                "cur_edge": None,
+                "free_after_sec": dep_abs,
+                "legs": [],
+            }
+            line_rakes.append(chosen_rk)
+            all_rakes_states.append(chosen_rk)
+            chosen_plan = _plan_on_rake(None)
+
+        assert chosen_plan is not None
+        rk_id = chosen_rk["rake_id"]
+        route, chosen_pocket_edge, s1_r, s2_r, sh_r = chosen_plan
+        prev_leg = chosen_rk["legs"][-1] if chosen_rk["legs"] else None
+        if prev_leg is not None:
+            old_parked_rid = _edge_resource_id(graph, prev_leg["route"].edge_ids[-1])
+            if parked_on_res.get(old_parked_rid) == rk_id:
+                del parked_on_res[old_parked_rid]
+        if chosen_pocket_edge is not None and prev_leg is not None:
+            book_res(
+                _edge_resource_id(graph, chosen_pocket_edge),
+                prev_leg["arr_abs"] + post_clear + 30.0,
+                dep_abs - pre_prep - 30.0,
+                rk_id,
+            )
+
+        seq_num += 1
+        tnum = f"{prefix}-{seq_num}"
+        name = f"{label} {hr:02d}:{m_off:02d}" if direction == "Forward" else f"{label} Return {hr:02d}:{m_off:02d}"
+        svc = _build_service_record(
+            graph, rolling_stock, tnum, name, label, direction,
+            consist_id, stops, dwells, dep_sec, dep_day, days, rk_id, route,
+            padding_sec=padding_sec, service_type="revenue",
+        )
+        arr_abs = svc["arrival_day_offset"] * 86400.0 + svc["arrival_sec"]
+
+        # Book origin, intermediate, and destination track occupancy
+        for idx_s, st in enumerate(svc["stops"]):
+            s_rid = _edge_resource_id(graph, st["edge_id"])
+            s_a = st["arrival_day_offset"] * 86400.0 + st["arrival_sec"]
+            s_d = st["departure_day_offset"] * 86400.0 + st["departure_sec"]
+            if idx_s == 0:
+                book_res(s_rid, s_d - pre_prep, s_d + 90.0, rk_id)
+            elif idx_s == len(svc["stops"]) - 1:
+                book_res(s_rid, s_a - 60.0, s_a + post_clear, rk_id)
+            else:
+                book_res(s_rid, s_a - 60.0, s_d + 60.0, rk_id)
+
+        # If staying at platform between prev_leg and this leg, book the turnaround occupancy window
+        if prev_leg is not None and chosen_pocket_edge is None and sh_r is None:
+            if _edge_resource_id(graph, prev_leg["route"].edge_ids[-1]) == _edge_resource_id(graph, route.edge_ids[0]):
+                book_res(_edge_resource_id(graph, route.edge_ids[0]), prev_leg["arr_abs"], dep_abs, rk_id)
+
+        # Also book intermediate yard roads traversed without stopping so later stabling won't block through freights
+        book_route_yard_transits(route, dep_abs, arr_abs, rk_id)
+
+        chosen_rk["legs"].append({
+            "svc": svc,
+            "route": route,
+            "dep_abs": dep_abs,
+            "arr_abs": arr_abs,
+            "orig": orig,
+            "dest": dest,
+            "pocket_edge": chosen_pocket_edge,
+            "s1_r": s1_r,
+            "s2_r": s2_r,
+            "sh_r": sh_r,
+        })
+        chosen_rk["cur_station"] = dest
+        chosen_rk["cur_edge"] = route.edge_ids[-1]
+        chosen_rk["free_after_sec"] = arr_abs + min_turnaround
+        parked_on_res[_edge_resource_id(graph, route.edge_ids[-1])] = rk_id
+
+    # Clear interim parked markers before assigning initial/final depot stabling
+    parked_on_res.clear()
+
+    # 3. Wrap every rake with hybrid depot/yard stabling, ECS pullout, pocket/platform shunts, and closed ECS return
+    depot_ids = [s["id"] for s in graph.stations if s.get("tier") == "freight_yard"]
+    hub_rev_stns = {s["id"] for s in graph.stations if s.get("tier") in ("megacity", "regional_city")}
+    HORIZON_END = 220000.0
+    used_stabling_rids: set[str] = set()
+
+    def _route_ecs(
+        src_stn: str,
+        dst_stn: str,
+        consist_id: str,
+        src_edge: str,
+        dst_edge: str,
+        via_stops: Optional[Sequence[str]] = None,
+        allow_pockets: bool = False,
+        max_cost: Optional[float] = None,
+    ) -> Optional[RoutePlan]:
+        exempt_rids = {_edge_resource_id(graph, src_edge), _edge_resource_id(graph, dst_edge)}
+        ecs_penalties: Dict[str, float] = {}
+        if used_stabling_rids:
+            for eid, eo in graph.edges.items():
+                if eo.get("role") in ("yard", "pocket"):
+                    erid = _edge_resource_id(graph, eid)
+                    if erid in used_stabling_rids and erid not in exempt_rids:
+                        ecs_penalties[eid] = 100000.0
+        best_r = _route_for_line(
+            graph, rolling_stock, [src_stn, dst_stn], [0.0, 0.0], consist_id,
+            allow_yard_endpoints=True,
+            allow_pocket_endpoints=allow_pockets,
+            start_edge_override=_same_physical_edge_pair(graph, src_edge),
+            goal_edge_override=_same_physical_edge_pair(graph, dst_edge),
+            edge_penalties=ecs_penalties or None,
+            max_leg_cost=max_cost,
+            extra_reversal_stations=hub_rev_stns,
+        )
+        # If direct path detours around a directional chord/Kreuz interchange, try via Capital Kreuz hubs
+        if (best_r is None or best_r.min_runtime_sec > 3000.0) and (
+            graph.stations_by_id[src_stn]["region_id"] == "capital_metro"
+            or graph.stations_by_id[dst_stn]["region_id"] == "capital_metro"
+        ):
+            for hub in ("Ostkreuz_Radial", "Südkreuz_Radial", "Westkreuz_Radial", "Nordkreuz_Radial"):
+                if hub in (src_stn, dst_stn) or hub not in graph.stations_by_id:
+                    continue
+                cand_r = _route_for_line(
+                    graph, rolling_stock, [src_stn, hub, dst_stn], [0.0, 0.0, 0.0], consist_id,
+                    allow_yard_endpoints=True,
+                    allow_pocket_endpoints=allow_pockets,
+                    start_edge_override=_same_physical_edge_pair(graph, src_edge),
+                    goal_edge_override=_same_physical_edge_pair(graph, dst_edge),
+                    edge_penalties=ecs_penalties or None,
+                    max_leg_cost=max_cost,
+                    extra_reversal_stations=hub_rev_stns,
+                )
+                if cand_r is not None and (best_r is None or cand_r.min_runtime_sec < best_r.min_runtime_sec):
+                    best_r = cand_r
+        if best_r is not None or not via_stops:
+            return best_r
+        rev_chain = [src_stn] + [st for st in reversed(via_stops) if st not in (src_stn, dst_stn)] + [dst_stn]
+        return _route_for_line(
+            graph, rolling_stock, rev_chain, [0.0] * len(rev_chain), consist_id,
+            allow_yard_endpoints=True,
+            allow_pocket_endpoints=allow_pockets,
+            start_edge_override=_same_physical_edge_pair(graph, src_edge),
+            goal_edge_override=_same_physical_edge_pair(graph, dst_edge),
+            edge_penalties=ecs_penalties or None,
+            max_cost=max_cost,
+            extra_reversal_stations=hub_rev_stns,
+        )
+
+    def _pick_home_depot_and_stabling(rk_state: Dict[str, Any]) -> Tuple[str, str, Optional[RoutePlan], Optional[RoutePlan]]:
+        rk_id = rk_state["rake_id"]
+        consist_id = rk_state["consist_id"]
+        consist = rolling_stock[consist_id]
+        pre_prep = float(consist.get("pre_departure_prep_sec", 120.0))
+        post_clear = float(consist.get("post_arrival_clear_sec", 120.0))
+        first_leg = rk_state["legs"][0]
+        last_leg = rk_state["legs"][-1]
+        first_orig = first_leg["orig"]
+        first_edge = first_leg["route"].edge_ids[0]
+        last_dest = last_leg["dest"]
+        last_edge = last_leg["route"].edge_ids[-1]
+        last_stops = [st["station_id"] for st in last_leg["svc"]["stops"]]
+
+        # If already originating on a dedicated yard track (prefer keeping non-Track-1 sidings so Track 1 stays a running road)
+        if graph.edges[first_edge].get("role") == "yard" and (
+            "_yard_1_" not in first_edge or len(_canon_yard_edges(graph, first_orig, consist)) < 2
+        ):
+            f_rid = _edge_resource_id(graph, first_edge)
+            if f_rid not in used_stabling_rids and is_res_free(f_rid, 0.0, first_leg["dep_abs"] + 90.0, ignore_owner=rk_id):
+                if last_dest == first_orig and _edge_resource_id(graph, last_edge) == f_rid:
+                    if is_res_free(f_rid, max(0.0, last_leg["arr_abs"] - 1800.0), HORIZON_END, ignore_owner=rk_id):
+                        return first_orig, first_edge, None, None
+                else:
+                    ret_r = _route_ecs(last_dest, first_orig, consist_id, last_edge, first_edge, via_stops=last_stops)
+                    if ret_r is not None:
+                        ret_arr = last_leg["arr_abs"] + post_clear + 60.0 + round(ret_r.min_runtime_sec + 120.0, 1)
+                        if is_res_free(f_rid, max(0.0, ret_arr - 1800.0), HORIZON_END, ignore_owner=rk_id):
+                            return first_orig, first_edge, None, ret_r
+
+        orig_stn = graph.stations_by_id[first_orig]
+        orig_reg = orig_stn["region_id"]
+        ox, oy = float(orig_stn["x"]), float(orig_stn["y"])
+
+        # Order candidate stations:
+        # 1) Regional Depot_* yards in orig_reg (when departure >= 00:45)
+        # 2) Endpoints & stops on this rake's route
+        # 3) Other stations in orig_reg sorted by Euclidean proximity to first_orig
+        # 4) Nearby stations in adjacent regions sorted by Euclidean proximity to first_orig
+        cand_stations: List[str] = []
+        if first_leg["dep_abs"] >= 2700.0:
+            cand_stations.extend([d for d in depot_ids if graph.stations_by_id[d]["region_id"] == orig_reg])
+        for st_id in [first_orig, last_dest] + [s["station_id"] for s in first_leg["svc"]["stops"]]:
+            if st_id not in cand_stations:
+                cand_stations.append(st_id)
+        same_reg_others = sorted(
+            [s for s in graph.stations if s["region_id"] == orig_reg and s["id"] not in cand_stations],
+            key=lambda s: math.hypot(float(s["x"]) - ox, float(s["y"]) - oy),
+        )
+        cand_stations.extend(s["id"] for s in same_reg_others)
+        other_reg_stns = sorted(
+            [s for s in graph.stations if s["region_id"] != orig_reg and s["id"] not in cand_stations],
+            key=lambda s: math.hypot(float(s["x"]) - ox, float(s["y"]) - oy),
+        )
+        cand_stations.extend(s["id"] for s in other_reg_stns[:60])
+
+        # Pass 1: dedicated yard edges within <= 3800s deadhead (covers all Capital Depot_Capital pulls)
+        # Pass 2: include pocket sidings in orig_reg as stabling sidings
+        # Pass 3: relax deadhead cap to <= 6500s across neighboring yards/pockets
+        search_tiers = [
+            (False, 3800.0),
+            (True, 3800.0),
+            (True, 6500.0),
+        ]
+        for allow_pockets, max_pull_rt in search_tiers:
+            for stn_id in cand_stations:
+                if allow_pockets and graph.stations_by_id[stn_id]["region_id"] != orig_reg:
+                    cands = _canon_yard_edges(graph, stn_id, consist)
+                elif allow_pockets:
+                    cands = _canon_pocket_edges(graph, stn_id, consist)
+                else:
+                    cands = _canon_yard_edges(graph, stn_id, consist)
+                if not cands:
+                    continue
+                # Keep Track 1 (_yard_1_) free as a through-running road wherever other sidings exist
+                cands.sort(key=lambda eid: (1 if "_yard_1_" in eid else 0, eid))
+                for ye in cands:
+                    y_rid = _edge_resource_id(graph, ye)
+                    if y_rid in used_stabling_rids:
+                        continue
+                    if not is_res_free(y_rid, 0.0, min(first_leg["dep_abs"], 120.0), ignore_owner=rk_id):
+                        continue
+                    if not is_res_free(y_rid, max(0.0, last_leg["arr_abs"] - 1500.0), HORIZON_END, ignore_owner=rk_id):
+                        continue
+
+                    if stn_id == first_orig and y_rid == _edge_resource_id(graph, first_edge):
+                        pull_r = None
+                        pull_dep = first_leg["dep_abs"]
+                    elif (
+                        first_leg["dep_abs"] < 2700.0
+                        and stn_id == first_orig
+                        and is_res_free(_edge_resource_id(graph, first_edge), 0.0, first_leg["dep_abs"] + 90.0, ignore_owner=rk_id)
+                    ):
+                        # Night-owl services departing right after midnight start staged at their origin platform,
+                        # then return to their station's yard/pocket stabling track after their shift.
+                        pull_r = None
+                        pull_dep = first_leg["dep_abs"]
+                    else:
+                        pull_r = _route_ecs(
+                            stn_id, first_orig, consist_id, ye, first_edge,
+                            allow_pockets=allow_pockets,
+                        )
+                        if pull_r is None:
+                            continue
+                        pull_rt = round(pull_r.min_runtime_sec + 180.0, 1)
+                        if pull_rt > max_pull_rt:
+                            continue
+                        pull_dep = first_leg["dep_abs"] - pre_prep - pull_rt - 180.0
+                        if pull_dep < 60.0:
+                            continue
+
+                    init_hold_end = (pull_dep + 60.0) if pull_r is not None else (first_leg["dep_abs"] + 90.0)
+                    if not is_res_free(y_rid, 0.0, init_hold_end, ignore_owner=rk_id):
+                        continue
+
+                    if stn_id == last_dest and y_rid == _edge_resource_id(graph, last_edge):
+                        ret_r = None
+                        ret_arr = last_leg["arr_abs"]
+                    else:
+                        ret_r = _route_ecs(
+                            last_dest, stn_id, consist_id, last_edge, ye,
+                            via_stops=last_stops, allow_pockets=allow_pockets,
+                        )
+                        if ret_r is None:
+                            continue
+                        ret_dep = last_leg["arr_abs"] + post_clear + 60.0
+                        ret_arr = ret_dep + round(ret_r.min_runtime_sec + 180.0, 1)
+
+                    if not is_res_free(y_rid, max(0.0, ret_arr - 1800.0), HORIZON_END, ignore_owner=rk_id):
+                        continue
+                    return stn_id, ye, pull_r, ret_r
+
+        raise RuntimeError(f"Unable to allocate dedicated yard/pocket stabling track for rake {rk_id} ({consist_id})")
+
+    # Allocate local S-Bahn / Night-Owl stabling first so regional/long-distance rakes can use outer hubs if Capital is full
+    all_rakes_states.sort(
+        key=lambda rk: (
+            0 if rolling_stock[rk["consist_id"]]["service_class"] == "SBahn" else 1,
+            rk["legs"][0]["dep_abs"],
+            rk["rake_id"],
+        )
+    )
+    for rk_state in all_rakes_states:
+        rk_id = rk_state["rake_id"]
+        consist_id = rk_state["consist_id"]
+        consist = rolling_stock[consist_id]
+        days = rk_state["days"]
+        pre_prep = float(consist.get("pre_departure_prep_sec", 120.0))
+        post_clear = float(consist.get("post_arrival_clear_sec", 120.0))
+
+        home_depot, stabling_edge, pull_r, ret_r = _pick_home_depot_and_stabling(rk_state)
+        y_rid = _edge_resource_id(graph, stabling_edge)
+        used_stabling_rids.add(y_rid)
+
+        ensure_rake(rk_id, consist_id, home_depot, cycle_days=1)
+        rakes_map[rk_id]["stabling_edge_id"] = stabling_edge
+
+        rake_services: List[Dict[str, Any]] = []
+        first_leg = rk_state["legs"][0]
+        if pull_r is not None:
+            pull_rt = round(pull_r.min_runtime_sec + 180.0, 1)
+            pull_dep_abs = max(60.0, first_leg["dep_abs"] - pre_prep - pull_rt - 180.0)
+            pull_stops = pull_r.stop_stations
+            seq_num += 1
+            pull_svc = _build_service_record(
+                graph, rolling_stock, f"ECS-{seq_num}", f"ECS Pullout {rk_id}",
+                "ECS_Pullout", "Pullout", consist_id,
+                pull_stops, [0.0] * len(pull_stops),
+                pull_dep_abs % 86400.0, int(pull_dep_abs // 86400.0),
+                days, rk_id, pull_r, padding_sec=180.0, service_type="ecs_pullout",
+            )
+            rake_services.append(pull_svc)
+            book_res(y_rid, 0.0, pull_dep_abs + 60.0, rk_id)
+            book_res(_edge_resource_id(graph, first_leg["route"].edge_ids[0]), pull_dep_abs + pull_rt - 60.0, first_leg["dep_abs"] + 90.0, rk_id)
+        else:
+            f_eid = first_leg["route"].edge_ids[0]
+            f_rid = _edge_resource_id(graph, f_eid)
+            book_res(f_rid, 0.0, first_leg["dep_abs"] + 90.0, rk_id)
+            if f_rid != y_rid:
+                book_res(y_rid, 0.0, 60.0, rk_id)
+
+        for idx_l, leg in enumerate(rk_state["legs"]):
+            if idx_l > 0:
+                prev_leg = rk_state["legs"][idx_l - 1]
+                if leg["s1_r"] is not None and leg["s2_r"] is not None:
+                    s1_dep = prev_leg["arr_abs"] + post_clear + 30.0
+                    s2_rt = round(leg["s2_r"].min_runtime_sec + 60.0, 1)
+                    s2_dep = leg["dep_abs"] - pre_prep - s2_rt - 30.0
+                    seq_num += 1
+                    rake_services.append(_build_service_record(
+                        graph, rolling_stock, f"SH-{seq_num}", f"Pocket Shunt Out {rk_id}",
+                        "Station_Shunt", "ShuntOut", consist_id,
+                        [leg["orig"], leg["orig"]], [0.0, 0.0],
+                        s1_dep % 86400.0, int(s1_dep // 86400.0),
+                        days, rk_id, leg["s1_r"], padding_sec=60.0, service_type="shunt_to_pocket",
+                    ))
+                    seq_num += 1
+                    rake_services.append(_build_service_record(
+                        graph, rolling_stock, f"SH-{seq_num}", f"Pocket Shunt In {rk_id}",
+                        "Station_Shunt", "ShuntIn", consist_id,
+                        [leg["orig"], leg["orig"]], [0.0, 0.0],
+                        s2_dep % 86400.0, int(s2_dep // 86400.0),
+                        days, rk_id, leg["s2_r"], padding_sec=60.0, service_type="shunt_to_platform",
+                    ))
+                elif leg["sh_r"] is not None:
+                    sh_dep = prev_leg["arr_abs"] + post_clear + 30.0
+                    seq_num += 1
+                    rake_services.append(_build_service_record(
+                        graph, rolling_stock, f"SH-{seq_num}", f"Platform Shunt {rk_id}",
+                        "Station_Shunt", "Shunt", consist_id,
+                        [leg["orig"], leg["orig"]], [0.0, 0.0],
+                        sh_dep % 86400.0, int(sh_dep // 86400.0),
+                        days, rk_id, leg["sh_r"], padding_sec=60.0, service_type="shunt_to_platform",
+                    ))
+            rake_services.append(leg["svc"])
+
+        last_leg = rk_state["legs"][-1]
+        if ret_r is not None:
+            ret_dep_abs = last_leg["arr_abs"] + post_clear + 60.0
+            ret_stops = ret_r.stop_stations
+            seq_num += 1
+            ret_svc = _build_service_record(
+                graph, rolling_stock, f"ECS-{seq_num}", f"ECS Return {rk_id}",
+                "ECS_Return", "Return", consist_id,
+                ret_stops, [0.0] * len(ret_stops),
+                ret_dep_abs % 86400.0, int(ret_dep_abs // 86400.0),
+                days, rk_id, ret_r, padding_sec=180.0, service_type="ecs_return",
+            )
+            rake_services.append(ret_svc)
+            ret_arr_abs = ret_svc["arrival_day_offset"] * 86400.0 + ret_svc["arrival_sec"]
+            book_res(_edge_resource_id(graph, last_leg["route"].edge_ids[-1]), last_leg["arr_abs"], ret_dep_abs + 90.0, rk_id)
+            book_res(y_rid, ret_arr_abs - 30.0, HORIZON_END, rk_id)
+        else:
+            book_res(y_rid, last_leg["arr_abs"] - 30.0, HORIZON_END, rk_id)
+
+        services.extend(rake_services)
+        rakes_map[rk_id]["service_numbers"] = [s["train_number"] for s in rake_services]
+        max_arr_day = max(int(s["arrival_day_offset"]) for s in rake_services)
+        rakes_map[rk_id]["cycle_days"] = max(1, max_arr_day + 1)
 
     services.sort(key=lambda s: (s["departure_day_offset"], s["departure_sec"], s["train_number"]))
     rakes = sorted(rakes_map.values(), key=lambda r: r["rake_id"])

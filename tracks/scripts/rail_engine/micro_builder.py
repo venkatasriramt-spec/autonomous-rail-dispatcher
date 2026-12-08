@@ -395,6 +395,10 @@ class MicroNetworkBuilder:
         if not is_reversal:
             assert ang <= 20.0, f"Excessive turn angle {ang:.1f} deg at {node_id}: {from_edge} -> {to_edge}"
 
+        if ttype in ("switch_normal", "switch_diverging", "switch_merge"):
+            # Scope switch locking to the physical turnout node so parallel throat/corridor moves stay independent
+            conflict_group = f"sw_cg:{node_id}"
+
         edge_limit = min(ef["max_speed_mps"], et["max_speed_mps"])
         if max_speed_mps is None:
             spd = 0.0 if is_reversal else edge_limit
@@ -711,10 +715,11 @@ class MicroNetworkBuilder:
         # Reversing Pockets (Kehrgleise) neatly tucked alongside positive platforms (zero mainline overlap!)
         if stn.num_pockets > 0 and not stn.is_terminal:
             max_pos_off = max(s[2] for s in core_specs)
+            pocket_len = min(stn.platform_length_m - 10.0, max(260.0, stn.platform_length_m - 40.0))
             for k in range(stn.num_pockets):
                 p_off = round(max_pos_off + 5.5 * (k + 1), 3)
                 p_back_pt = to_world(-half_len, p_off)
-                p_buf_pt = to_world(-half_len + 260.0, p_off)
+                p_buf_pt = to_world(-half_len + pocket_len, p_off)
                 n_pb = self._add_node(f"{stn.id}_pocket_{k+1}_nB", p_back_pt, "signal", stn.region_id, station_id=stn.id)
                 n_buf = self._add_node(f"{stn.id}_pocket_{k+1}_buf", p_buf_pt, "buffer_stop", stn.region_id, station_id=stn.id)
                 pfw, pbw = self._add_edge_pair(
@@ -822,8 +827,8 @@ class MicroNetworkBuilder:
             s_xov_len = 300.1
             s_sig_lead = 29.9
         elif num_portal_tracks >= 4:
-            s_xov_len = 190.0
-            s_sig_lead = 140.0
+            s_xov_len = 300.0
+            s_sig_lead = 30.0
         else:
             s_xov_len = 45.0
             s_sig_lead = 140.0
@@ -859,8 +864,8 @@ class MicroNetworkBuilder:
             # Note: edge_pair_to_core is oriented (outer -> core)!
             cnid = core_nodes[core_off]
             in_edge, out_edge = core_edge_by_off[core_off]
-            self._add_transition(cnid, fw_to_core, in_edge, ttype, conflict_group=cg_throat)
-            self._add_transition(cnid, out_edge, bw_from_core, ttype, conflict_group=cg_throat)
+            self._add_transition(cnid, fw_to_core, in_edge, ttype)
+            self._add_transition(cnid, out_edge, bw_from_core, ttype)
             self._register_signal(
                 f"{cnid}_starter", cnid, out_edge, bw_from_core,
                 stn.region_id, "platform_exit", approach_prof.signal_system
@@ -996,21 +1001,33 @@ class MicroNetworkBuilder:
             fan_entry_edges[l_neg] = r3
             fan_entry_edges[l_pos] = l3
 
-        else:  # 4-track portal: [-7.50, -2.35, +2.35, +7.50]
-            # Fast tracks (-2.35, +2.35) + Slow tracks (-7.50, +7.50) with fast<->slow crossovers AND fast<->fast crossover!
-            s_fs = s_home - 15.0
-            s_fs_end = s_fs - 85.0
-            s_ff = s_fs_end - 10.0
-            s_ff_end = s_ff - 75.0
+        else:  # 4-track portal: [-7.50, -2.35, +2.35, +7.50] with bidirectional universal crossover banks!
+            # Bank 1 (inward sR->fR->fL & sL->fL / outward fL->fR & f->s) + Bank 2 (inward fL->fR & f->s / outward s->f & fR->fL)
+            s_fs1 = s_home - 10.0
+            s_fs1_end = s_fs1 - 65.0
+            s_ff1 = s_fs1_end - 10.0
+            s_ff1_end = s_ff1 - 60.0
+            s_ff2 = s_ff1_end - 10.0
+            s_ff2_end = s_ff2 - 60.0
+            s_fs2 = s_ff2_end - 10.0
+            s_fs2_end = s_fs2 - 65.0
             o_sR, o_fR, o_fL, o_sL = base_offs
 
-            n_sR_0 = self._add_node(f"{stn.id}_{end_name}_sR0", pt_at(s_fs, o_sR), "switch", stn.region_id, station_id=stn.id)
-            n_fR_0 = self._add_node(f"{stn.id}_{end_name}_fR0", pt_at(s_fs_end, o_fR), "switch", stn.region_id, station_id=stn.id)
-            n_fL_0 = self._add_node(f"{stn.id}_{end_name}_fL0", pt_at(s_fs_end, o_fL), "switch", stn.region_id, station_id=stn.id)
-            n_sL_0 = self._add_node(f"{stn.id}_{end_name}_sL0", pt_at(s_fs, o_sL), "switch", stn.region_id, station_id=stn.id)
+            n_sR_0 = self._add_node(f"{stn.id}_{end_name}_sR0", pt_at(s_fs1, o_sR), "switch", stn.region_id, station_id=stn.id)
+            n_fR_0 = self._add_node(f"{stn.id}_{end_name}_fR0", pt_at(s_fs1_end, o_fR), "switch", stn.region_id, station_id=stn.id)
+            n_fL_0 = self._add_node(f"{stn.id}_{end_name}_fL0", pt_at(s_fs1_end, o_fL), "switch", stn.region_id, station_id=stn.id)
+            n_sL_0 = self._add_node(f"{stn.id}_{end_name}_sL0", pt_at(s_fs1, o_sL), "switch", stn.region_id, station_id=stn.id)
 
-            n_fR_1 = self._add_node(f"{stn.id}_{end_name}_fR1", pt_at(s_ff, o_fR), "switch", stn.region_id, station_id=stn.id)
-            n_fL_1 = self._add_node(f"{stn.id}_{end_name}_fL1", pt_at(s_ff_end, o_fL), "switch", stn.region_id, station_id=stn.id)
+            n_fR_1 = self._add_node(f"{stn.id}_{end_name}_fR1", pt_at(s_ff1, o_fR), "switch", stn.region_id, station_id=stn.id)
+            n_fL_1 = self._add_node(f"{stn.id}_{end_name}_fL1", pt_at(s_ff1_end, o_fL), "switch", stn.region_id, station_id=stn.id)
+
+            n_fL_3 = self._add_node(f"{stn.id}_{end_name}_fL3", pt_at(s_ff2, o_fL), "switch", stn.region_id, station_id=stn.id)
+            n_fR_3 = self._add_node(f"{stn.id}_{end_name}_fR3", pt_at(s_ff2_end, o_fR), "switch", stn.region_id, station_id=stn.id)
+
+            n_fR_2 = self._add_node(f"{stn.id}_{end_name}_fR2", pt_at(s_fs2, o_fR), "switch", stn.region_id, station_id=stn.id)
+            n_sR_2 = self._add_node(f"{stn.id}_{end_name}_sR2", pt_at(s_fs2_end, o_sR), "switch", stn.region_id, station_id=stn.id)
+            n_fL_2 = self._add_node(f"{stn.id}_{end_name}_fL2", pt_at(s_fs2, o_fL), "switch", stn.region_id, station_id=stn.id)
+            n_sL_2 = self._add_node(f"{stn.id}_{end_name}_sL2", pt_at(s_fs2_end, o_sL), "switch", stn.region_id, station_id=stn.id)
 
             n_sR_FE = self._add_node(f"{stn.id}_{end_name}_FE_sR", pt_at(s_fan_start, o_sR), "switch", stn.region_id, station_id=stn.id)
             n_fR_FE = self._add_node(f"{stn.id}_{end_name}_FE_fR", pt_at(s_fan_start, o_fR), "switch", stn.region_id, station_id=stn.id)
@@ -1022,24 +1039,34 @@ class MicroNetworkBuilder:
             slow_prof = TRACK_PROFILES["regional_fast"]
 
             # Spines
-            e_sR0 = self._add_edge_pair(f"{stn.id}_{end_name}_sR_h0", inner_nodes[o_sR], n_sR_0, [pt_at(s_home, o_sR), pt_at(s_fs, o_sR)], slow_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_sR1 = self._add_edge_pair(f"{stn.id}_{end_name}_sR_0F", n_sR_0, n_sR_FE, [pt_at(s_fs, o_sR), pt_at(s_fan_start, o_sR)], slow_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sR0 = self._add_edge_pair(f"{stn.id}_{end_name}_sR_h0", inner_nodes[o_sR], n_sR_0, [pt_at(s_home, o_sR), pt_at(s_fs1, o_sR)], slow_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sR1 = self._add_edge_pair(f"{stn.id}_{end_name}_sR_02", n_sR_0, n_sR_2, [pt_at(s_fs1, o_sR), pt_at(s_fs2_end, o_sR)], slow_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sR2 = self._add_edge_pair(f"{stn.id}_{end_name}_sR_2F", n_sR_2, n_sR_FE, [pt_at(s_fs2_end, o_sR), pt_at(s_fan_start, o_sR)], slow_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
-            e_sL0 = self._add_edge_pair(f"{stn.id}_{end_name}_sL_h0", inner_nodes[o_sL], n_sL_0, [pt_at(s_home, o_sL), pt_at(s_fs, o_sL)], slow_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_sL1 = self._add_edge_pair(f"{stn.id}_{end_name}_sL_0F", n_sL_0, n_sL_FE, [pt_at(s_fs, o_sL), pt_at(s_fan_start, o_sL)], slow_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sL0 = self._add_edge_pair(f"{stn.id}_{end_name}_sL_h0", inner_nodes[o_sL], n_sL_0, [pt_at(s_home, o_sL), pt_at(s_fs1, o_sL)], slow_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sL1 = self._add_edge_pair(f"{stn.id}_{end_name}_sL_02", n_sL_0, n_sL_2, [pt_at(s_fs1, o_sL), pt_at(s_fs2_end, o_sL)], slow_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_sL2 = self._add_edge_pair(f"{stn.id}_{end_name}_sL_2F", n_sL_2, n_sL_FE, [pt_at(s_fs2_end, o_sL), pt_at(s_fan_start, o_sL)], slow_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
-            e_fR0 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_h0", inner_nodes[o_fR], n_fR_0, [pt_at(s_home, o_fR), pt_at(s_fs_end, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_fR1 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_01", n_fR_0, n_fR_1, [pt_at(s_fs_end, o_fR), pt_at(s_ff, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_fR2 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_1F", n_fR_1, n_fR_FE, [pt_at(s_ff, o_fR), pt_at(s_fan_start, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fR0 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_h0", inner_nodes[o_fR], n_fR_0, [pt_at(s_home, o_fR), pt_at(s_fs1_end, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fR1 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_01", n_fR_0, n_fR_1, [pt_at(s_fs1_end, o_fR), pt_at(s_ff1, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fR2 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_13", n_fR_1, n_fR_3, [pt_at(s_ff1, o_fR), pt_at(s_ff2_end, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fR3 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_32", n_fR_3, n_fR_2, [pt_at(s_ff2_end, o_fR), pt_at(s_fs2, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fR4 = self._add_edge_pair(f"{stn.id}_{end_name}_fR_2F", n_fR_2, n_fR_FE, [pt_at(s_fs2, o_fR), pt_at(s_fan_start, o_fR)], approach_prof, "approach", stn.region_id, nom_R, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
-            e_fL0 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_h0", inner_nodes[o_fL], n_fL_0, [pt_at(s_home, o_fL), pt_at(s_fs_end, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_fL1 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_01", n_fL_0, n_fL_1, [pt_at(s_fs_end, o_fL), pt_at(s_ff_end, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            e_fL2 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_1F", n_fL_1, n_fL_FE, [pt_at(s_ff_end, o_fL), pt_at(s_fan_start, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fL0 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_h0", inner_nodes[o_fL], n_fL_0, [pt_at(s_home, o_fL), pt_at(s_fs1_end, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fL1 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_01", n_fL_0, n_fL_1, [pt_at(s_fs1_end, o_fL), pt_at(s_ff1_end, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fL2 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_13", n_fL_1, n_fL_3, [pt_at(s_ff1_end, o_fL), pt_at(s_ff2, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fL3 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_32", n_fL_3, n_fL_2, [pt_at(s_ff2, o_fL), pt_at(s_fs2, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            e_fL4 = self._add_edge_pair(f"{stn.id}_{end_name}_fL_2F", n_fL_2, n_fL_FE, [pt_at(s_fs2, o_fL), pt_at(s_fan_start, o_fL)], approach_prof, "approach", stn.region_id, nom_L, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
-            # Fast<->Slow & Fast<->Fast Crossovers
-            x_sf_R = self._add_edge_pair(f"{stn.id}_{end_name}_xsfR", n_sR_0, n_fR_0, s_curve_pts(s_fs, o_sR, s_fs_end, o_fR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            x_sf_L = self._add_edge_pair(f"{stn.id}_{end_name}_xsfL", n_sL_0, n_fL_0, s_curve_pts(s_fs, o_sL, s_fs_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
-            x_ff = self._add_edge_pair(f"{stn.id}_{end_name}_xff", n_fR_1, n_fL_1, s_curve_pts(s_ff, o_fR, s_ff_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=xov_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            # Fast<->Slow & Fast<->Fast Crossovers (Bank 1 + Bank 2 opposing)
+            x_sf_R = self._add_edge_pair(f"{stn.id}_{end_name}_xsfR", n_sR_0, n_fR_0, s_curve_pts(s_fs1, o_sR, s_fs1_end, o_fR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_sf_L = self._add_edge_pair(f"{stn.id}_{end_name}_xsfL", n_sL_0, n_fL_0, s_curve_pts(s_fs1, o_sL, s_fs1_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_ff = self._add_edge_pair(f"{stn.id}_{end_name}_xff", n_fR_1, n_fL_1, s_curve_pts(s_ff1, o_fR, s_ff1_end, o_fL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=xov_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+
+            x_ff2 = self._add_edge_pair(f"{stn.id}_{end_name}_xff2", n_fL_3, n_fR_3, s_curve_pts(s_ff2, o_fL, s_ff2_end, o_fR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=xov_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_fs_R2 = self._add_edge_pair(f"{stn.id}_{end_name}_xsfR2", n_fR_2, n_sR_2, s_curve_pts(s_fs2, o_fR, s_fs2_end, o_sR), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
+            x_fs_L2 = self._add_edge_pair(f"{stn.id}_{end_name}_xsfL2", n_fL_2, n_sL_2, s_curve_pts(s_fs2, o_fL, s_fs2_end, o_sL), turnout_prof, "crossover", stn.region_id, "bidi", override_speed=turnout_spec.diverging_speed_mps, override_elec=elec, structure_override="at_grade", station_id=stn.id)
 
             # Home signals
             for lat_k, first_e in ((o_sR, e_sR0), (o_fR, e_fR0), (o_fL, e_fL0), (o_sL, e_sL0)):
@@ -1048,7 +1075,7 @@ class MicroNetworkBuilder:
                 self._add_transition(inner_nodes[lat_k], first_e[1], app_bw, "through")
                 self._register_signal(f"{inner_nodes[lat_k]}_home", inner_nodes[lat_k], app_fw, first_e[0], stn.region_id, "home_entry", approach_prof.signal_system)
 
-            # Transitions & switch registrations at 4-track throat crossovers
+            # Transitions & switch registrations at Bank 1
             self._add_transition(n_sR_0, e_sR0[0], e_sR1[0], "switch_normal", conflict_group=cg_throat)
             self._add_transition(n_sR_0, e_sR0[0], x_sf_R[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
             self._add_transition(n_sR_0, e_sR1[1], e_sR0[1], "switch_merge", conflict_group=cg_throat)
@@ -1085,14 +1112,51 @@ class MicroNetworkBuilder:
             self._add_transition(n_fL_1, e_fL2[1], x_ff[1], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
             self._register_switch(f"{n_fL_1}_sw", n_fL_1, stn.region_id, e_fL2[1], e_fL1[1], x_ff[1], xov_spec.name, station_id=stn.id)
 
+            # Transitions & switch registrations at Bank 2 (opposing)
+            self._add_transition(n_fL_3, e_fL2[0], e_fL3[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_fL_3, e_fL2[0], x_ff2[0], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_fL_3, e_fL3[1], e_fL2[1], "switch_merge", conflict_group=cg_throat)
+            self._add_transition(n_fL_3, x_ff2[1], e_fL2[1], "switch_merge", xov_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fL_3}_sw", n_fL_3, stn.region_id, e_fL2[0], e_fL3[0], x_ff2[0], xov_spec.name, station_id=stn.id)
+
+            self._add_transition(n_fR_3, e_fR2[0], e_fR3[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_fR_3, x_ff2[0], e_fR3[0], "switch_merge", xov_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_fR_3, e_fR3[1], e_fR2[1], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_fR_3, e_fR3[1], x_ff2[1], "switch_diverging", xov_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fR_3}_sw", n_fR_3, stn.region_id, e_fR3[1], e_fR2[1], x_ff2[1], xov_spec.name, station_id=stn.id)
+
+            self._add_transition(n_fR_2, e_fR3[0], e_fR4[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_fR_2, e_fR3[0], x_fs_R2[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_fR_2, e_fR4[1], e_fR3[1], "switch_merge", conflict_group=cg_throat)
+            self._add_transition(n_fR_2, x_fs_R2[1], e_fR3[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fR_2}_sw", n_fR_2, stn.region_id, e_fR3[0], e_fR4[0], x_fs_R2[0], turnout_spec.name, station_id=stn.id)
+
+            self._add_transition(n_sR_2, e_sR1[0], e_sR2[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_sR_2, x_fs_R2[0], e_sR2[0], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_sR_2, e_sR2[1], e_sR1[1], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_sR_2, e_sR2[1], x_fs_R2[1], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_sR_2}_sw", n_sR_2, stn.region_id, e_sR2[1], e_sR1[1], x_fs_R2[1], turnout_spec.name, station_id=stn.id)
+
+            self._add_transition(n_fL_2, e_fL3[0], e_fL4[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_fL_2, e_fL3[0], x_fs_L2[0], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_fL_2, e_fL4[1], e_fL3[1], "switch_merge", conflict_group=cg_throat)
+            self._add_transition(n_fL_2, x_fs_L2[1], e_fL3[1], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_fL_2}_sw", n_fL_2, stn.region_id, e_fL3[0], e_fL4[0], x_fs_L2[0], turnout_spec.name, station_id=stn.id)
+
+            self._add_transition(n_sL_2, e_sL1[0], e_sL2[0], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_sL_2, x_fs_L2[0], e_sL2[0], "switch_merge", turnout_spec.diverging_speed_mps, cg_throat)
+            self._add_transition(n_sL_2, e_sL2[1], e_sL1[1], "switch_normal", conflict_group=cg_throat)
+            self._add_transition(n_sL_2, e_sL2[1], x_fs_L2[1], "switch_diverging", turnout_spec.diverging_speed_mps, cg_throat)
+            self._register_switch(f"{n_sL_2}_sw", n_sL_2, stn.region_id, e_sL2[1], e_sL1[1], x_fs_L2[1], turnout_spec.name, station_id=stn.id)
+
             fan_entry_nodes[o_sR] = n_sR_FE
             fan_entry_nodes[o_fR] = n_fR_FE
             fan_entry_nodes[o_fL] = n_fL_FE
             fan_entry_nodes[o_sL] = n_sL_FE
-            fan_entry_edges[o_sR] = e_sR1
-            fan_entry_edges[o_fR] = e_fR2
-            fan_entry_edges[o_fL] = e_fL2
-            fan_entry_edges[o_sL] = e_sL1
+            fan_entry_edges[o_sR] = e_sR2
+            fan_entry_edges[o_fR] = e_fR4
+            fan_entry_edges[o_fL] = e_fL4
+            fan_entry_edges[o_sL] = e_sL2
 
         # 3. Algorithmic Sequential Ladder Fan [s_fan_start -> 0.0]
         # Helper that recursively/iteratively fans a single spine (node, edge, lat_start) to a sorted list of target core offsets

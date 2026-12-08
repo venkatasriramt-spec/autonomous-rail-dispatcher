@@ -37,6 +37,9 @@ class RailGraph:
         self.switches: List[Dict[str, Any]] = net_dict.get("switches", [])
         self.signals: List[Dict[str, Any]] = net_dict.get("signals", [])
         self.corridors: List[Dict[str, Any]] = net_dict.get("corridors", [])
+        self.single_track_corridors: Set[str] = {
+            c["id"] for c in self.corridors if int(c.get("num_tracks", 2)) == 1
+        }
 
         self.block_of_edge: Dict[str, str] = {}
         for b in self.blocks:
@@ -46,10 +49,14 @@ class RailGraph:
 
         self.transitions_from: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         self.transition_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        self.transition_conflict_groups: Dict[Tuple[str, str], str] = {}
         for tr in net_dict.get("transitions", []):
             fe, te = tr["from_edge"], tr["to_edge"]
             self.transitions_from[fe].append(tr)
             self.transition_map[(fe, te)] = tr
+            cg = tr.get("conflict_group")
+            if cg:
+                self.transition_conflict_groups[(fe, te)] = str(cg)
 
     @classmethod
     def from_file(cls, path: str) -> "RailGraph":
@@ -78,6 +85,7 @@ class RailGraph:
         allow_platform: bool = True,
         allow_yard: bool = False,
         allow_thru: bool = False,
+        allow_pocket: bool = False,
     ) -> List[str]:
         st = self.stations_by_id.get(station_id)
         if st is None:
@@ -95,6 +103,11 @@ class RailGraph:
                 e = self.edges.get(eid)
                 if e is not None and float(e.get("length_m", 0.0)) >= train_len and self.is_edge_compatible(eid, consist):
                     cands.append(eid)
+        if allow_pocket:
+            for eid in st.get("pocket_edge_ids", []):
+                e = self.edges.get(eid)
+                if e is not None and float(e.get("length_m", 0.0)) >= train_len and self.is_edge_compatible(eid, consist):
+                    cands.append(eid)
         if allow_thru:
             for eid in st.get("thru_edge_ids", []):
                 if self.is_edge_compatible(eid, consist):
@@ -109,6 +122,9 @@ class RailGraph:
         allow_reversal_stations: Optional[Set[str]] = None,
         prefer_thru: bool = True,
         allow_yard_transit: bool = False,
+        edge_penalties: Optional[Dict[str, float]] = None,
+        allow_pocket_transit: bool = False,
+        max_cost: Optional[float] = None,
     ) -> Optional[List[str]]:
         """Finds minimum-travel-time edge sequence from any edge in `start_edges` to `goal_edges`."""
         if not start_edges or not goal_edges:
@@ -116,6 +132,7 @@ class RailGraph:
 
         c_vmax = float(consist["max_speed_mps"])
         rev_stns = allow_reversal_stations or set()
+        penalties = edge_penalties or {}
         pq: List[Tuple[float, str]] = []
         dist: Dict[str, float] = {}
         parent: Dict[str, Optional[str]] = {}
@@ -123,6 +140,7 @@ class RailGraph:
         for se in start_edges:
             if self.is_edge_compatible(se, consist):
                 c0 = 0.0 if self.edges[se].get("nominal_direction", True) else 500.0
+                c0 += float(penalties.get(se, 0.0))
                 dist[se] = c0
                 parent[se] = None
                 heapq.heappush(pq, (c0, se))
@@ -130,6 +148,8 @@ class RailGraph:
         best_goal: Optional[str] = None
         while pq:
             cost, u = heapq.heappop(pq)
+            if max_cost is not None and cost > max_cost:
+                break
             if cost > dist.get(u, float("inf")):
                 continue
             if u in goal_edges:
@@ -156,17 +176,23 @@ class RailGraph:
                     if tr_type == "switch_diverging":
                         step_cost += 6.0
                     if ve.get("nominal_direction") is False:
-                        step_cost += 500.0
+                        if ve.get("role") in ("fast", "slow", "mainline"):
+                            step_cost += 2500.0
+                        else:
+                            step_cost += 500.0
                     if not allow_yard_transit:
                         st_id = ve.get("station_id")
                         if ve.get("role") == "yard" or (
                             st_id and self.stations_by_id.get(st_id, {}).get("tier") == "freight_yard" and st_id not in rev_stns
                         ):
                             continue
+                    if not allow_pocket_transit and ve.get("role") == "pocket" and v not in goal_edges:
+                        continue
                     if not prefer_thru and ve.get("role") == "thru":
                         step_cost += 40.0
                     elif prefer_thru and ve.get("role") == "platform" and ve.get("station_id") not in rev_stns:
                         step_cost += 12.0
+                    step_cost += float(penalties.get(v, 0.0))
 
                 nc = cost + step_cost
                 if nc < dist.get(v, float("inf")):
@@ -191,6 +217,12 @@ class RailGraph:
         dwells_sec: Optional[Sequence[float]] = None,
         allow_yard_endpoints: bool = False,
         prefer_thru: bool = True,
+        start_edge_override: Optional[Sequence[str]] = None,
+        goal_edge_override: Optional[Sequence[str]] = None,
+        allow_pocket_endpoints: bool = False,
+        edge_penalties: Optional[Dict[str, float]] = None,
+        max_leg_cost: Optional[float] = None,
+        extra_reversal_stations: Optional[Set[str]] = None,
     ) -> Optional[RoutePlan]:
         """
         Finds a complete physically compatible multi-stop route across `stop_station_ids`.
@@ -200,12 +232,16 @@ class RailGraph:
             return None
 
         n_stops = len(stop_station_ids)
-        first_cands = self.station_candidate_edges(
-            stop_station_ids[0],
-            consist,
-            allow_platform=True,
-            allow_yard=allow_yard_endpoints,
-        )
+        if start_edge_override:
+            first_cands = [eid for eid in start_edge_override if self.is_edge_compatible(eid, consist)]
+        else:
+            first_cands = self.station_candidate_edges(
+                stop_station_ids[0],
+                consist,
+                allow_platform=True,
+                allow_yard=allow_yard_endpoints,
+                allow_pocket=allow_pocket_endpoints,
+            )
         if not first_cands:
             return None
 
@@ -217,23 +253,33 @@ class RailGraph:
             s_from = stop_station_ids[idx]
             s_to = stop_station_ids[idx + 1]
             is_last = (idx == n_stops - 2)
-            target_cands = set(
-                self.station_candidate_edges(
-                    s_to,
-                    consist,
-                    allow_platform=True,
-                    allow_yard=allow_yard_endpoints,
+            if is_last and goal_edge_override:
+                target_cands = {eid for eid in goal_edge_override if self.is_edge_compatible(eid, consist)}
+            else:
+                target_cands = set(
+                    self.station_candidate_edges(
+                        s_to,
+                        consist,
+                        allow_platform=True,
+                        allow_yard=allow_yard_endpoints,
+                        allow_pocket=allow_pocket_endpoints,
+                    )
                 )
-            )
             if not target_cands:
                 return None
+            rev_set = {s_from, s_to}
+            if extra_reversal_stations:
+                rev_set |= extra_reversal_stations
             leg = self.find_leg_route(
                 cur_starts,
                 target_cands,
                 consist,
-                allow_reversal_stations={s_from, s_to},
+                allow_reversal_stations=rev_set,
                 prefer_thru=prefer_thru,
                 allow_yard_transit=allow_yard_endpoints,
+                edge_penalties=edge_penalties,
+                allow_pocket_transit=allow_pocket_endpoints,
+                max_cost=max_leg_cost,
             )
             if not leg:
                 return None
@@ -255,23 +301,34 @@ class RailGraph:
                 block_ids.append(bid)
 
         tr_speeds: List[float] = []
+        rev_dwells: Dict[int, float] = {}
+        cab_rev_sec = float(consist.get("cab_reversal_sec", 0.0))
         for i in range(len(full_edges) - 1):
             tr = self.transition_map.get((full_edges[i], full_edges[i + 1]))
-            tr_speeds.append(float(tr["max_speed_mps"]) if tr else float(self.edges[full_edges[i + 1]]["max_speed_mps"]))
+            if tr and "reversal" in tr.get("type", ""):
+                tr_speeds.append(0.0)
+                if cab_rev_sec > 0.0:
+                    rev_dwells[i] = cab_rev_sec
+            else:
+                tr_speeds.append(float(tr["max_speed_mps"]) if tr else float(self.edges[full_edges[i + 1]]["max_speed_mps"]))
 
         dwell_map: Dict[int, float] = {}
         if dwells_sec:
             for k, s_idx in enumerate(stop_indices):
                 if k < len(dwells_sec) and 0 < k < len(stop_indices) - 1:
                     dwell_map[s_idx] = float(dwells_sec[k])
+        for r_idx, r_dwell in rev_dwells.items():
+            if 0 <= r_idx < len(full_edges) - 1:
+                dwell_map[r_idx] = max(dwell_map.get(r_idx, 0.0), r_dwell)
 
         edge_dicts = [self.edges[eid] for eid in full_edges]
         total_len = sum(float(e["length_m"]) for e in edge_dicts)
+        all_stops = set(stop_indices) | set(rev_dwells.keys())
         min_t = compute_minimum_runtime_sec(
             edge_dicts,
             consist,
             transition_speeds=tr_speeds,
-            stop_edge_indices=set(stop_indices),
+            stop_edge_indices=all_stops,
             dwell_by_index=dwell_map,
         )
         return RoutePlan(

@@ -21,7 +21,12 @@
     "gross_weight_tons": 880.0,
     "passenger_capacity": 1050,
     "priority": 1,
-    "min_turnaround_sec": 600
+    "min_turnaround_sec": 600,
+    "pre_departure_prep_sec": 240,
+    "post_arrival_clear_sec": 180,
+    "cab_reversal_sec": 180,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 2400
   },
   "high_speed_intl_25kv": {
     "type_id": "high_speed_intl_25kv",
@@ -45,7 +50,12 @@
     "gross_weight_tons": 900.0,
     "passenger_capacity": 980,
     "priority": 1,
-    "min_turnaround_sec": 720
+    "min_turnaround_sec": 720,
+    "pre_departure_prep_sec": 240,
+    "post_arrival_clear_sec": 180,
+    "cab_reversal_sec": 180,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 2400
   },
   "high_speed_emu_single": {
     "type_id": "high_speed_emu_single",
@@ -69,7 +79,12 @@
     "gross_weight_tons": 440.0,
     "passenger_capacity": 520,
     "priority": 1,
-    "min_turnaround_sec": 480
+    "min_turnaround_sec": 480,
+    "pre_departure_prep_sec": 180,
+    "post_arrival_clear_sec": 120,
+    "cab_reversal_sec": 150,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 1800
   },
   "nightjet_sleeper": {
     "type_id": "nightjet_sleeper",
@@ -93,7 +108,12 @@
     "gross_weight_tons": 580.0,
     "passenger_capacity": 420,
     "priority": 2,
-    "min_turnaround_sec": 1200
+    "min_turnaround_sec": 1200,
+    "pre_departure_prep_sec": 360,
+    "post_arrival_clear_sec": 240,
+    "cab_reversal_sec": 240,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 3600
   },
   "regional_emu_120": {
     "type_id": "regional_emu_120",
@@ -117,7 +137,12 @@
     "gross_weight_tons": 240.0,
     "passenger_capacity": 380,
     "priority": 2,
-    "min_turnaround_sec": 420
+    "min_turnaround_sec": 420,
+    "pre_departure_prep_sec": 150,
+    "post_arrival_clear_sec": 120,
+    "cab_reversal_sec": 120,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 1800
   },
   "sbahn_emu_100": {
     "type_id": "sbahn_emu_100",
@@ -141,7 +166,12 @@
     "gross_weight_tons": 195.0,
     "passenger_capacity": 460,
     "priority": 3,
-    "min_turnaround_sec": 300
+    "min_turnaround_sec": 300,
+    "pre_departure_prep_sec": 120,
+    "post_arrival_clear_sec": 90,
+    "cab_reversal_sec": 90,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 1500
   },
   "regional_dmu_120": {
     "type_id": "regional_dmu_120",
@@ -165,7 +195,12 @@
     "gross_weight_tons": 180.0,
     "passenger_capacity": 240,
     "priority": 3,
-    "min_turnaround_sec": 360
+    "min_turnaround_sec": 360,
+    "pre_departure_prep_sec": 150,
+    "post_arrival_clear_sec": 120,
+    "cab_reversal_sec": 120,
+    "shunt_speed_mps": 11.11,
+    "servicing_sec": 1800
   },
   "electric_trunk_freight": {
     "type_id": "electric_trunk_freight",
@@ -189,7 +224,12 @@
     "gross_weight_tons": 2400.0,
     "passenger_capacity": 0,
     "priority": 4,
-    "min_turnaround_sec": 900
+    "min_turnaround_sec": 900,
+    "pre_departure_prep_sec": 300,
+    "post_arrival_clear_sec": 240,
+    "cab_reversal_sec": 240,
+    "shunt_speed_mps": 6.94,
+    "servicing_sec": 2400
   },
   "heavy_freight_cargo": {
     "type_id": "heavy_freight_cargo",
@@ -213,7 +253,12 @@
     "gross_weight_tons": 3800.0,
     "passenger_capacity": 0,
     "priority": 5,
-    "min_turnaround_sec": 1200
+    "min_turnaround_sec": 1200,
+    "pre_departure_prep_sec": 360,
+    "post_arrival_clear_sec": 300,
+    "cab_reversal_sec": 300,
+    "shunt_speed_mps": 6.94,
+    "servicing_sec": 3600
   },
   "intermodal_container_freight": {
     "type_id": "intermodal_container_freight",
@@ -237,7 +282,12 @@
     "gross_weight_tons": 2600.0,
     "passenger_capacity": 0,
     "priority": 4,
-    "min_turnaround_sec": 900
+    "min_turnaround_sec": 900,
+    "pre_departure_prep_sec": 300,
+    "post_arrival_clear_sec": 240,
+    "cab_reversal_sec": 240,
+    "shunt_speed_mps": 6.94,
+    "servicing_sec": 2400
   },
   "gar_heavy_ore_freight": {
     "type_id": "gar_heavy_ore_freight",
@@ -261,7 +311,12 @@
     "gross_weight_tons": 4400.0,
     "passenger_capacity": 0,
     "priority": 5,
-    "min_turnaround_sec": 1500
+    "min_turnaround_sec": 1500,
+    "pre_departure_prep_sec": 420,
+    "post_arrival_clear_sec": 300,
+    "cab_reversal_sec": 360,
+    "shunt_speed_mps": 6.94,
+    "servicing_sec": 3600
   },
   "local_pickup_freight": {
     "type_id": "local_pickup_freight",
@@ -285,6 +340,11 @@
     "gross_weight_tons": 1200.0,
     "passenger_capacity": 0,
     "priority": 4,
-    "min_turnaround_sec": 720
+    "min_turnaround_sec": 720,
+    "pre_departure_prep_sec": 240,
+    "post_arrival_clear_sec": 180,
+    "cab_reversal_sec": 240,
+    "shunt_speed_mps": 6.94,
+    "servicing_sec": 1800
   }
 }

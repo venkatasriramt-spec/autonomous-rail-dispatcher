@@ -133,7 +133,7 @@ def compute_minimum_runtime_sec(
         a = max(0.05, compute_net_accel_mps2(consist, 0.5 * (v0 + vmax), grade, neutral))
         d = max(0.15, base_decel + GRAVITY_MPS2 * (grade / 100.0))
 
-        # Check if train hits vmax plateau inside edge i
+        # Check if train hits vmax plateau inside edge i; otherwise compute exact triangular v_peak
         d_acc = max(0.0, (vmax * vmax - v0 * v0) / (2.0 * a))
         d_dec = max(0.0, (vmax * vmax - v1 * v1) / (2.0 * d))
         if d_acc + d_dec <= L and vmax > 0.5:
@@ -142,8 +142,11 @@ def compute_minimum_runtime_sec(
             t_cruise = (L - d_acc - d_dec) / vmax
             total_sec += t_acc + t_cruise + t_dec
         else:
-            v_avg = max(1.0, 0.5 * (v0 + v1))
-            total_sec += L / v_avg
+            v_peak = math.sqrt(max(0.0, (2.0 * a * d * L + d * v0 * v0 + a * v1 * v1) / (a + d)))
+            v_peak = min(vmax, max(v0, v1, v_peak))
+            t_acc = max(0.0, (v_peak - v0) / a)
+            t_dec = max(0.0, (v_peak - v1) / d)
+            total_sec += t_acc + t_dec
 
         if i in dwells:
             total_sec += float(dwells[i])

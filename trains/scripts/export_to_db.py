@@ -49,7 +49,16 @@ def convert_to_sqlite(data_dir: str = DATA_DIR, db_path: str = DB_PATH) -> None:
             carriages_count INTEGER NOT NULL,
             gross_weight_tons REAL NOT NULL,
             passenger_capacity INTEGER NOT NULL,
-            priority INTEGER NOT NULL
+            priority INTEGER NOT NULL,
+            davis_a_kn REAL NOT NULL,
+            davis_b_kn_per_mps REAL NOT NULL,
+            davis_c_kn_per_mps2 REAL NOT NULL,
+            min_turnaround_sec REAL NOT NULL,
+            pre_departure_prep_sec REAL NOT NULL,
+            post_arrival_clear_sec REAL NOT NULL,
+            cab_reversal_sec REAL NOT NULL,
+            shunt_speed_mps REAL NOT NULL,
+            servicing_sec REAL NOT NULL
         );
         """)
 
@@ -58,6 +67,7 @@ def convert_to_sqlite(data_dir: str = DATA_DIR, db_path: str = DB_PATH) -> None:
             rake_id TEXT PRIMARY KEY,
             rolling_stock_type TEXT NOT NULL,
             home_depot TEXT NOT NULL,
+            stabling_edge_id TEXT NOT NULL,
             cycle_days INTEGER NOT NULL,
             assigned_services_count INTEGER NOT NULL,
             FOREIGN KEY (rolling_stock_type) REFERENCES rolling_stock_types(type_id)
@@ -68,6 +78,7 @@ def convert_to_sqlite(data_dir: str = DATA_DIR, db_path: str = DB_PATH) -> None:
         CREATE TABLE train_services (
             train_number TEXT PRIMARY KEY,
             train_name TEXT NOT NULL,
+            service_type TEXT NOT NULL,
             service_class TEXT NOT NULL,
             rolling_stock_type TEXT NOT NULL,
             assigned_rake TEXT NOT NULL,
@@ -124,31 +135,36 @@ def convert_to_sqlite(data_dir: str = DATA_DIR, db_path: str = DB_PATH) -> None:
 
         for tid, rs in rs_types.items():
             cur.execute(
-                """INSERT INTO rolling_stock_types VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO rolling_stock_types VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     tid, rs["name"], rs["service_class"], json.dumps(rs["supported_voltages"]),
                     1 if rs["is_electric"] else 0, rs["power_supply"], rs["track_gauge_mm"],
                     rs["max_speed_kmh"], rs["max_speed_mps"], rs["max_power_kw"], rs["max_tractive_effort_kn"],
                     rs["service_decel_mps2"], rs["emergency_decel_mps2"], rs["total_length_m"],
                     rs["carriages_count"], rs["gross_weight_tons"], rs["passenger_capacity"], rs["priority"],
+                    rs.get("davis_a_kn", 5.0), rs.get("davis_b_kn_per_mps", 0.15), rs.get("davis_c_kn_per_mps2", 0.006),
+                    rs.get("min_turnaround_sec", 600), rs.get("pre_departure_prep_sec", 120),
+                    rs.get("post_arrival_clear_sec", 120), rs.get("cab_reversal_sec", 90),
+                    rs.get("shunt_speed_mps", 11.11), rs.get("servicing_sec", 1800),
                 ),
             )
 
         for rk in rakes:
             cur.execute(
-                """INSERT INTO physical_rakes VALUES (?, ?, ?, ?, ?)""",
+                """INSERT INTO physical_rakes VALUES (?, ?, ?, ?, ?, ?)""",
                 (
                     rk["rake_id"], rk["rolling_stock_type"], rk["home_depot"],
-                    rk.get("cycle_days", 1), len(rk.get("service_numbers", [])),
+                    rk.get("stabling_edge_id", ""), rk.get("cycle_days", 1),
+                    len(rk.get("service_numbers", [])),
                 ),
             )
 
         for svc in timetable:
             tnum = svc["train_number"]
             cur.execute(
-                """INSERT INTO train_services VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO train_services VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
-                    tnum, svc["train_name"], svc["service_class"], svc["rolling_stock_type"],
+                    tnum, svc["train_name"], svc.get("service_type", "revenue"), svc["service_class"], svc["rolling_stock_type"],
                     svc["assigned_rake"], svc["corridor"], svc["direction"],
                     svc["origin_station"], svc["origin_edge"], svc["dest_station"], svc["dest_edge"],
                     svc["departure_time"], svc["departure_day_offset"], svc["departure_sec"],

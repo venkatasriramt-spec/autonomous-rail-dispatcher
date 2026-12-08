@@ -537,6 +537,37 @@ def validate_slicing_and_perturbations(net: Dict[str, Any]) -> Dict[str, Any]:
             sp_errors.append(f"Perturbation seed={seed} lost active return reachability: {len(active_return_stns)}/{len(p_net['stations'])}")
         if len(active_mutual_stns) < len(p_net["stations"]):
             sp_errors.append(f"Perturbation seed={seed} lost mutually reachable active edge: {len(active_mutual_stns)}/{len(p_net['stations'])}")
+
+        # Also verify active electrified mutual reachability
+        elec_stns = {s["id"] for s in p_net["stations"] if s.get("electrification", "none") != "none"}
+        if elec_stns:
+            active_elec_adj = defaultdict(list)
+            active_elec_rev_adj = defaultdict(list)
+            for tr in p_net["transitions"]:
+                fe, te = p_net["edges"][tr["from_edge"]], p_net["edges"][tr["to_edge"]]
+                if fe["active"] and te["active"] and fe["electrification"] != "none" and te["electrification"] != "none":
+                    active_elec_adj[tr["from_edge"]].append(tr["to_edge"])
+                    active_elec_rev_adj[tr["to_edge"]].append(tr["from_edge"])
+            elec_start = start_e if (start_e and p_net["edges"][start_e]["electrification"] != "none") else next(
+                (eid for eid, e in p_net["edges"].items() if e["active"] and e.get("routable", True) and e["electrification"] != "none" and e.get("station_id")),
+                None,
+            )
+            if elec_start:
+                def _active_elec_bfs(g):
+                    seen = {elec_start}
+                    q = deque([elec_start])
+                    while q:
+                        u = q.popleft()
+                        for v in g[u]:
+                            if v not in seen:
+                                seen.add(v)
+                                q.append(v)
+                    return seen
+                efwd = _active_elec_bfs(active_elec_adj)
+                erev = _active_elec_bfs(active_elec_rev_adj)
+                active_elec_mutual = {p_net["edges"][e]["station_id"] for e in (efwd & erev) if p_net["edges"][e].get("station_id") in elec_stns}
+                if len(active_elec_mutual) < len(elec_stns):
+                    sp_errors.append(f"Perturbation seed={seed} lost electrified active reachability: {len(active_elec_mutual)}/{len(elec_stns)}")
         pert_reports.append({
             "seed": seed,
             "closed_edges": len(rep.closed_edges),

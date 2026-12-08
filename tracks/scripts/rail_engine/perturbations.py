@@ -146,8 +146,12 @@ def apply_procedural_perturbations(
         base_fwd_adj[f].append(t)
         base_rev_adj[t].append(f)
 
-    # Discover all baseline station components so outages validate every affected component
-    baseline_components: List[Tuple[str, Set[str], Set[str], Set[str]]] = []
+    # Discover all baseline station components (plus electrified sub-components) so outages validate every affected component
+    non_elec_edges: Set[str] = {
+        eid for eid, e in edges.items() if e.get("electrification", "none") == "none"
+    }
+    elec_disabled: Set[str] = disabled | non_elec_edges
+    baseline_components: List[Tuple[str, Set[str], Set[str], Set[str], Optional[str], Set[str], Set[str]]] = []
     covered_stns: Set[str] = set()
     for st in net["stations"]:
         sid = st["id"]
@@ -158,12 +162,29 @@ def apply_procedural_perturbations(
             continue
         fwd_e, fwd_s = _bfs_edges_and_stations(edges, base_fwd_adj, comp_anchor, disabled)
         rev_e, rev_s = _bfs_edges_and_stations(edges, base_rev_adj, comp_anchor, disabled)
-        baseline_components.append((sid, fwd_s, rev_s, fwd_e | rev_e))
-        covered_stns |= (fwd_s & rev_s) or {sid}
+        comp_stns = (fwd_s & rev_s) or {sid}
+
+        elec_anchor_stn: Optional[str] = None
+        req_elec_fwd: Set[str] = set()
+        req_elec_rev: Set[str] = set()
+        for es in net["stations"]:
+            if es["id"] in comp_stns and es.get("electrification", "none") != "none":
+                if _pick_start_edge(net, elec_disabled, station_id=es["id"]):
+                    elec_anchor_stn = es["id"]
+                    break
+        if elec_anchor_stn is not None:
+            e_anchor = _pick_start_edge(net, elec_disabled, station_id=elec_anchor_stn)
+            if e_anchor:
+                _, req_elec_fwd = _bfs_edges_and_stations(edges, base_fwd_adj, e_anchor, elec_disabled)
+                _, req_elec_rev = _bfs_edges_and_stations(edges, base_rev_adj, e_anchor, elec_disabled)
+
+        baseline_components.append((sid, fwd_s, rev_s, fwd_e | rev_e, elec_anchor_stn, req_elec_fwd, req_elec_rev))
+        covered_stns |= comp_stns
 
     def _preserves_affected_components(new_edges: Set[str]) -> bool:
         candidate_disabled = disabled | new_edges
-        for comp_anchor, req_fwd, req_rev, comp_edges in baseline_components:
+        candidate_elec_disabled = elec_disabled | new_edges
+        for comp_anchor, req_fwd, req_rev, comp_edges, elec_anchor, req_e_fwd, req_e_rev in baseline_components:
             if comp_edges.isdisjoint(new_edges):
                 continue
             fwd_stns, rev_stns = _reachable_station_sets_both(
@@ -171,6 +192,12 @@ def apply_procedural_perturbations(
             )
             if not req_fwd.issubset(fwd_stns) or not req_rev.issubset(rev_stns):
                 return False
+            if elec_anchor is not None and (req_e_fwd or req_e_rev):
+                efwd_stns, erev_stns = _reachable_station_sets_both(
+                    net, base_fwd_adj, base_rev_adj, candidate_elec_disabled, anchor_station_id=elec_anchor
+                )
+                if not req_e_fwd.issubset(efwd_stns) or not req_e_rev.issubset(erev_stns):
+                    return False
         return True
 
     # Group corridor mainline edges by (corridor_id, role)

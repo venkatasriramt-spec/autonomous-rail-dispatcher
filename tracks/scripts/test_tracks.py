@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from collections import defaultdict
+from typing import Optional
 from unittest import mock
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))

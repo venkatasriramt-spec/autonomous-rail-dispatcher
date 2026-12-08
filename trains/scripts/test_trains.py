@@ -63,14 +63,20 @@ class TestPhysics(unittest.TestCase):
     def test_minimum_runtime(self) -> None:
         emu = self.rs["regional_emu_120"]
         edges = [
-            {"length_m": 2000.0, "max_speed_mps": 44.4, "avg_grade_pct": 0.0, "neutral_section": False},
-            {"length_m": 2000.0, "max_speed_mps": 44.4, "avg_grade_pct": 0.0, "neutral_section": False},
+            {"length_m": 2000.0, "max_speed_mps": 44.4, "grade_pct": 0.0, "neutral_section": False},
+            {"length_m": 2000.0, "max_speed_mps": 44.4, "grade_pct": 0.0, "neutral_section": False},
+        ]
+        uphill_edges = [
+            {"length_m": 2000.0, "max_speed_mps": 44.4, "grade_pct": 2.0, "neutral_section": False},
+            {"length_m": 2000.0, "max_speed_mps": 44.4, "grade_pct": 2.0, "neutral_section": False},
         ]
         t_no_dwell = compute_minimum_runtime_sec(edges, emu, stop_edge_indices={0, 1})
+        t_uphill = compute_minimum_runtime_sec(uphill_edges, emu, stop_edge_indices={0, 1})
         t_with_dwell = compute_minimum_runtime_sec(
             edges, emu, stop_edge_indices={0, 1}, dwell_by_index={0: 60.0}
         )
         self.assertGreater(t_no_dwell, 100.0)
+        self.assertGreater(t_uphill, t_no_dwell)
         self.assertAlmostEqual(t_with_dwell - t_no_dwell, 60.0, delta=1.0)
 
 
@@ -146,7 +152,10 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
         cls.graph = RailGraph(cls.net)
 
     def test_cross_midnight_and_overnight_stop_holds(self) -> None:
-        nj_services = [s for s in self.tt if s["service_class"] == "NightExpress"]
+        nj_services = [
+            s for s in self.tt
+            if s["service_class"] == "NightExpress" and s.get("service_type", "revenue") == "revenue"
+        ]
         self.assertGreaterEqual(len(nj_services), 4)
         svc = nj_services[0]
         self.assertTrue(svc["is_multi_day"])
@@ -170,7 +179,10 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
         self.assertAlmostEqual(tr.actual_arrival_sec, arr_abs, delta=300.0)
 
     def test_hold_train_smooth_braking_while_running(self) -> None:
-        ice = next(s for s in self.tt if s["service_class"] == "HighSpeed")
+        ice = next(
+            s for s in self.tt
+            if s["service_class"] == "HighSpeed" and s.get("service_type", "revenue") == "revenue"
+        )
         dep = ice["departure_sec"] + ice["departure_day_offset"] * 86400.0
         sim = RailSimulator(self.net, self.rs, [ice], start_sec=dep, horizon_sec=dep + 3600.0, dt_sec=1.0)
         for _ in range(120):
@@ -298,12 +310,126 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
             n_night_pax = cur.execute(
                 "SELECT COUNT(*) FROM train_services WHERE is_nocturnal = 1 AND service_class != 'Freight'"
             ).fetchone()[0]
+            n_ecs = cur.execute(
+                "SELECT COUNT(*) FROM train_services WHERE service_type IN ('ecs_pullout', 'ecs_return')"
+            ).fetchone()[0]
             n_rakes = cur.execute("SELECT COUNT(*) FROM physical_rakes").fetchone()[0]
+            n_stabling = cur.execute("SELECT COUNT(*) FROM physical_rakes WHERE stabling_edge_id != ''").fetchone()[0]
             conn.close()
             self.assertEqual(n_svcs, len(self.tt))
             self.assertEqual(n_rakes, len(self.rakes))
+            self.assertEqual(n_stabling, len(self.rakes))
+            self.assertGreater(n_ecs, 0)
             self.assertGreater(n_multi, 0)
             self.assertGreater(n_night_pax, 0)
+
+    def test_simulator_enforces_switch_conflict_groups(self) -> None:
+        # Find two transitions sharing the same switch conflict_group but landing on distinct blocks
+        by_cg = {}
+        for tr in self.net["transitions"]:
+            cg = tr.get("conflict_group")
+            if cg:
+                by_cg.setdefault(cg, []).append(tr)
+        pair = None
+        for cg, trs in by_cg.items():
+            for i in range(len(trs)):
+                for j in range(i + 1, len(trs)):
+                    b1 = self.graph.block_of_edge.get(trs[i]["to_edge"])
+                    b2 = self.graph.block_of_edge.get(trs[j]["to_edge"])
+                    b1_from = self.graph.block_of_edge.get(trs[i]["from_edge"])
+                    b2_from = self.graph.block_of_edge.get(trs[j]["from_edge"])
+                    if (
+                        b1 and b2 and b1 != b2 and b1_from and b2_from and b1_from != b2_from
+                        and self.graph.blocks_by_id[b1]["resource_id"] != self.graph.blocks_by_id[b2]["resource_id"]
+                        and self.graph.blocks_by_id[b1_from]["resource_id"] != self.graph.blocks_by_id[b2_from]["resource_id"]
+                    ):
+                        pair = (cg, trs[i], trs[j], b1, b2)
+                        break
+                if pair:
+                    break
+            if pair:
+                break
+        self.assertIsNotNone(pair)
+        cg, tr1, tr2, b1, b2 = pair
+        svc_base = {
+            "service_class": "Regional",
+            "rolling_stock_type": "regional_dmu_120",
+            "departure_day_offset": 0,
+            "departure_sec": 3600.0,
+            "arrival_day_offset": 0,
+            "arrival_sec": 4200.0,
+            "stops": [],
+        }
+        s1 = dict(svc_base, train_number="CG-1", route_edges=[tr1["from_edge"], tr1["to_edge"]])
+        s2 = dict(svc_base, train_number="CG-2", route_edges=[tr2["from_edge"], tr2["to_edge"]])
+        sim = RailSimulator(self.net, self.rs, [s1, s2], start_sec=3595.0, horizon_sec=3700.0, dt_sec=1.0)
+        sim.step()
+        # Run a few steps so CG-1 tries to reserve b1 ahead (locking switch conflict_group `cg`)
+        for _ in range(8):
+            sim.step()
+        # Both trains cannot hold conflict_group `cg` simultaneously
+        self.assertEqual(sim.interlocking.conflict_owner.get(cg), "CG-1")
+        self.assertFalse(sim.interlocking.can_reserve_block("CG-2", b2, conflict_groups=(cg,)))
+
+    def test_simulator_reversal_stops_for_cab_swap(self) -> None:
+        rev_svc = next(
+            s for s in self.tt
+            if any(
+                "reversal" in self.graph.transition_map.get((s["route_edges"][i], s["route_edges"][i + 1]), {}).get("type", "")
+                for i in range(len(s["route_edges"]) - 1)
+            )
+        )
+        dep = rev_svc["departure_day_offset"] * 86400.0 + rev_svc["departure_sec"]
+        sim = RailSimulator(self.net, self.rs, [rev_svc], start_sec=dep - 10.0, horizon_sec=dep + 14400.0, dt_sec=2.0)
+        saw_reversal_stop = False
+        tr = sim.trains[rev_svc["train_number"]]
+        for _ in range(7200):
+            sim.step()
+            if tr.status in ("reversing", "dwelling") and tr.completed_reversals:
+                self.assertEqual(tr.speed_mps, 0.0)
+                saw_reversal_stop = True
+                break
+            if tr.status == "completed":
+                break
+        self.assertTrue(saw_reversal_stop, f"Expected cab-swap stop at reversal for {rev_svc['train_number']}")
+
+    def test_persistent_rake_lifecycle_and_delay_propagation(self) -> None:
+        # Pick a rake that has an ECS pullout + revenue + ECS return chain
+        svc_by_num = {s["train_number"]: s for s in self.tt}
+        chosen_rk = next(
+            r for r in self.rakes
+            if len(r["service_numbers"]) >= 3
+            and any(svc_by_num[tn].get("service_type") == "ecs_pullout" for tn in r["service_numbers"])
+            and any(svc_by_num[tn].get("service_type") == "ecs_return" for tn in r["service_numbers"])
+        )
+        rk_svcs = [svc_by_num[tn] for tn in chosen_rk["service_numbers"]]
+        first_dep = rk_svcs[0]["departure_day_offset"] * 86400.0 + rk_svcs[0]["departure_sec"]
+        sim = RailSimulator(
+            self.net,
+            self.rs,
+            rk_svcs,
+            start_sec=max(0.0, first_dep - 600.0),
+            horizon_sec=48.0 * 3600.0,
+            dt_sec=4.0,
+            rakes=[chosen_rk],
+            chain_rakes=True,
+        )
+        first_tn = rk_svcs[0]["train_number"]
+        second_tn = rk_svcs[1]["train_number"]
+        self.assertEqual(sim.trains[first_tn].status, "stabled")
+        self.assertEqual(sim.trains[second_tn].status, "waiting_inbound")
+        self.assertTrue(sim.trains[first_tn].reserved_blocks)
+
+        # Delay the ECS pullout enough to knock-on delay the first revenue leg
+        second_dep = rk_svcs[1]["departure_day_offset"] * 86400.0 + rk_svcs[1]["departure_sec"]
+        pull_rt = rk_svcs[0]["planned_runtime_sec"]
+        sim.inject_delay(first_tn, (second_dep - first_dep) - pull_rt + 600.0)
+
+        res = sim.run_until_complete()
+        self.assertEqual(res["collisions"], 0)
+        self.assertEqual(res["completed_trains"], len(rk_svcs))
+        self.assertIn(chosen_rk["rake_id"], sim.stabled_rakes_at_end)
+        self.assertGreater(sim.trains[second_tn].actual_departure_sec, second_dep)
 
 
 if __name__ == "__main__":

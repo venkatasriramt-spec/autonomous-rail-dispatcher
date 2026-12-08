@@ -30,9 +30,14 @@ class TrainState:
     priority: int = 3
     stop_edge_sched_dep: Dict[int, float] = field(default_factory=dict)
     stop_edge_stations: Dict[int, str] = field(default_factory=dict)
+    service_type: str = "revenue"  # revenue | ecs_pullout | shunt_to_pocket | shunt_to_platform | ecs_return
+    assigned_rake: str = ""
+    prev_train_id: Optional[str] = None
+    next_train_id: Optional[str] = None
+    reversal_edge_indices: Set[int] = field(default_factory=set)
 
     # Dynamic simulation state
-    status: str = "scheduled"  # scheduled | held | running | dwelling | completed | broken_down
+    status: str = "scheduled"  # scheduled | stabled | turnaround | held | running | dwelling | reversing | broken_down | completed
     edge_idx: int = 0
     dist_along_route_m: float = 0.0
     speed_mps: float = 0.0
@@ -44,6 +49,15 @@ class TrainState:
     delay_sec: float = 0.0
     reserved_blocks: List[str] = field(default_factory=list)
     completed_stops: Set[int] = field(default_factory=set)
+    completed_reversals: Set[int] = field(default_factory=set)
+
+    @property
+    def consist_length_m(self) -> float:
+        return float(self.consist.get("total_length_m", 0.0))
+
+    @property
+    def route_length_m(self) -> float:
+        return self.total_length_m
 
 
 def _service_abs_times(svc: Dict[str, Any]) -> Tuple[float, float]:
@@ -68,6 +82,8 @@ class RailSimulator:
         horizon_sec: float = 86400.0,
         dt_sec: float = 1.0,
         deadlock_timeout_sec: float = 900.0,
+        rakes: Optional[Sequence[Dict[str, Any]]] = None,
+        chain_rakes: Optional[bool] = None,
     ) -> None:
         self.graph = RailGraph(net_dict)
         self.rolling_stock = rolling_stock
@@ -76,8 +92,11 @@ class RailSimulator:
         self.end_sec: float = float(start_sec) + float(horizon_sec)
         self.dt_sec: float = float(dt_sec)
         self.deadlock_timeout_sec: float = float(deadlock_timeout_sec)
+        self.chain_rakes: bool = bool(rakes is not None if chain_rakes is None else chain_rakes)
 
         self.trains: Dict[str, TrainState] = {}
+        self.rakes: Dict[str, List[str]] = {}
+        self.stabled_rakes_at_end: Dict[str, Dict[str, Any]] = {}
         self.collisions: int = 0
         self.deadlocks: int = 0
         self._active_collision_pairs: Set[Tuple[str, str]] = set()
@@ -96,6 +115,12 @@ class RailSimulator:
                 acc += float(self.graph.edges[eid]["length_m"])
                 cum.append(acc)
 
+            rev_indices: Set[int] = set()
+            for idx in range(len(route_edges) - 1):
+                tr_rec = self.graph.transition_map.get((route_edges[idx], route_edges[idx + 1]))
+                if tr_rec and "reversal" in tr_rec.get("type", ""):
+                    rev_indices.add(idx)
+
             dep_abs, arr_abs = _service_abs_times(svc)
             dep_day_base = int(svc.get("departure_day_offset", 0))
             dwells: Dict[int, float] = {}
@@ -113,6 +138,11 @@ class RailSimulator:
                     if "station_id" in st:
                         stop_stations[i_idx] = str(st["station_id"])
 
+            svc_type = str(svc.get("service_type", "revenue"))
+            base_prio = int(consist.get("priority", 3))
+            if svc_type in ("ecs_pullout", "ecs_return", "shunt_to_pocket", "shunt_to_platform"):
+                base_prio = max(base_prio, 4)
+
             self.trains[tid] = TrainState(
                 train_id=tid,
                 service_class=str(svc.get("service_class", consist.get("service_class", "Regional"))),
@@ -125,10 +155,52 @@ class RailSimulator:
                 scheduled_arrival_sec=arr_abs,
                 origin_station=str(svc.get("origin_station", "")),
                 dest_station=str(svc.get("dest_station", "")),
-                priority=int(consist.get("priority", 3)),
+                priority=base_prio,
                 stop_edge_sched_dep=sched_deps,
                 stop_edge_stations=stop_stations,
+                service_type=svc_type,
+                assigned_rake=str(svc.get("assigned_rake", "")),
+                reversal_edge_indices=rev_indices,
             )
+
+        if self.chain_rakes:
+            self._init_rake_chains(rakes)
+
+    def _init_rake_chains(self, rakes: Optional[Sequence[Dict[str, Any]]]) -> None:
+        """Links services belonging to the same physical rake and stages initial rakes in depots/yards."""
+        if rakes is not None:
+            for rk in rakes:
+                rk_id = str(rk["rake_id"])
+                chain = [str(tn) for tn in rk.get("service_numbers", []) if str(tn) in self.trains]
+                chain.sort(key=lambda tn: self.trains[tn].scheduled_departure_sec)
+                if chain:
+                    self.rakes[rk_id] = chain
+        else:
+            grouped: Dict[str, List[str]] = {}
+            for tid, tr in self.trains.items():
+                rk_id = tr.assigned_rake or tid
+                grouped.setdefault(rk_id, []).append(tid)
+            for rk_id, chain in grouped.items():
+                chain.sort(key=lambda tn: self.trains[tn].scheduled_departure_sec)
+                self.rakes[rk_id] = chain
+
+        for rk_id, chain in self.rakes.items():
+            for idx, tid in enumerate(chain):
+                tr = self.trains[tid]
+                tr.assigned_rake = rk_id
+                tr.prev_train_id = chain[idx - 1] if idx > 0 else None
+                tr.next_train_id = chain[idx + 1] if idx + 1 < len(chain) else None
+                if idx > 0:
+                    # Subsequent legs wait until the previous leg physically arrives & transfers occupancy
+                    tr.status = "waiting_inbound"
+
+            first_tr = self.trains[chain[0]]
+            first_bid = self.graph.block_of_edge.get(first_tr.route_edges[0])
+            if first_bid and self.interlocking.reserve_block(first_tr.train_id, first_bid):
+                first_tr.reserved_blocks.append(first_bid)
+                first_tr.status = "stabled"
+            else:
+                first_tr.status = "scheduled"
 
     def hold_train(self, train_id: str, hold_until_sec: float) -> None:
         tr = self.trains.get(train_id)
@@ -137,12 +209,12 @@ class RailSimulator:
 
     def inject_delay(self, train_id: str, delay_sec: float) -> None:
         tr = self.trains.get(train_id)
-        if tr is not None and tr.status == "scheduled":
+        if tr is not None and tr.status in ("scheduled", "stabled", "turnaround"):
             tr.hold_until_sec = max(tr.hold_until_sec, tr.scheduled_departure_sec + float(delay_sec))
 
     def trigger_breakdown(self, train_id: str, duration_sec: float) -> None:
         tr = self.trains.get(train_id)
-        if tr is not None and tr.status in ("running", "dwelling", "held"):
+        if tr is not None and tr.status in ("running", "dwelling", "reversing", "held", "turnaround"):
             tr.breakdown_until_sec = self.time_sec + float(duration_sec)
             tr.status = "broken_down"
             tr.speed_mps = 0.0
@@ -236,6 +308,13 @@ class RailSimulator:
         tr.stop_edge_sched_dep = new_sched_deps
         tr.stop_edge_stations = new_stop_stations
         tr.completed_stops = {idx for idx in tr.completed_stops if idx <= suffix_start}
+        tr.completed_reversals = {idx for idx in tr.completed_reversals if idx <= suffix_start}
+        new_rev: Set[int] = set()
+        for k in range(len(updated_edges) - 1):
+            tr_rec = self.graph.transition_map.get((updated_edges[k], updated_edges[k + 1]))
+            if tr_rec and "reversal" in tr_rec.get("type", ""):
+                new_rev.add(k)
+        tr.reversal_edge_indices = new_rev
         tr.reserved_blocks = kept_blocks
         return True
 
@@ -273,6 +352,105 @@ class RailSimulator:
             idx += 1
         return cleared_until_m
 
+    def _conflict_groups_for_block(self, tr: TrainState, start_edge_idx: int, block_id: str) -> Tuple[str, ...]:
+        """Collects switch/throat conflict groups on entry to and inside `block_id` along `tr.route_edges`."""
+        cgs: List[str] = []
+        seen: Set[str] = set()
+        if start_edge_idx > 0:
+            cg_in = self.graph.transition_conflict_groups.get(
+                (tr.route_edges[start_edge_idx - 1], tr.route_edges[start_edge_idx])
+            )
+            if cg_in and cg_in not in seen:
+                seen.add(cg_in)
+                cgs.append(cg_in)
+        idx = start_edge_idx
+        while idx + 1 < len(tr.route_edges):
+            if self.graph.block_of_edge.get(tr.route_edges[idx]) != block_id:
+                break
+            if self.graph.block_of_edge.get(tr.route_edges[idx + 1]) != block_id:
+                break
+            cg_mid = self.graph.transition_conflict_groups.get((tr.route_edges[idx], tr.route_edges[idx + 1]))
+            if cg_mid and cg_mid not in seen:
+                seen.add(cg_mid)
+                cgs.append(cg_mid)
+            idx += 1
+        return tuple(cgs)
+
+    def _single_track_opposing_occupied(self, tr: TrainState, start_idx: int) -> bool:
+        """Prevents opposing trains from entering the same single-track token section simultaneously."""
+        if start_idx >= len(tr.route_edges):
+            return False
+        bid0 = self.graph.block_of_edge.get(tr.route_edges[start_idx])
+        k0 = start_idx
+        while k0 < len(tr.route_edges) and self.graph.block_of_edge.get(tr.route_edges[k0]) == bid0:
+            ke0 = self.graph.edges.get(tr.route_edges[k0])
+            if (
+                ke0
+                and ke0.get("corridor_id") in self.graph.single_track_corridors
+                and not ke0.get("station_id")
+                and not ke0.get("junction_id")
+                and "_lp" not in tr.route_edges[k0]
+            ):
+                break
+            k0 += 1
+        else:
+            return False
+
+        e0 = tr.route_edges[k0]
+        eo0 = self.graph.edges.get(e0)
+        cid = eo0.get("corridor_id") if eo0 else None
+        my_dir = e0[-3:] if e0.endswith(("_fw", "_bw")) else ""
+        if not cid or not my_dir:
+            return False
+
+        # Only enforce token lock when first entering this single-track span
+        if k0 > 0:
+            pe = tr.route_edges[k0 - 1]
+            peo = self.graph.edges.get(pe)
+            if peo and peo.get("corridor_id") == cid and not peo.get("station_id") and not peo.get("junction_id") and "_lp" not in pe:
+                return False
+
+        span_rids: Set[str] = set()
+        k = k0
+        while k < len(tr.route_edges):
+            ke = tr.route_edges[k]
+            keo = self.graph.edges.get(ke)
+            if (
+                not keo
+                or keo.get("corridor_id") != cid
+                or keo.get("station_id")
+                or keo.get("junction_id")
+                or "_lp" in ke
+            ):
+                break
+            kbid = self.graph.block_of_edge.get(ke)
+            if kbid:
+                kb = self.graph.blocks_by_id.get(kbid)
+                span_rids.add(str(kb.get("resource_id") or kbid) if kb else kbid)
+            k += 1
+
+        for rid in span_rids:
+            owner_id = self.interlocking.resource_owner.get(rid)
+            if not owner_id or owner_id == tr.train_id:
+                continue
+            other_tr = self.trains.get(owner_id)
+            if other_tr is None:
+                return True
+            lo = max(0, other_tr.edge_idx - 3)
+            hi = min(len(other_tr.route_edges), other_tr.edge_idx + 40)
+            other_dir = ""
+            for oe in other_tr.route_edges[lo:hi]:
+                oeo = self.graph.edges.get(oe)
+                if oeo and oeo.get("corridor_id") == cid and "_lp" not in oe and oe.endswith(("_fw", "_bw")):
+                    obid = self.graph.block_of_edge.get(oe)
+                    orid = str(self.graph.blocks_by_id.get(obid, {}).get("resource_id") or obid) if obid else ""
+                    if orid in span_rids:
+                        other_dir = oe[-3:]
+                        break
+            if not other_dir or other_dir != my_dir:
+                return True
+        return False
+
     def _try_reserve_ahead(self, tr: TrainState) -> float:
         """
         Reserves blocks up to safe braking distance + overlap ahead of train.
@@ -285,7 +463,8 @@ class RailSimulator:
         # Ensure current block is reserved
         cur_bid = self.graph.block_of_edge.get(tr.route_edges[tr.edge_idx])
         if cur_bid and cur_bid not in tr.reserved_blocks:
-            if not self.interlocking.reserve_block(tr.train_id, cur_bid):
+            cgs = self._conflict_groups_for_block(tr, tr.edge_idx, cur_bid)
+            if not self.interlocking.reserve_block(tr.train_id, cur_bid, conflict_groups=cgs):
                 return tr.dist_along_route_m
             tr.reserved_blocks.append(cur_bid)
 
@@ -298,10 +477,73 @@ class RailSimulator:
                 if bid not in tr.reserved_blocks:
                     if tr.cum_edge_end_m[idx - 1] >= need_until_m if idx > 0 else False:
                         break
-                    if not self.interlocking.reserve_block(tr.train_id, bid):
+                    # Before entering any single-track token section, verify no opposing train occupies it.
+                    if self._single_track_opposing_occupied(tr, idx):
                         return cleared_until_m
-                    tr.reserved_blocks.append(bid)
-                cleared_until_m = max(cleared_until_m, self._block_end_route_m(tr, idx, bid))
+                    b_obj = self.graph.blocks_by_id.get(bid)
+                    b_edges = b_obj["edge_ids"] if b_obj else (eid,)
+                    last_b_edge = self.graph.edges.get(b_edges[-1])
+                    throat_st_id: Optional[str] = None
+                    if (
+                        last_b_edge
+                        and last_b_edge.get("station_id")
+                        and last_b_edge.get("role") in ("approach", "turnout_lead", "crossover")
+                    ):
+                        throat_st_id = last_b_edge["station_id"]
+                    if throat_st_id is not None:
+                        # Atomic station-throat route reservation (Home->Platform or Starter->Mainline):
+                        # reserve all consecutive throat blocks at `throat_st_id` plus the landing block atomically,
+                        # so trains never enter a bidirectional throat ladder halfway and deadlock nose-to-nose.
+                        chain_blocks: List[Tuple[str, Tuple[str, ...]]] = []
+                        seen_chain: Set[str] = set()
+                        k = idx
+                        entered_throat = False
+                        while k < len(tr.route_edges):
+                            ke = tr.route_edges[k]
+                            ke_obj = self.graph.edges[ke]
+                            kbid = self.graph.block_of_edge.get(ke)
+                            if kbid and kbid not in tr.reserved_blocks and kbid not in seen_chain:
+                                seen_chain.add(kbid)
+                                chain_blocks.append((kbid, self._conflict_groups_for_block(tr, k, kbid)))
+                            in_this_throat = (
+                                ke_obj.get("station_id") == throat_st_id
+                                and ke_obj.get("role") in ("approach", "turnout_lead", "crossover")
+                            )
+                            if in_this_throat:
+                                entered_throat = True
+                            elif entered_throat:
+                                # Landed on target platform/yard/pocket/thru or open mainline block after throat
+                                if self._single_track_opposing_occupied(tr, k):
+                                    return cleared_until_m
+                                break
+                            k += 1
+
+                        reserved_now: List[str] = []
+                        ok = True
+                        for cbid, ccgs in chain_blocks:
+                            if not self.interlocking.reserve_block(tr.train_id, cbid, conflict_groups=ccgs):
+                                ok = False
+                                break
+                            reserved_now.append(cbid)
+                        if not ok:
+                            for rbid in reserved_now:
+                                self.interlocking.release_block(tr.train_id, rbid)
+                            return cleared_until_m
+                        tr.reserved_blocks.extend(reserved_now)
+                        idx = min(k, len(tr.route_edges) - 1)
+                        last_bid = self.graph.block_of_edge.get(tr.route_edges[idx])
+                        if last_bid:
+                            cleared_until_m = max(cleared_until_m, self._block_end_route_m(tr, idx, last_bid))
+                        else:
+                            cleared_until_m = max(cleared_until_m, tr.cum_edge_end_m[idx])
+                    else:
+                        cgs = self._conflict_groups_for_block(tr, idx, bid)
+                        if not self.interlocking.reserve_block(tr.train_id, bid, conflict_groups=cgs):
+                            return cleared_until_m
+                        tr.reserved_blocks.append(bid)
+                        cleared_until_m = max(cleared_until_m, self._block_end_route_m(tr, idx, bid))
+                else:
+                    cleared_until_m = max(cleared_until_m, self._block_end_route_m(tr, idx, bid))
             else:
                 cleared_until_m = max(cleared_until_m, tr.cum_edge_end_m[idx])
             if cleared_until_m >= need_until_m:
@@ -383,17 +625,36 @@ class RailSimulator:
         return target_v
 
     def _detect_collisions(self, active_list: Sequence[TrainState]) -> None:
-        """Detects physical spatial overlaps on shared track segments across active trains."""
+        """Detects physical spatial overlaps on shared track segments across active and stabled trains."""
         canon_spans: Dict[Tuple[str, str], List[Tuple[str, float, float]]] = {}
         current_pairs: Set[Tuple[str, str]] = set()
+
+        def _record_span(owner_key: str, eid: str, local_lo: float, local_hi: float) -> None:
+            e = self.graph.edges[eid]
+            e_len = float(e["length_m"])
+            rev_eid = e.get("reverse_edge_id") or eid
+            canon = (eid, rev_eid) if eid <= rev_eid else (rev_eid, eid)
+            if eid != canon[0]:
+                canon_lo = e_len - local_hi
+                canon_hi = e_len - local_lo
+            else:
+                canon_lo, canon_hi = local_lo, local_hi
+            bucket = canon_spans.setdefault(canon, [])
+            for other_id, o_lo, o_hi in bucket:
+                if other_id != owner_key and min(canon_hi, o_hi) - max(canon_lo, o_lo) > 0.5:
+                    pair = (owner_key, other_id) if owner_key < other_id else (other_id, owner_key)
+                    current_pairs.add(pair)
+            bucket.append((owner_key, canon_lo, canon_hi))
 
         for tr in active_list:
             # Skip trains waiting off-track to enter their origin block
             if tr.actual_departure_sec is None and not tr.reserved_blocks:
                 continue
+            consist_len = float(tr.consist["total_length_m"])
             head_m = tr.dist_along_route_m
-            tail_m = max(0.0, head_m - float(tr.consist["total_length_m"]))
+            tail_m = max(0.0, head_m - consist_len)
             start_idx = bisect_left(tr.cum_edge_end_m, tail_m + 1e-6)
+            owner_key = tr.assigned_rake if (self.chain_rakes and tr.assigned_rake) else tr.train_id
             for idx in range(min(start_idx, tr.edge_idx), min(len(tr.route_edges), tr.edge_idx + 1)):
                 eid = tr.route_edges[idx]
                 e = self.graph.edges[eid]
@@ -407,56 +668,92 @@ class RailSimulator:
 
                 local_lo = max(0.0, tail_m - e_start)
                 local_hi = min(e_len, head_m - e_start)
-                if head_m == 0.0 and idx == 0:
-                    local_lo, local_hi = 0.0, min(e_len, 1.0)
+                if idx == 0 and head_m < consist_len and tr.reserved_blocks:
+                    local_lo, local_hi = 0.0, min(e_len, max(head_m, min(e_len, consist_len)))
                 elif local_hi <= local_lo + 0.1:
                     continue
+                _record_span(owner_key, eid, local_lo, local_hi)
 
-                rev_eid = e.get("reverse_edge_id") or eid
-                canon = (eid, rev_eid) if eid <= rev_eid else (rev_eid, eid)
-                if eid != canon[0]:
-                    # Map reversed-edge interval into canonical edge coordinates
-                    canon_lo = e_len - local_hi
-                    canon_hi = e_len - local_lo
-                else:
-                    canon_lo, canon_hi = local_lo, local_hi
-
-                bucket = canon_spans.setdefault(canon, [])
-                for other_id, o_lo, o_hi in bucket:
-                    if other_id != tr.train_id and min(canon_hi, o_hi) - max(canon_lo, o_lo) > 0.5:
-                        pair = (tr.train_id, other_id) if tr.train_id < other_id else (other_id, tr.train_id)
-                        current_pairs.add(pair)
-                bucket.append((tr.train_id, canon_lo, canon_hi))
+        for rk_id, st_info in self.stabled_rakes_at_end.items():
+            eid = st_info["edge_id"]
+            e_len = float(self.graph.edges[eid]["length_m"])
+            _record_span(rk_id, eid, 0.0, min(e_len, float(st_info["length_m"])))
 
         new_collisions = current_pairs - self._active_collision_pairs
         if new_collisions:
             self.collisions += len(new_collisions)
         self._active_collision_pairs = current_pairs
 
+    def _handoff_to_next_leg(self, tr: TrainState) -> None:
+        """Transfers physical track occupancy from a completed leg to its next chained leg or final stabling."""
+        dest_eid = tr.route_edges[-1]
+        dest_bid = self.graph.block_of_edge.get(dest_eid)
+        self.interlocking.release_all_for_train(tr.train_id)
+        tr.reserved_blocks.clear()
+
+        if tr.next_train_id and tr.next_train_id in self.trains:
+            nxt = self.trains[tr.next_train_id]
+            nxt_bid = self.graph.block_of_edge.get(nxt.route_edges[0])
+            if nxt_bid and self.interlocking.reserve_block(nxt.train_id, nxt_bid):
+                nxt.reserved_blocks.append(nxt_bid)
+            if tr.service_type in ("ecs_pullout", "shunt_to_platform"):
+                turn_wait = float(nxt.consist.get("pre_departure_prep_sec", 120.0))
+            elif tr.service_type == "revenue" and nxt.service_type in ("shunt_to_pocket", "ecs_return"):
+                turn_wait = float(tr.consist.get("post_arrival_clear_sec", 120.0))
+            else:
+                turn_wait = float(nxt.consist.get("min_turnaround_sec", 300.0))
+            nxt.hold_until_sec = max(nxt.hold_until_sec, self.time_sec + turn_wait)
+            nxt.status = "turnaround"
+        elif self.chain_rakes and tr.assigned_rake:
+            # Keep final stabling track physically occupied in depot/yard after cycle ends
+            stabled_owner = f"rake_stabled:{tr.assigned_rake}"
+            if dest_bid:
+                self.interlocking.reserve_block(stabled_owner, dest_bid)
+            self.stabled_rakes_at_end[tr.assigned_rake] = {
+                "edge_id": dest_eid,
+                "block_id": dest_bid,
+                "length_m": tr.consist_length_m,
+                "station_id": tr.dest_station,
+                "servicing_until_sec": self.time_sec + float(tr.consist.get("servicing_sec", 1800.0)),
+            }
+
     def step(self, dt: Optional[float] = None) -> None:
         step_dt = self.dt_sec if dt is None else float(dt)
         self.time_sec += step_dt
 
-        # Collect only non-completed trains that are already active or ready to depart
-        due_trains = [
-            tr for tr in self.trains.values()
-            if tr.status != "completed"
-            and (tr.status != "scheduled" or self.time_sec >= max(tr.scheduled_departure_sec, tr.hold_until_sec))
-        ]
+        on_track_resting: List[TrainState] = []
+        due_trains: List[TrainState] = []
+        for tr in self.trains.values():
+            if tr.status in ("completed", "waiting_inbound"):
+                continue
+            if tr.status in ("stabled", "turnaround"):
+                if self.time_sec >= max(tr.scheduled_departure_sec, tr.hold_until_sec):
+                    due_trains.append(tr)
+                else:
+                    on_track_resting.append(tr)
+                continue
+            if tr.status == "scheduled":
+                if self.time_sec >= max(tr.scheduled_departure_sec, tr.hold_until_sec):
+                    due_trains.append(tr)
+                continue
+            due_trains.append(tr)
+
         due_trains.sort(key=lambda x: (x.priority, x.scheduled_departure_sec, x.train_id))
 
         active_trains = len(due_trains)
         any_progress = False
-        post_active: List[TrainState] = []
+        post_active: List[TrainState] = list(on_track_resting)
 
         for tr in due_trains:
-            if tr.status == "scheduled":
+            if tr.status in ("scheduled", "stabled", "turnaround"):
                 first_bid = self.graph.block_of_edge.get(tr.route_edges[0])
-                if first_bid and not self.interlocking.reserve_block(tr.train_id, first_bid):
-                    tr.status = "held"
-                    post_active.append(tr)
-                    continue
-                if first_bid:
+                if first_bid and first_bid not in tr.reserved_blocks:
+                    cgs0 = self._conflict_groups_for_block(tr, 0, first_bid)
+                    if not self.interlocking.reserve_block(tr.train_id, first_bid, conflict_groups=cgs0):
+                        if tr.status == "scheduled":
+                            tr.status = "held"
+                        post_active.append(tr)
+                        continue
                     tr.reserved_blocks.append(first_bid)
                 tr.status = "running"
                 tr.actual_departure_sec = self.time_sec
@@ -475,7 +772,8 @@ class RailSimulator:
                     continue
                 first_bid = self.graph.block_of_edge.get(tr.route_edges[tr.edge_idx])
                 if first_bid and first_bid not in tr.reserved_blocks:
-                    if not self.interlocking.reserve_block(tr.train_id, first_bid):
+                    cgs_h = self._conflict_groups_for_block(tr, tr.edge_idx, first_bid)
+                    if not self.interlocking.reserve_block(tr.train_id, first_bid, conflict_groups=cgs_h):
                         continue
                     tr.reserved_blocks.append(first_bid)
                 tr.status = "running"
@@ -483,7 +781,7 @@ class RailSimulator:
                     tr.actual_departure_sec = self.time_sec
                 any_progress = True
 
-            if tr.status == "dwelling":
+            if tr.status in ("dwelling", "reversing"):
                 tr.dwell_remaining_sec -= step_dt
                 if tr.dwell_remaining_sec <= 0.0 and self.time_sec >= tr.hold_until_sec:
                     tr.dwell_remaining_sec = 0.0
@@ -500,13 +798,19 @@ class RailSimulator:
 
             cur_edge = self.graph.edges[tr.route_edges[tr.edge_idx]]
             c_vmax = float(tr.consist["max_speed_mps"])
+            if tr.service_type in ("shunt_to_pocket", "shunt_to_platform"):
+                c_vmax = min(c_vmax, float(tr.consist.get("shunt_speed_mps", 11.11)))
             edge_vmax = min(c_vmax, float(cur_edge["max_speed_mps"]))
 
-            # Look for upcoming stop edge or end of movement authority
+            # Look for upcoming stop edge, reversal boundary, or end of movement authority
             next_stop_m = tr.total_length_m
             for s_idx in sorted(tr.stop_edge_dwells.keys()):
                 if s_idx >= tr.edge_idx and s_idx not in tr.completed_stops:
                     next_stop_m = min(next_stop_m, tr.cum_edge_end_m[s_idx])
+                    break
+            for r_idx in sorted(tr.reversal_edge_indices):
+                if r_idx >= tr.edge_idx and r_idx not in tr.completed_reversals:
+                    next_stop_m = min(next_stop_m, tr.cum_edge_end_m[r_idx])
                     break
             target_limit_m = min(cleared_until_m, next_stop_m)
             rem_dist = max(0.0, target_limit_m - tr.dist_along_route_m)
@@ -551,16 +855,26 @@ class RailSimulator:
             tr.edge_idx = self._edge_index_for_dist(tr, tr.dist_along_route_m)
             self._release_cleared_blocks(tr)
 
-            # Check scheduled intermediate station stop (hold at least min dwell or until scheduled departure)
-            if tr.edge_idx in tr.stop_edge_dwells and tr.edge_idx not in tr.completed_stops:
-                if tr.dist_along_route_m >= tr.cum_edge_end_m[tr.edge_idx] - 2.0:
+            # Check scheduled intermediate station stop or cab-swap reversal boundary
+            hit_stop = tr.edge_idx in tr.stop_edge_dwells and tr.edge_idx not in tr.completed_stops
+            hit_rev = tr.edge_idx in tr.reversal_edge_indices and tr.edge_idx not in tr.completed_reversals
+            if (hit_stop or hit_rev) and tr.dist_along_route_m >= tr.cum_edge_end_m[tr.edge_idx] - 2.0:
+                tr.speed_mps = 0.0
+                dwell_req = 0.0
+                if hit_stop:
                     tr.completed_stops.add(tr.edge_idx)
-                    tr.speed_mps = 0.0
-                    tr.status = "dwelling"
                     min_dwell = tr.stop_edge_dwells[tr.edge_idx]
                     sched_dep = tr.stop_edge_sched_dep.get(tr.edge_idx, self.time_sec + min_dwell)
-                    tr.dwell_remaining_sec = max(min_dwell, sched_dep - self.time_sec)
-                    continue
+                    dwell_req = max(dwell_req, min_dwell, sched_dep - self.time_sec)
+                    tr.status = "dwelling"
+                if hit_rev:
+                    tr.completed_reversals.add(tr.edge_idx)
+                    cab_rev = float(tr.consist.get("cab_reversal_sec", 90.0))
+                    dwell_req = max(dwell_req, cab_rev)
+                    if not hit_stop:
+                        tr.status = "reversing"
+                tr.dwell_remaining_sec = dwell_req
+                continue
 
             # Check arrival at final destination
             if tr.dist_along_route_m >= tr.total_length_m - 1.0:
@@ -568,10 +882,9 @@ class RailSimulator:
                 tr.speed_mps = 0.0
                 tr.actual_arrival_sec = self.time_sec
                 tr.delay_sec = max(0.0, self.time_sec - tr.scheduled_arrival_sec)
-                self.interlocking.release_all_for_train(tr.train_id)
-                tr.reserved_blocks.clear()
+                self._handoff_to_next_leg(tr)
 
-        if len(post_active) > 1:
+        if len(post_active) > 1 or (post_active and self.stabled_rakes_at_end):
             self._detect_collisions(post_active)
 
         if any_progress or active_trains == 0:
@@ -594,27 +907,32 @@ class RailSimulator:
 
     def summary(self) -> Dict[str, Any]:
         done = [t for t in self.trains.values() if t.status == "completed"]
-        delays = [t.delay_sec for t in done]
+        rev_done = [t for t in done if t.service_type == "revenue"]
+        delays = [t.delay_sec for t in (rev_done if rev_done else done)]
         on_time = sum(1 for d in delays if d <= 180.0)
         return {
             "time_sec": round(self.time_sec, 1),
             "total_trains": len(self.trains),
             "completed_trains": len(done),
-            "active_trains": sum(1 for t in self.trains.values() if t.status not in ("scheduled", "completed")),
-            "scheduled_remaining": sum(1 for t in self.trains.values() if t.status == "scheduled"),
+            "revenue_completed": len(rev_done),
+            "active_trains": sum(1 for t in self.trains.values() if t.status not in ("scheduled", "waiting_inbound", "completed")),
+            "scheduled_remaining": sum(1 for t in self.trains.values() if t.status in ("scheduled", "waiting_inbound")),
+            "stabled_rakes": len(self.stabled_rakes_at_end) + sum(1 for t in self.trains.values() if t.status == "stabled"),
             "collisions": self.collisions,
             "deadlocks": self.deadlocks,
             "mean_delay_sec": round(sum(delays) / len(delays), 2) if delays else 0.0,
-            "on_time_pct": round((on_time / len(done)) * 100.0, 2) if done else 100.0,
+            "on_time_pct": round((on_time / len(delays)) * 100.0, 2) if delays else 100.0,
         }
 
     def telemetry_snapshot(self) -> List[Dict[str, Any]]:
         out = []
         for tr in self.trains.values():
-            if tr.status in ("scheduled", "completed"):
+            if tr.status in ("scheduled", "waiting_inbound", "completed"):
                 continue
             out.append({
                 "train_id": tr.train_id,
+                "assigned_rake": tr.assigned_rake,
+                "service_type": tr.service_type,
                 "service_class": tr.service_class,
                 "status": tr.status,
                 "edge_id": tr.route_edges[tr.edge_idx],
@@ -622,5 +940,19 @@ class RailSimulator:
                 "dist_m": round(tr.dist_along_route_m, 1),
                 "origin": tr.origin_station,
                 "destination": tr.dest_station,
+            })
+        for rk_id, st_info in self.stabled_rakes_at_end.items():
+            status_lbl = "servicing" if self.time_sec < st_info["servicing_until_sec"] else "stabled"
+            out.append({
+                "train_id": rk_id,
+                "assigned_rake": rk_id,
+                "service_type": "stabling",
+                "service_class": "Stabled",
+                "status": status_lbl,
+                "edge_id": st_info["edge_id"],
+                "speed_mps": 0.0,
+                "dist_m": 0.0,
+                "origin": st_info["station_id"],
+                "destination": st_info["station_id"],
             })
         return out
