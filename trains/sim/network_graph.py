@@ -125,6 +125,7 @@ class RailGraph:
         edge_penalties: Optional[Dict[str, float]] = None,
         allow_pocket_transit: bool = False,
         max_cost: Optional[float] = None,
+        allow_shunt_reversals: bool = False,
     ) -> Optional[List[str]]:
         """Finds minimum-travel-time edge sequence from any edge in `start_edges` to `goal_edges`."""
         if not start_edges or not goal_edges:
@@ -162,6 +163,8 @@ class RailGraph:
                     continue
                 tr_type = tr.get("type", "")
                 if "reversal" in tr_type:
+                    if tr_type == "shunt_reversal" and not allow_shunt_reversals:
+                        continue
                     st_id = self.edges[u].get("station_id")
                     if st_id not in rev_stns:
                         continue
@@ -176,18 +179,30 @@ class RailGraph:
                     if tr_type == "switch_diverging":
                         step_cost += 6.0
                     if ve.get("nominal_direction") is False:
-                        if ve.get("role") in ("fast", "slow", "mainline"):
+                        if allow_shunt_reversals and ve.get("station_id") in rev_stns:
+                            pass  # Intra-station shunting moves operate bi-directionally under shunt aspect
+                        elif ve.get("role") in ("fast", "slow", "mainline"):
                             step_cost += 2500.0
                         else:
                             step_cost += 500.0
-                    if not allow_yard_transit:
+                    if ve.get("role") == "yard":
                         st_id = ve.get("station_id")
-                        if ve.get("role") == "yard" or (
-                            st_id and self.stations_by_id.get(st_id, {}).get("tier") == "freight_yard" and st_id not in rev_stns
-                        ):
+                        if not allow_yard_transit:
                             continue
-                    if not allow_pocket_transit and ve.get("role") == "pocket" and v not in goal_edges:
-                        continue
+                        if v not in goal_edges:
+                            if allow_shunt_reversals and st_id in rev_stns:
+                                continue
+                            if st_id in rev_stns:
+                                step_cost += 4000.0
+                            elif "_yard_1_" not in v:
+                                step_cost += 800.0
+                    elif not allow_yard_transit:
+                        st_id = ve.get("station_id")
+                        if st_id and self.stations_by_id.get(st_id, {}).get("tier") == "freight_yard" and st_id not in rev_stns:
+                            continue
+                    if ve.get("role") == "pocket" and v not in goal_edges:
+                        if not allow_pocket_transit or allow_shunt_reversals:
+                            continue
                     if not prefer_thru and ve.get("role") == "thru":
                         step_cost += 40.0
                     elif prefer_thru and ve.get("role") == "platform" and ve.get("station_id") not in rev_stns:
@@ -223,6 +238,7 @@ class RailGraph:
         edge_penalties: Optional[Dict[str, float]] = None,
         max_leg_cost: Optional[float] = None,
         extra_reversal_stations: Optional[Set[str]] = None,
+        allow_shunt_reversals: bool = False,
     ) -> Optional[RoutePlan]:
         """
         Finds a complete physically compatible multi-stop route across `stop_station_ids`.
@@ -280,6 +296,7 @@ class RailGraph:
                 edge_penalties=edge_penalties,
                 allow_pocket_transit=allow_pocket_endpoints,
                 max_cost=max_leg_cost,
+                allow_shunt_reversals=allow_shunt_reversals,
             )
             if not leg:
                 return None

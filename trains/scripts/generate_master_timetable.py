@@ -177,6 +177,7 @@ def _route_for_line(
     max_leg_cost: Optional[float] = None,
     extra_reversal_stations: Optional[set[str]] = None,
     prefer_thru_override: Optional[bool] = None,
+    allow_shunt_reversals: bool = False,
 ) -> Optional[RoutePlan]:
     if not all(s in graph.stations_by_id for s in stops):
         return None
@@ -197,6 +198,7 @@ def _route_for_line(
         edge_penalties=edge_penalties,
         max_leg_cost=max_leg_cost,
         extra_reversal_stations=extra_reversal_stations,
+        allow_shunt_reversals=allow_shunt_reversals,
     )
 
 
@@ -227,11 +229,16 @@ def _canon_yard_edges(graph: RailGraph, stn_id: str, consist: Dict[str, Any]) ->
     return out
 
 
-def _canon_pocket_edges(graph: RailGraph, stn_id: str, consist: Dict[str, Any]) -> List[str]:
-    """Returns one canonical edge per compatible physical pocket/yard siding at `stn_id`."""
+def _canon_pocket_edges(
+    graph: RailGraph,
+    stn_id: str,
+    consist: Dict[str, Any],
+    include_yards: bool = True,
+) -> List[str]:
+    """Returns one canonical edge per compatible physical pocket (and optionally yard) siding at `stn_id`."""
     seen_res: set[str] = set()
     out: List[str] = []
-    for eid in graph.station_candidate_edges(stn_id, consist, allow_platform=False, allow_yard=True, allow_pocket=True):
+    for eid in graph.station_candidate_edges(stn_id, consist, allow_platform=False, allow_yard=include_yards, allow_pocket=True):
         rid = _edge_resource_id(graph, eid)
         if rid not in seen_res:
             seen_res.add(rid)
@@ -788,13 +795,13 @@ def generate_master_timetable(
             prev_rid = _edge_resource_id(graph, prev_dest_edge)
             gap = dep_abs - prev_arr_abs
 
-            # Option A: Pocket/yard layover shunt if gap is large AND local <= 3000m shunts fit in gap
+            # Option A: Dedicated pocket layover shunt if gap is large (keeps yard tracks clear for overnight stabling)
             if (
                 gap >= min_turnaround + 900.0
                 and consist.get("service_class") != "Freight"
                 and graph.stations_by_id[orig].get("tier") != "freight_yard"
             ):
-                pocket_cands = _canon_pocket_edges(graph, orig, consist)
+                pocket_cands = _canon_pocket_edges(graph, orig, consist, include_yards=False)
                 if pocket_cands:
                     r_alt = base_route if not penalties else _route_for_line(
                         graph, rolling_stock, stops, dwells, consist_id,
@@ -815,14 +822,16 @@ def generate_master_timetable(
                                 allow_yard_endpoints=True, allow_pocket_endpoints=True,
                                 start_edge_override=_same_physical_edge_pair(graph, prev_dest_edge),
                                 goal_edge_override=_same_physical_edge_pair(graph, pe),
-                                max_leg_cost=360.0,
+                                max_leg_cost=1200.0,
+                                allow_shunt_reversals=True,
                             )
                             s2_r = _route_for_line(
                                 graph, rolling_stock, [orig, orig], [0.0, 0.0], consist_id,
                                 allow_yard_endpoints=True, allow_pocket_endpoints=True,
                                 start_edge_override=_same_physical_edge_pair(graph, pe),
                                 goal_edge_override=_same_physical_edge_pair(graph, cur_orig_e),
-                                max_leg_cost=360.0,
+                                max_leg_cost=1200.0,
+                                allow_shunt_reversals=True,
                             ) if (s1_r is not None and len(s1_r.edge_ids) >= 2) else None
                             if (
                                 s1_r is not None and s2_r is not None
@@ -875,7 +884,8 @@ def generate_master_timetable(
                     allow_yard_endpoints=True,
                     start_edge_override=_same_physical_edge_pair(graph, prev_dest_edge),
                     goal_edge_override=_same_physical_edge_pair(graph, cur_orig_e),
-                    max_leg_cost=360.0,
+                    max_leg_cost=1200.0,
+                    allow_shunt_reversals=True,
                 )
                 if sh_r is not None and sh_r.total_length_m <= 3000.0:
                     sh_dep = prev_arr_abs + post_clear + 30.0
@@ -1017,6 +1027,7 @@ def generate_master_timetable(
             edge_penalties=ecs_penalties or None,
             max_leg_cost=max_cost,
             extra_reversal_stations=hub_rev_stns,
+            allow_shunt_reversals=(src_stn == dst_stn),
         )
         # If direct path detours around a directional chord/Kreuz interchange, try via Capital Kreuz hubs
         if (best_r is None or best_r.min_runtime_sec > 3000.0) and (

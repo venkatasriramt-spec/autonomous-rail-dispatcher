@@ -29,8 +29,8 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ├── trains/                       # Fleet Management, Multi-Day Timetable & 1D Physics / Interlocking Engine
 │   ├── data/                     # Authoritative v2 railway data specifications
 │   │   ├── rolling_stock_types.json # 12 physical train consist definitions
-│   │   ├── timetable.json           # 571 scheduled services covering all 149/149 stations
-│   │   ├── rakes_roster.json        # 103 physical rakes and multi-day turnaround cycles
+│   │   ├── timetable.json           # 1,060 scheduled services (571 revenue + ECS + pocket shunts) covering all 149/149 stations
+│   │   ├── rakes_roster.json        # 122 physical rakes with dedicated stabling sidings and closed depot cycles
 │   │   └── trains.db                # Normalized SQLite relational database
 │   ├── sim/                      # Pure-Python 1D physics, routing & interlocking engine
 │   │   ├── physics.py               # Power/tractive-effort acceleration, Davis drag, grade gravity, braking
@@ -119,14 +119,14 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ### A. Tracks Infrastructure Subsystem (`tracks/`)
 - **Curated 5-Region Custom-Physics Network:** Builds a deterministic 149-station, 106-corridor, 29-flying-wye national railway graph across a 5-tier hierarchy (14 megacities, 27 regional cities, 52 towns, 49 commuter/S-Bahn halts, 7 freight yards) spanning `capital_metro`, `west_industrial`, `north_maritime`, `alpine_highlands`, and `south_east_delta` — with continuous 4-track quad mainlines, a 16-station orbital Ringbahn with 4 *Kreuz* interchanges, S-Bahn *Stammstrecken*, a Freight Outer Bypass (*Güteraußenring* / GAR), single-track mountain passing loops (*Ausweichstellen*), zero-shot regional slicing (`slices/`), and procedural episode perturbations.
 - **Physical Engineering Realism:** Models Straight+Circular-Arc and $C^2$ quintic clothoid turnouts, 300 km/h ETCS Level 2 high-speed corridors, grade-separated central hub levels (`Capital_Central_EW` at $z=12\text{ m}$ and `Capital_Central_NS` at $z=24\text{ m}$), 15kV AC / 25kV AC / dual-voltage border catenary (`East_Lakes_Capital`) / unelectrified diesel spurs, universal paired crossovers, graduated signal blocks (`KS_4ASPECT`, `HL_3ASPECT`, `ETCS_L2`, `SHUNT`), and 17 True *Kopfbahnhöfe* terminals with 124 physical buffer stop nodes.
-- **Scale & Interlocking:** Outputs **10,007 nodes**, **22,448 directed edges** (`2,488` switches, `8,743` signals, `20,536` block sections, and `26,178` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
+- **Scale & Interlocking:** Outputs **10,409 nodes**, **23,654 directed edges** (`2,890` switches, `8,743` signals, `21,742` block sections, and `28,453` legal transitions) in `tracks/network_data/rail_network.json`, alongside `network_geometry.json` and preset zero-shot split files under `tracks/network_data/slices/`.
 - *For detailed track documentation, see [tracks/README.md](tracks/README.md).*
 
 ### B. Fleet, Multi-Day Timetabling & Physics Engine (`trains/`)
 - **Rolling Stock Fleet:** 12 physically parameterized consist definitions (`high_speed_emu_300`, `high_speed_intl_25kv`, `high_speed_emu_single`, `nightjet_sleeper`, `regional_emu_120`, `sbahn_emu_100`, `regional_dmu_120`, `electric_trunk_freight`, `heavy_freight_cargo`, `intermodal_container_freight`, `gar_heavy_ore_freight`, `local_pickup_freight`).
-- **Master Timetable (*Taktfahrplan* + Multi-Day):** 571 scheduled services serving all **149/149 stations** across 5 regions, including NightJet cross-midnight sleeper cycles (`NJ101`/`NJ201`), nocturnal Owl S-Bahn, Ringbahn CW/CCW (`S41`/`S42`), 25 kV border expresses, and GAR/industrial freight.
-- **Chronological Physical Rakes:** 103 physical trainsets tracked end-to-end with verified non-overlapping turnarounds, zero station teleports, and 1–3 day rotation cycles.
-- **Pure-Python 1D Physics & Interlocking (`trains/sim/`):** Headless 60-hour `RailSimulator` verification completes **571/571 runs** with **0 collisions** and **0 deadlocks**.
+- **Master Timetable (*Taktfahrplan* + Multi-Day):** 1,060 scheduled services (571 revenue + 240 ECS pullouts/returns + 249 pocket/platform shunts) serving all **149/149 stations** across 5 regions, including NightJet cross-midnight sleeper cycles (`NJ101`/`NJ201`), nocturnal Owl S-Bahn, Ringbahn CW/CCW (`S41`/`S42`), 25 kV border expresses, and GAR/industrial freight.
+- **Chronological Physical Rakes:** 122 physical trainsets tracked end-to-end across closed depot/yard stabling cycles (`stabling_edge_id`) with verified non-overlapping turnarounds, edge-level route continuity, and 1–3 day rotation cycles.
+- **Pure-Python 1D Physics & Interlocking (`trains/sim/`):** Headless 60-hour persistent-rake `RailSimulator` verification completes **1,060/1060 runs** with **0 collisions** and **0 deadlocks**.
 - *For detailed trains documentation, see [trains/README.md](trains/README.md).*
 
 ### C. Autonomous Dispatcher AI Subsystem (`dispatcher/`)
@@ -217,7 +217,7 @@ python trains/scripts/export_to_db.py
 python trains/scripts/validate_timetable.py
 python -m unittest trains/scripts/test_trains.py -v
 ```
-*Generates 571 services and 103 physical rakes covering all 149/149 stations (`trains/data/timetable.json`, `trains/data/rakes_roster.json`, `trains/data/trains.db`) and verifies 0 collisions and 0 deadlocks in headless 1D physics simulation.*
+*Generates 1,060 services (revenue, ECS deadheads, and pocket/platform shunts) and 122 physical rakes covering all 149/149 stations (`trains/data/timetable.json`, `trains/data/rakes_roster.json`, `trains/data/trains.db`) and verifies 0 collisions and 0 deadlocks in headless 60-hour persistent-rake physics simulation.*
 
 ---
 

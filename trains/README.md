@@ -12,9 +12,9 @@ trains/
 ├── README.md
 ├── requirements.txt                  # Pure Python 3.10+ stdlib (no external SUMO/TraCI dependencies)
 ├── data/
-│   ├── rolling_stock_types.json      # 12 physically parameterized consists (ICE, NightJet, S-Bahn, Regional, Freight)
-│   ├── timetable.json                # Generated 571-service 24h Taktfahrplan + cross-midnight multi-day schedule
-│   ├── rakes_roster.json             # 103 physical trainsets (chronological single-day & multi-day cycles)
+│   ├── rolling_stock_types.json      # 12 physically parameterized consists + prep/clear/reversal/shunt/servicing specs
+│   ├── timetable.json                # Generated 1,060-service schedule (571 revenue + ECS pullouts/returns + pocket shunts)
+│   ├── rakes_roster.json             # 122 physical trainsets with dedicated stabling_edge_id & closed depot cycles
 │   └── trains.db                     # Normalized SQLite export of fleet, rakes, services, days, and stops
 ├── sim/
 │   ├── __init__.py
@@ -39,11 +39,12 @@ trains/
 
 2. **1D Longitudinal Physics & Block Interlocking (`sim/physics.py`, `sim/interlocking.py`, `sim/simulator.py`)**
    - Power- and tractive-effort-limited acceleration, Davis resistance ($A + Bv + Cv^2$), grade gravity, and neutral-section pantograph coasting (with low-speed recovery creep `< 3 m/s`).
-   - Safe braking-distance lookahead reserves blocks, shared bidirectional single-track `resource_id`s, and `conflict_group`s ahead of each train, releasing blocks only after the train's tail clears them.
+   - Safe braking-distance lookahead reserves blocks, shared bidirectional single-track `resource_id`s, opposing single-track corridor token sections, atomic station throats, and per-switch `conflict_group`s, releasing blocks only after the train's tail clears them.
+   - Full physical rake lifecycle (`chain_rakes=True`): initial overnight stabling (`stabled`), `ecs_pullout`, pre-departure prep, revenue runs, intermediate `cab_reversal_sec` cab-swaps, layover `shunt_to_pocket` / `shunt_to_platform` movements, `ecs_return`, post-arrival servicing, and propagated cascade delays across chained legs.
    - Multi-day time handling (`departure_day_offset`, `arrival_day_offset`) and live dispatcher interventions (`hold_train`, `inject_delay`, `trigger_breakdown`, `reroute_train`).
 
 3. **24h *Taktfahrplan*, Overnight Passenger & Multi-Day Runs (`scripts/generate_master_timetable.py`)**
-   - Generates a national clockface timetable across all **149/149 stations** in 5 regions (**571 services**, **103 physical rakes**: High-Speed ICE, 25 kV Border Express, Regional RE/RB/DMU, Capital + Regional S-Bahn, Ringbahn CW/CCW `S41`/`S42`, Heavy & Feeder Freight).
+   - Generates a national clockface timetable across all **149/149 stations** in 5 regions (**1,060 services** = 571 revenue + 240 `ecs_pullout`/`ecs_return` + 249 `shunt_to_pocket`/`shunt_to_platform`, across **122 physical rakes**: High-Speed ICE, 25 kV Border Express, Regional RE/RB/DMU, Capital + Regional S-Bahn, Ringbahn CW/CCW `S41`/`S42`, Heavy & Feeder Freight).
    - Includes **cross-midnight multi-day** runs (`arrival_day_offset = 1`, `cycle_days = 2` rakes) and **nocturnal passenger services** (`NJ101`/`NJ201` `NightExpress` sleepers and `S_OWL` night S-Bahn alongside daytime/nocturnal freight).
    - Provides `generate_episode_timetable(...)` to spawn conflict-rich episodes directly on held-out `tracks/network_data/slices/*.json` graphs.
 

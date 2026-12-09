@@ -391,7 +391,7 @@ class MicroNetworkBuilder:
             dot = max(-1.0, min(1.0, (v1x * v2x + v1y * v2y) / (m1 * m2)))
             ang = math.degrees(math.acos(dot))
 
-        is_reversal = ttype in ("buffer_reversal", "platform_reversal", "pocket_reversal", "portal_reversal")
+        is_reversal = ttype in ("buffer_reversal", "platform_reversal", "pocket_reversal", "portal_reversal", "shunt_reversal")
         if not is_reversal:
             assert ang <= 20.0, f"Excessive turn angle {ang:.1f} deg at {node_id}: {from_edge} -> {to_edge}"
 
@@ -925,6 +925,7 @@ class MicroNetworkBuilder:
             app_fw, app_bw = inner_edges[lat]
             self._add_transition(inner_nodes[lat], app_fw, efw, "through")
             self._add_transition(inner_nodes[lat], ebw, app_bw, "through")
+            self._add_transition(inner_nodes[lat], ebw, efw, "shunt_reversal", max_speed_mps=0.0)
             self._register_signal(
                 f"{inner_nodes[lat]}_home", inner_nodes[lat], app_fw, efw,
                 stn.region_id, "home_entry", approach_prof.signal_system
@@ -966,8 +967,10 @@ class MicroNetworkBuilder:
             appL_fw, appL_bw = inner_edges[l_pos]
             self._add_transition(inner_nodes[l_neg], appR_fw, r1[0], "through")
             self._add_transition(inner_nodes[l_neg], r1[1], appR_bw, "through")
+            self._add_transition(inner_nodes[l_neg], r1[1], r1[0], "shunt_reversal", max_speed_mps=0.0)
             self._add_transition(inner_nodes[l_pos], appL_fw, l1[0], "through")
             self._add_transition(inner_nodes[l_pos], l1[1], appL_bw, "through")
+            self._add_transition(inner_nodes[l_pos], l1[1], l1[0], "shunt_reversal", max_speed_mps=0.0)
             self._register_signal(f"{inner_nodes[l_neg]}_home", inner_nodes[l_neg], appR_fw, r1[0], stn.region_id, "home_entry", approach_prof.signal_system)
             self._register_signal(f"{inner_nodes[l_pos]}_home", inner_nodes[l_pos], appL_fw, l1[0], stn.region_id, "home_entry", approach_prof.signal_system)
 
@@ -1073,6 +1076,7 @@ class MicroNetworkBuilder:
                 app_fw, app_bw = inner_edges[lat_k]
                 self._add_transition(inner_nodes[lat_k], app_fw, first_e[0], "through")
                 self._add_transition(inner_nodes[lat_k], first_e[1], app_bw, "through")
+                self._add_transition(inner_nodes[lat_k], first_e[1], first_e[0], "shunt_reversal", max_speed_mps=0.0)
                 self._register_signal(f"{inner_nodes[lat_k]}_home", inner_nodes[lat_k], app_fw, first_e[0], stn.region_id, "home_entry", approach_prof.signal_system)
 
             # Transitions & switch registrations at Bank 1
