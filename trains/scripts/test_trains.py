@@ -21,6 +21,10 @@ if SCRIPT_DIR not in sys.path:
 
 from export_to_db import convert_to_sqlite  # noqa: E402
 from generate_master_timetable import generate_episode_timetable  # noqa: E402
+from tracks.scripts.rail_engine.perturbations import (  # noqa: E402
+    PerturbationConfig,
+    apply_procedural_perturbations,
+)
 from trains.sim.interlocking import InterlockingController  # noqa: E402
 from trains.sim.network_graph import RailGraph  # noqa: E402
 from trains.sim.physics import (  # noqa: E402
@@ -430,6 +434,123 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
         self.assertEqual(res["completed_trains"], len(rk_svcs))
         self.assertIn(chosen_rk["rake_id"], sim.stabled_rakes_at_end)
         self.assertGreater(sim.trains[second_tn].actual_departure_sec, second_dep)
+
+    def test_forced_single_track_outage_prevents_head_on_deadlock(self) -> None:
+        pnet, rep = apply_procedural_perturbations(self.net, PerturbationConfig(seed=42))
+        self.assertIn("Alpine_Descent_s3", rep.forced_single_track_spans)
+        # Route opposing trains between Flüelen_See and Schwyz_Tal across the forced single-track span Alpine_Descent_s3
+        consist = self.rs["regional_emu_120"]
+        pg = RailGraph(pnet)
+        r_bw = pg.find_route(["Flüelen_See", "Schwyz_Tal"], consist, prefer_thru=False)
+        r_fw = pg.find_route(["Schwyz_Tal", "Flüelen_See"], consist, prefer_thru=False)
+        self.assertIsNotNone(r_bw)
+        self.assertIsNotNone(r_fw)
+        assert r_bw is not None and r_fw is not None
+        self.assertIn("Alpine_Descent_s3_TL_b0_bw", pg.single_track_edge_span)
+        self.assertIn("Alpine_Descent_s3_TL_b0_fw", pg.single_track_edge_span)
+        base_svc = {
+            "service_class": "Regional",
+            "rolling_stock_type": "regional_emu_120",
+            "departure_day_offset": 0,
+            "departure_sec": 3600.0,
+            "arrival_day_offset": 0,
+            "arrival_sec": 4500.0,
+            "stops": [],
+        }
+        s1 = dict(base_svc, train_number="FST-BW", route_edges=r_bw.edge_ids)
+        s2 = dict(base_svc, train_number="FST-FW", route_edges=r_fw.edge_ids)
+        sim = RailSimulator(pnet, self.rs, [s1, s2], start_sec=3600.0, horizon_sec=3600.0, dt_sec=2.0)
+        res = sim.run_until_complete()
+        self.assertEqual(res["collisions"], 0)
+        self.assertEqual(res["deadlocks"], 0)
+        self.assertEqual(res["completed_trains"], 2)
+
+    def test_reroute_train_updates_chained_next_leg_continuity(self) -> None:
+        svc_by_num = {s["train_number"]: s for s in self.tt}
+        chosen = None
+        for rk in self.rakes:
+            if len(rk["service_numbers"]) < 2:
+                continue
+            leg0 = svc_by_num[rk["service_numbers"][0]]
+            leg1 = svc_by_num[rk["service_numbers"][1]]
+            dest_st = self.graph.edges[leg0["route_edges"][-1]].get("station_id")
+            if not dest_st:
+                continue
+            consist0 = self.rs[leg0["rolling_stock_type"]]
+            alts = [
+                e for e in self.graph.station_candidate_edges(dest_st, consist0, allow_platform=True)
+                if e != leg0["route_edges"][-1]
+            ]
+            for alt in alts:
+                alt_route = self.graph.find_leg_route([leg0["route_edges"][0]], {alt}, consist0)
+                if alt_route and alt_route[-1] != leg0["route_edges"][-1]:
+                    chosen = (rk, leg0, leg1, alt_route)
+                    break
+            if chosen:
+                break
+        self.assertIsNotNone(chosen)
+        rk, leg0, leg1, alt_route = chosen
+        dep0 = leg0["departure_day_offset"] * 86400.0 + leg0["departure_sec"]
+        sim = RailSimulator(
+            self.net,
+            self.rs,
+            [leg0, leg1],
+            start_sec=max(0.0, dep0 - 600.0),
+            horizon_sec=12.0 * 3600.0,
+            dt_sec=4.0,
+            rakes=[rk],
+            chain_rakes=True,
+        )
+        while sim.trains[leg0["train_number"]].status in ("stabled", "scheduled") and sim.time_sec < dep0 + 600.0:
+            sim.step()
+        self.assertTrue(sim.reroute_train(leg0["train_number"], alt_route))
+
+        handoff_checked = False
+        for _ in range(5000):
+            sim.step()
+            t0 = sim.trains[leg0["train_number"]]
+            t1 = sim.trains[leg1["train_number"]]
+            if t0.status == "completed" and not handoff_checked:
+                dest_eid = t0.route_edges[-1]
+                start_eid = t1.route_edges[0]
+                dest_bid = self.graph.block_of_edge[dest_eid]
+                start_bid = self.graph.block_of_edge[start_eid]
+                self.assertEqual(t1.status, "turnaround")
+                self.assertEqual(
+                    self.graph.blocks_by_id[dest_bid]["resource_id"],
+                    self.graph.blocks_by_id[start_bid]["resource_id"],
+                )
+                handoff_checked = True
+            if t0.status == "completed" and t1.status == "completed":
+                break
+        self.assertTrue(handoff_checked)
+        self.assertEqual(sim.collisions, 0)
+        self.assertEqual(sim.deadlocks, 0)
+
+    def test_pocket_shunt_rake_cycle(self) -> None:
+        svc_by_num = {s["train_number"]: s for s in self.tt}
+        chosen_rk = next(
+            r for r in self.rakes
+            if any(svc_by_num[tn].get("service_type") == "shunt_to_pocket" for tn in r["service_numbers"])
+            and any(svc_by_num[tn].get("service_type") == "shunt_to_platform" for tn in r["service_numbers"])
+        )
+        rk_svcs = [svc_by_num[tn] for tn in chosen_rk["service_numbers"]]
+        first_dep = rk_svcs[0]["departure_day_offset"] * 86400.0 + rk_svcs[0]["departure_sec"]
+        sim = RailSimulator(
+            self.net,
+            self.rs,
+            rk_svcs,
+            start_sec=max(0.0, first_dep - 600.0),
+            horizon_sec=72.0 * 3600.0,
+            dt_sec=4.0,
+            rakes=[chosen_rk],
+            chain_rakes=True,
+        )
+        res = sim.run_until_complete()
+        self.assertEqual(res["collisions"], 0)
+        self.assertEqual(res["deadlocks"], 0)
+        self.assertEqual(res["completed_trains"], len(rk_svcs))
+        self.assertIn(chosen_rk["rake_id"], sim.stabled_rakes_at_end)
 
 
 if __name__ == "__main__":

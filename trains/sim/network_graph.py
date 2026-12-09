@@ -6,11 +6,16 @@ consist-aware physical compatibility checks and multi-stop Dijkstra pathfinding.
 
 import heapq
 import json
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .physics import compute_minimum_runtime_sec
+
+_TWO_TRACK_SPAN_RE = re.compile(
+    r"^(?P<span>.+?)(?:_x\d+)?_(?P<side>TR|TL|Rpre|Lpre|Rmid|Lmid|Rpost|Lpost)(?:_b\d+)?_(?:fw|bw)$"
+)
 
 
 @dataclass
@@ -40,6 +45,7 @@ class RailGraph:
         self.single_track_corridors: Set[str] = {
             c["id"] for c in self.corridors if int(c.get("num_tracks", 2)) == 1
         }
+        self.single_track_edge_span: Dict[str, str] = self._index_single_track_edges(net_dict)
 
         self.block_of_edge: Dict[str, str] = {}
         for b in self.blocks:
@@ -62,6 +68,48 @@ class RailGraph:
     def from_file(cls, path: str) -> "RailGraph":
         with open(path, "r", encoding="utf-8") as f:
             return cls(json.load(f))
+
+    def _index_single_track_edges(self, net_dict: Dict[str, Any]) -> Dict[str, str]:
+        """Maps active single-track corridor and forced single-track outage edges to token-section IDs."""
+        forced_spans: Set[str] = set(
+            (net_dict.get("perturbation_report") or {}).get("forced_single_track_spans", ())
+        )
+        double_corrs: Set[str] = {
+            c["id"] for c in self.corridors if int(c.get("num_tracks", 2)) == 2
+        }
+        span_active_rails: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+        span_inactive_rails: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
+        span_edges: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+
+        edge_span: Dict[str, str] = {}
+        for eid, e in self.edges.items():
+            cid = e.get("corridor_id")
+            if not cid or e.get("station_id") or e.get("junction_id") or "_lp" in eid:
+                continue
+            if cid in self.single_track_corridors and e.get("active", True):
+                edge_span[eid] = f"corr:{cid}"
+                continue
+            if cid in double_corrs and e.get("role") in ("mainline", "fast", "slow"):
+                m = _TWO_TRACK_SPAN_RE.match(eid)
+                if m:
+                    span_key = m.group("span")
+                    rail = "R" if "R" in m.group("side") else "L"
+                    key = (cid, span_key)
+                    if e.get("active", True):
+                        span_active_rails[key].add(rail)
+                        span_edges[key].append(eid)
+                    else:
+                        span_inactive_rails[key].add(rail)
+
+        for key, eids in span_edges.items():
+            cid, span_key = key
+            if span_key in forced_spans or (
+                len(span_active_rails[key]) == 1 and bool(span_inactive_rails[key])
+            ):
+                token = f"span:{cid}:{span_key}"
+                for eid in eids:
+                    edge_span[eid] = token
+        return edge_span
 
     def is_edge_compatible(self, eid: str, consist: Dict[str, Any]) -> bool:
         e = self.edges.get(eid)
