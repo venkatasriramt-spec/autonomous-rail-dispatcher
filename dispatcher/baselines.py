@@ -183,7 +183,8 @@ class SmartLookaheadBaseline(BaseDispatcherPolicy):
             # 3. Passing loop overtake / meet resolution:
             #    (a) slow train yields to fast train sharing upcoming blocks, OR
             #    (b) train blocked at red/single-track diverts onto passing loop siding
-            if opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
+            cur_role_b = sim.graph.edges.get(tr.route_edges[tr.edge_idx], {}).get("role", "")
+            if cur_role_b not in ("passing_loop", "slow") and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
                 my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
                 should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0)
                 if not should_loop and tr.priority >= 3:

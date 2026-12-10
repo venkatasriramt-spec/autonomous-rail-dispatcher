@@ -18,6 +18,7 @@ from .features import (
     _next_stop_info,
     _upcoming_block_set,
     _upcoming_single_track_tokens,
+    build_pool_context,
     estimate_train_lateness_sec,
     extract_train_observation,
     select_controllable_trains,
@@ -50,10 +51,17 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
         self.max_trains_per_step = max_trains_per_step
         self.deterministic = deterministic
 
-        self.model = EntityAttentionActorCritic().to(self.device)
+        d_model = 128
+        state_dict = None
         if checkpoint_path:
             ckpt = torch.load(checkpoint_path, map_location=self.device, weights_only=True)
-            state_dict = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
+            if isinstance(ckpt, dict) and "model_state_dict" in ckpt:
+                d_model = int(ckpt.get("d_model", 128))
+                state_dict = ckpt["model_state_dict"]
+            else:
+                state_dict = ckpt
+        self.model = EntityAttentionActorCritic(d_model=d_model).to(self.device)
+        if state_dict is not None:
             self.model.load_state_dict(state_dict)
         self.model.eval()
 
@@ -76,10 +84,11 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
             o for o in sim.trains.values()
             if o.status not in ("completed", "waiting_inbound")
         ]
+        pool_ctx = build_pool_context(sim, active_pool)
 
         cands_by_tid = {}
         for i, tr in enumerate(selected):
-            obs_i = extract_train_observation(sim, tr, route_gen, active_pool=active_pool)
+            obs_i = extract_train_observation(sim, tr, route_gen, active_pool=active_pool, pool_ctx=pool_ctx)
             cands_by_tid[tr.train_id] = route_gen.get_candidates(tr)
             ego[0, i] = obs_i["ego"]
             neighbors[0, i] = obs_i["neighbors"]
@@ -171,7 +180,8 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
                         continue
 
             # Guardrail B: Passing-loop overtake when faster higher-priority train catches up
-            if opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
+            cur_role_b = sim.graph.edges.get(tr.route_edges[tr.edge_idx], {}).get("role", "")
+            if cur_role_b not in ("passing_loop", "slow") and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
                 my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
                 should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0)
                 if not should_loop and tr.priority >= 3:

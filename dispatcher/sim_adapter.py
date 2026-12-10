@@ -452,9 +452,12 @@ class CandidateRouteGenerator:
     def __init__(self, sim: DispatchableRailSimulator, lookahead_edges: int = 32) -> None:
         self.sim = sim
         self.lookahead_edges = lookahead_edges
-        self._cache: Dict[Tuple[Any, ...], List[CandidateOption]] = {}
+        self._cache: Dict[Tuple[Any, ...], Tuple[float, List[CandidateOption]]] = {}
         self._route_closed_cache: Dict[Tuple[str, int], Optional[int]] = {}
         self._unroutable_keys: Set[Tuple[str, int]] = set()
+        self._alt_cache: Dict[Tuple[Any, ...], Optional[CandidateOption]] = {}
+        self._loop_cache: Dict[Tuple[str, int, int], CandidateOption] = {}
+        self._detour_cache: Dict[Tuple[Any, ...], Tuple[float, CandidateOption]] = {}
         self._loop_corridors: Set[str] = {
             str(e["corridor_id"])
             for e in sim.graph.edges.values()
@@ -466,11 +469,13 @@ class CandidateRouteGenerator:
             self._cache.clear()
             self._route_closed_cache.clear()
             self._unroutable_keys.clear()
+            self._alt_cache.clear()
+            self._loop_cache.clear()
+            self._detour_cache.clear()
         else:
-            for k in [k for k in self._cache if k[0] == train_id]:
-                del self._cache[k]
-            for k in [k for k in self._route_closed_cache if k[0] == train_id]:
-                del self._route_closed_cache[k]
+            for d in (self._cache, self._route_closed_cache, self._alt_cache, self._loop_cache, self._detour_cache):
+                for k in [k for k in d if k[0] == train_id]:
+                    del d[k]
             for k in [k for k in self._unroutable_keys if k[0] == train_id]:
                 self._unroutable_keys.discard(k)
 
@@ -649,14 +654,41 @@ class CandidateRouteGenerator:
                 return None
         return plan.edge_ids, (not cur_active)
 
+    def _refresh_opt_health(self, tr: TrainState, opt: CandidateOption) -> CandidateOption:
+        if not opt.valid or not opt.new_edges:
+            return opt
+        _, o_cnt, _, _ = self._route_health(tr, opt.new_edges, 0)
+        t_free = opt.target_platform_free
+        if opt.option_type == ROUTE_ALT_PLATFORM and not opt.is_origin_reassignment:
+            tgt_eid = opt.new_edges[-1] if opt.new_edges else None
+            if tgt_eid:
+                bid = self.sim.graph.block_of_edge.get(tgt_eid)
+                if bid:
+                    owner = self.sim.interlocking.block_owner.get(bid) or self.sim.interlocking.current_owner_of_resource(bid)
+                    t_free = (owner is None or owner == tr.train_id)
+        return CandidateOption(
+            option_type=opt.option_type,
+            valid=opt.valid,
+            new_edges=opt.new_edges,
+            is_origin_reassignment=opt.is_origin_reassignment,
+            extra_time_sec=opt.extra_time_sec,
+            conflicts_count=o_cnt,
+            blocked_edges_avoided=opt.blocked_edges_avoided,
+            target_platform_free=t_free,
+            uses_passing_loop=opt.uses_passing_loop,
+            uses_opposite_track=opt.uses_opposite_track,
+            description=opt.description,
+        )
+
     def get_candidates(self, tr: TrainState, force_refresh: bool = False) -> List[CandidateOption]:
         """Returns 4 CandidateOption objects indexed by [KEEP, ALT_PLATFORM, PASSING_LOOP, DETOUR]."""
         closed_ahead, occ_ahead, _, _ = self._route_health(tr, tr.route_edges, tr.edge_idx)
-        occ_bucket = 1 if occ_ahead > 0 else 0
-        time_bucket = int(self.sim.time_sec // 30.0) if occ_bucket else 0
-        cache_key = (tr.train_id, tr.edge_idx, len(tr.route_edges), 1 if closed_ahead > 0 else 0, occ_bucket, time_bucket)
+        cache_key = (tr.train_id, tr.edge_idx, len(tr.route_edges), 1 if closed_ahead > 0 else 0, occ_ahead)
+        now_t = self.sim.time_sec
         if not force_refresh and cache_key in self._cache:
-            return self._cache[cache_key]
+            cached_t, cached_opts = self._cache[cache_key]
+            if occ_ahead == 0 or (now_t - cached_t) < 28.0:
+                return cached_opts
 
         graph = self.sim.graph
         il = self.sim.interlocking
@@ -711,59 +743,73 @@ class CandidateRouteGenerator:
                 CandidateOption(option_type=ROUTE_PASSING_LOOP, valid=False, description="Unroutable"),
                 CandidateOption(option_type=ROUTE_DETOUR, valid=False, description="Unroutable"),
             ]
-            self._cache[cache_key] = opts
+            self._cache[cache_key] = (now_t, opts)
             return opts
 
-        # Option 1: ALT_PLATFORM at next stop or destination (only near stop or if route blocked)
+        # Option 1: ALT_PLATFORM at next stop or destination (only when blocked, approaching busy stop, or at origin)
         alt_plat_opt = CandidateOption(option_type=ROUTE_ALT_PLATFORM, valid=False, description="No alt platform")
         stop_idx, st_id = self._next_stop_anchor(tr)
         dist_to_stop = max(0.0, tr.cum_edge_end_m[stop_idx] - tr.dist_along_route_m)
         suffix_after_stop_clean = (
             last_closed_idx is None or last_closed_idx <= stop_idx
         )
-        near_stop_or_blocked = (not keep_valid) or (dist_to_stop <= 10000.0) or (tr.edge_idx == 0)
+        cur_stop_edge = tr.route_edges[stop_idx]
+        cur_stop_bid = graph.block_of_edge.get(cur_stop_edge)
+        cur_stop_owner = (
+            (il.block_owner.get(cur_stop_bid) or il.current_owner_of_resource(cur_stop_bid))
+            if cur_stop_bid else None
+        )
+        cur_stop_busy = (cur_stop_owner is not None and cur_stop_owner != tr.train_id)
+        near_stop_or_blocked = (not keep_valid) or (dist_to_stop <= 10000.0 and (cur_stop_busy or occ_ahead > 0)) or (tr.edge_idx == 0 and cur_stop_busy)
         if near_stop_or_blocked and st_id and cur_active and stop_idx > tr.edge_idx and suffix_after_stop_clean:
-            cur_stop_edge = tr.route_edges[stop_idx]
-            cur_role = graph.edges[cur_stop_edge].get("role", "platform")
-            if cur_role == "platform":
-                cands = [
-                    eid for eid in graph.station_candidate_edges(st_id, tr.consist, allow_platform=True)
-                    if eid != cur_stop_edge
-                ]
-                free_cands = []
-                busy_cands = []
-                for eid in cands:
-                    bid = graph.block_of_edge.get(eid)
-                    owner = (il.block_owner.get(bid) or il.current_owner_of_resource(bid)) if bid else None
-                    if owner is None or owner == tr.train_id:
-                        free_cands.append(eid)
-                    else:
-                        busy_cands.append(eid)
-                ordered = free_cands[:3] + busy_cands[:1]
-                for target_plat in ordered:
-                    new_suffix = self._build_local_detour(
-                        tr, stop_idx, {target_plat}, penalties={}, prefer_thru=False
-                    )
-                    if new_suffix and len(new_suffix) >= 2:
-                        if stop_idx == len(tr.route_edges) - 1 and self.sim.chain_rakes and tr.next_train_id:
-                            if self.sim._plan_chained_next_leg(tr, tr.route_edges[-1], new_suffix[-1]) is None:
-                                continue
-                        c_new, o_new, _, opp_new = self._route_health(tr, new_suffix, 0)
-                        if c_new == 0:
-                            nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
-                            new_t = self._estimate_travel_time(tr, new_suffix)
-                            alt_plat_opt = CandidateOption(
-                                option_type=ROUTE_ALT_PLATFORM,
-                                valid=True,
-                                new_edges=new_suffix,
-                                extra_time_sec=new_t - nom_t,
-                                conflicts_count=o_new,
-                                blocked_edges_avoided=max(0, (1 if first_closed_idx is not None else 0)),
-                                target_platform_free=(target_plat in free_cands),
-                                uses_opposite_track=opp_new,
-                                description=f"Reassign platform at {st_id} -> {target_plat}",
-                            )
-                            break
+            alt_key = (tr.train_id, tr.edge_idx, len(tr.route_edges), stop_idx, first_closed_idx)
+            cached_alt = self._alt_cache.get(alt_key) if not force_refresh else None
+            if cached_alt is not None and (not cur_stop_busy or cached_alt.target_platform_free or not cached_alt.valid):
+                alt_plat_opt = self._refresh_opt_health(tr, cached_alt)
+                if cur_stop_busy and not alt_plat_opt.target_platform_free and cached_alt.valid:
+                    cached_alt = None
+            if cached_alt is None:
+                cur_role = graph.edges[cur_stop_edge].get("role", "platform")
+                if cur_role == "platform":
+                    cands = [
+                        eid for eid in graph.station_candidate_edges(st_id, tr.consist, allow_platform=True)
+                        if eid != cur_stop_edge
+                    ]
+                    free_cands = []
+                    busy_cands = []
+                    for eid in cands:
+                        bid = graph.block_of_edge.get(eid)
+                        owner = (il.block_owner.get(bid) or il.current_owner_of_resource(bid)) if bid else None
+                        if owner is None or owner == tr.train_id:
+                            free_cands.append(eid)
+                        else:
+                            busy_cands.append(eid)
+                    ordered = free_cands[:3] + busy_cands[:1]
+                    for target_plat in ordered:
+                        new_suffix = self._build_local_detour(
+                            tr, stop_idx, {target_plat}, penalties={}, prefer_thru=False
+                        )
+                        if new_suffix and len(new_suffix) >= 2:
+                            if stop_idx == len(tr.route_edges) - 1 and self.sim.chain_rakes and tr.next_train_id:
+                                if self.sim._plan_chained_next_leg(tr, tr.route_edges[-1], new_suffix[-1]) is None:
+                                    continue
+                            c_new, o_new, _, opp_new = self._route_health(tr, new_suffix, 0)
+                            if c_new == 0:
+                                nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
+                                new_t = self._estimate_travel_time(tr, new_suffix)
+                                alt_plat_opt = CandidateOption(
+                                    option_type=ROUTE_ALT_PLATFORM,
+                                    valid=True,
+                                    new_edges=new_suffix,
+                                    extra_time_sec=new_t - nom_t,
+                                    conflicts_count=o_new,
+                                    blocked_edges_avoided=max(0, (1 if first_closed_idx is not None else 0)),
+                                    target_platform_free=(target_plat in free_cands),
+                                    uses_opposite_track=opp_new,
+                                    description=f"Reassign platform at {st_id} -> {target_plat}",
+                                )
+                                break
+                self._alt_cache[alt_key] = alt_plat_opt
         elif not cur_active and tr.status == "scheduled" and not tr.reserved_blocks:
             res = self._plan_full_remaining_route(
                 tr, penalties={}, prefer_thru=(tr.service_class in ("HighSpeed", "NightExpress")), allow_origin_reassign=True
@@ -782,125 +828,137 @@ class CandidateRouteGenerator:
                     description=f"Reassign closed origin at {tr.origin_station} -> {full_new[0]}",
                 )
 
-        # Option 2: PASSING_LOOP / slow-track diversion (only when corridor actually has passing loops/slow tracks)
+        # Option 2: PASSING_LOOP / slow-track diversion (topology-cached per edge_idx)
         loop_opt = CandidateOption(option_type=ROUTE_PASSING_LOOP, valid=False, description="No passing loop ahead")
-        check_loop = (tr.edge_idx % 6 == 0) or (occ_ahead > 0)
+        cur_role_now = graph.edges.get(cur_edge, {}).get("role", "")
+        check_loop = ((tr.edge_idx % 6 == 0) or (occ_ahead > 0)) and (cur_role_now not in ("passing_loop", "slow"))
         if cur_active and keep_valid and check_loop and tr.edge_idx + 6 < len(tr.route_edges):
-            up_corrs = {
-                str(graph.edges.get(ke, {}).get("corridor_id", ""))
-                for ke in tr.route_edges[tr.edge_idx : tr.edge_idx + 28]
-            }
-            if up_corrs & self._loop_corridors:
-                max_rejoin = min(len(tr.route_edges) - 1, tr.edge_idx + 28)
-                for s_idx in sorted(tr.stop_edge_dwells.keys()):
-                    if tr.edge_idx < s_idx <= max_rejoin and s_idx not in tr.completed_stops:
-                        max_rejoin = s_idx
-                        break
-                if max_rejoin > tr.edge_idx + 4 and graph.is_edge_compatible(tr.route_edges[max_rejoin], tr.consist):
-                    penalties = {}
-                    for k in range(tr.edge_idx + 1, max_rejoin):
-                        ke = tr.route_edges[k]
-                        k_role = graph.edges.get(ke, {}).get("role", "")
-                        if k_role in ("mainline", "fast"):
-                            penalties[ke] = 45.0
-                    if penalties:
-                        loop_suffix = self._build_local_detour(
-                            tr, max_rejoin, {tr.route_edges[max_rejoin]}, penalties=penalties, prefer_thru=False
-                        )
-                        if loop_suffix and loop_suffix != tr.route_edges[tr.edge_idx :]:
-                            _, o_loop, has_lp, opp_lp = self._route_health(tr, loop_suffix, 0)
-                            if has_lp:
-                                nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
-                                new_t = self._estimate_travel_time(tr, loop_suffix)
-                                loop_opt = CandidateOption(
-                                    option_type=ROUTE_PASSING_LOOP,
-                                    valid=True,
-                                    new_edges=loop_suffix,
-                                    extra_time_sec=new_t - nom_t,
-                                    conflicts_count=o_loop,
-                                    uses_passing_loop=True,
-                                    uses_opposite_track=opp_lp,
-                                    description="Divert via passing loop / slow track",
-                                )
+            lkey = (tr.train_id, tr.edge_idx, len(tr.route_edges))
+            if not force_refresh and lkey in self._loop_cache:
+                loop_opt = self._refresh_opt_health(tr, self._loop_cache[lkey])
+            else:
+                up_corrs = {
+                    str(graph.edges.get(ke, {}).get("corridor_id", ""))
+                    for ke in tr.route_edges[tr.edge_idx : tr.edge_idx + 28]
+                }
+                if up_corrs & self._loop_corridors:
+                    max_rejoin = min(len(tr.route_edges) - 1, tr.edge_idx + 28)
+                    for s_idx in sorted(tr.stop_edge_dwells.keys()):
+                        if tr.edge_idx < s_idx <= max_rejoin and s_idx not in tr.completed_stops:
+                            max_rejoin = s_idx
+                            break
+                    if max_rejoin > tr.edge_idx + 4 and graph.is_edge_compatible(tr.route_edges[max_rejoin], tr.consist):
+                        penalties = {}
+                        for k in range(tr.edge_idx + 1, max_rejoin):
+                            ke = tr.route_edges[k]
+                            k_role = graph.edges.get(ke, {}).get("role", "")
+                            if k_role in ("mainline", "fast"):
+                                penalties[ke] = 45.0
+                        if penalties:
+                            loop_suffix = self._build_local_detour(
+                                tr, max_rejoin, {tr.route_edges[max_rejoin]}, penalties=penalties, prefer_thru=False
+                            )
+                            if loop_suffix and loop_suffix != tr.route_edges[tr.edge_idx :]:
+                                _, o_loop, has_lp, opp_lp = self._route_health(tr, loop_suffix, 0)
+                                if has_lp:
+                                    nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
+                                    new_t = self._estimate_travel_time(tr, loop_suffix)
+                                    loop_opt = CandidateOption(
+                                        option_type=ROUTE_PASSING_LOOP,
+                                        valid=True,
+                                        new_edges=loop_suffix,
+                                        extra_time_sec=new_t - nom_t,
+                                        conflicts_count=o_loop,
+                                        uses_passing_loop=True,
+                                        uses_opposite_track=opp_lp,
+                                        description="Divert via passing loop / slow track",
+                                    )
+                self._loop_cache[lkey] = loop_opt
 
         # Option 3: DETOUR around closed edges or heavily congested corridor ahead
         detour_opt = CandidateOption(option_type=ROUTE_DETOUR, valid=False, description="No detour needed/found")
         need_detour = (first_closed_idx is not None) or (occ_ahead >= 2 and tr.edge_idx % 6 == 0)
         if need_detour:
-            penalties = {}
-            for k in range(tr.edge_idx + 1, min(len(tr.route_edges), tr.edge_idx + self.lookahead_edges)):
-                ke = tr.route_edges[k]
-                bid = graph.block_of_edge.get(ke)
-                if bid:
-                    owner = il.block_owner.get(bid) or il.current_owner_of_resource(bid)
-                    if owner is not None and owner != tr.train_id:
-                        penalties[ke] = 3200.0
+            dkey = (tr.train_id, tr.edge_idx, len(tr.route_edges), first_closed_idx)
+            cached_d = self._detour_cache.get(dkey) if not force_refresh else None
+            if cached_d is not None and (first_closed_idx is not None or (now_t - cached_d[0]) < 90.0):
+                detour_opt = self._refresh_opt_health(tr, cached_d[1])
+            else:
+                penalties = {}
+                for k in range(tr.edge_idx + 1, min(len(tr.route_edges), tr.edge_idx + self.lookahead_edges)):
+                    ke = tr.route_edges[k]
+                    bid = graph.block_of_edge.get(ke)
+                    if bid:
+                        owner = il.block_owner.get(bid) or il.current_owner_of_resource(bid)
+                        if owner is not None and owner != tr.train_id:
+                            penalties[ke] = 3200.0
 
-            detour_suffix: Optional[List[str]] = None
-            is_orig_detour = False
+                detour_suffix: Optional[List[str]] = None
+                is_orig_detour = False
 
-            # Fast local detour if all closed edges lie within local rejoin window
-            if cur_active and (last_closed_idx is None or last_closed_idx <= tr.edge_idx + 24):
-                anchor_start = (last_closed_idx + 1) if last_closed_idx is not None else (tr.edge_idx + 2)
-                rejoin_idx = min(len(tr.route_edges) - 1, max(anchor_start + 2, tr.edge_idx + 12))
-                for s_idx in sorted(tr.stop_edge_dwells.keys()):
-                    if tr.edge_idx < s_idx < rejoin_idx and s_idx not in tr.completed_stops:
-                        rejoin_idx = s_idx
-                        break
-                while rejoin_idx < len(tr.route_edges) - 1 and not graph.is_edge_compatible(tr.route_edges[rejoin_idx], tr.consist):
-                    rejoin_idx += 1
-                goal_set: Set[str] = set()
-                if graph.is_edge_compatible(tr.route_edges[rejoin_idx], tr.consist):
-                    goal_set.add(tr.route_edges[rejoin_idx])
-                elif rejoin_idx == stop_idx and st_id:
-                    goal_set.update(graph.station_candidate_edges(st_id, tr.consist, allow_platform=True))
-                if goal_set:
-                    cand_suf = self._build_local_detour(
+                # Fast local detour if all closed edges lie within local rejoin window
+                if cur_active and (last_closed_idx is None or last_closed_idx <= tr.edge_idx + 24):
+                    anchor_start = (last_closed_idx + 1) if last_closed_idx is not None else (tr.edge_idx + 2)
+                    rejoin_idx = min(len(tr.route_edges) - 1, max(anchor_start + 2, tr.edge_idx + 12))
+                    for s_idx in sorted(tr.stop_edge_dwells.keys()):
+                        if tr.edge_idx < s_idx < rejoin_idx and s_idx not in tr.completed_stops:
+                            rejoin_idx = s_idx
+                            break
+                    while rejoin_idx < len(tr.route_edges) - 1 and not graph.is_edge_compatible(tr.route_edges[rejoin_idx], tr.consist):
+                        rejoin_idx += 1
+                    goal_set: Set[str] = set()
+                    if graph.is_edge_compatible(tr.route_edges[rejoin_idx], tr.consist):
+                        goal_set.add(tr.route_edges[rejoin_idx])
+                    elif rejoin_idx == stop_idx and st_id:
+                        goal_set.update(graph.station_candidate_edges(st_id, tr.consist, allow_platform=True))
+                    if goal_set:
+                        cand_suf = self._build_local_detour(
+                            tr,
+                            rejoin_idx,
+                            goal_set,
+                            penalties=penalties,
+                            prefer_thru=(tr.service_class in ("HighSpeed", "NightExpress")),
+                            allow_opp_penalty_override=True,
+                        )
+                        if cand_suf and all(graph.is_edge_compatible(e, tr.consist) for e in cand_suf):
+                            detour_suffix = cand_suf
+
+                # Full multi-stop replan fallback when local rejoin can't clear downstream closures
+                if detour_suffix is None and (first_closed_idx is not None):
+                    res = self._plan_full_remaining_route(
                         tr,
-                        rejoin_idx,
-                        goal_set,
                         penalties=penalties,
                         prefer_thru=(tr.service_class in ("HighSpeed", "NightExpress")),
-                        allow_opp_penalty_override=True,
+                        allow_origin_reassign=True,
                     )
-                    if cand_suf and all(graph.is_edge_compatible(e, tr.consist) for e in cand_suf):
-                        detour_suffix = cand_suf
+                    if res is not None:
+                        detour_suffix, is_orig_detour = res
 
-            # Full multi-stop replan fallback when local rejoin can't clear downstream closures
-            if detour_suffix is None and (first_closed_idx is not None):
-                res = self._plan_full_remaining_route(
-                    tr,
-                    penalties=penalties,
-                    prefer_thru=(tr.service_class in ("HighSpeed", "NightExpress")),
-                    allow_origin_reassign=True,
-                )
-                if res is not None:
-                    detour_suffix, is_orig_detour = res
-
-            if detour_suffix and detour_suffix != tr.route_edges[tr.edge_idx :]:
-                c_det, o_det, lp_det, opp_det = self._route_health(tr, detour_suffix, 0)
-                valid_chain = True
-                if self.sim.chain_rakes and tr.next_train_id and detour_suffix[-1] != tr.route_edges[-1]:
-                    if self.sim._plan_chained_next_leg(tr, tr.route_edges[-1], detour_suffix[-1]) is None:
-                        valid_chain = False
-                if valid_chain and c_det == 0:
-                    nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
-                    new_t = self._estimate_travel_time(tr, detour_suffix)
-                    detour_opt = CandidateOption(
-                        option_type=ROUTE_DETOUR,
-                        valid=True,
-                        new_edges=detour_suffix,
-                        is_origin_reassignment=is_orig_detour,
-                        extra_time_sec=new_t - nom_t,
-                        conflicts_count=o_det,
-                        blocked_edges_avoided=max(closed_ahead, 1 if first_closed_idx is not None else 0),
-                        uses_passing_loop=lp_det,
-                        uses_opposite_track=opp_det,
-                        description="Gleiswechselbetrieb / full bypass detour",
-                    )
+                if detour_suffix and detour_suffix != tr.route_edges[tr.edge_idx :]:
+                    c_det, o_det, lp_det, opp_det = self._route_health(tr, detour_suffix, 0)
+                    valid_chain = True
+                    if self.sim.chain_rakes and tr.next_train_id and detour_suffix[-1] != tr.route_edges[-1]:
+                        if self.sim._plan_chained_next_leg(tr, tr.route_edges[-1], detour_suffix[-1]) is None:
+                            valid_chain = False
+                    if valid_chain and c_det == 0:
+                        nom_t = self._estimate_travel_time(tr, tr.route_edges[tr.edge_idx :])
+                        new_t = self._estimate_travel_time(tr, detour_suffix)
+                        detour_opt = CandidateOption(
+                            option_type=ROUTE_DETOUR,
+                            valid=True,
+                            new_edges=detour_suffix,
+                            is_origin_reassignment=is_orig_detour,
+                            extra_time_sec=new_t - nom_t,
+                            conflicts_count=o_det,
+                            blocked_edges_avoided=max(closed_ahead, 1 if first_closed_idx is not None else 0),
+                            uses_passing_loop=lp_det,
+                            uses_opposite_track=opp_det,
+                            description="Gleiswechselbetrieb / full bypass detour",
+                        )
+                self._detour_cache[dkey] = (now_t, detour_opt)
 
         if not keep_valid and not alt_plat_opt.valid and not detour_opt.valid:
             self._unroutable_keys.add(rkey)
         opts = [keep_opt, alt_plat_opt, loop_opt, detour_opt]
-        self._cache[cache_key] = opts
+        self._cache[cache_key] = (now_t, opts)
         return opts

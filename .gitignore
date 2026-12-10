@@ -106,6 +106,7 @@ dispatcher/logs/PPO_*
 dispatcher/logs/MAPPO_*
 !dispatcher/logs/training_curves.png
 !dispatcher/logs/evaluations/benchmark_comparison.png
+!dispatcher/logs/evaluations/full_timetable_weekly_comparison.png
 dispatcher/models/*.zip
 dispatcher/models/*.pt
 !dispatcher/models/best_model.pt

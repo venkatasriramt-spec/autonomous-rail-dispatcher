@@ -47,9 +47,9 @@ def _build_policy(policy_name: str, model_path: str) -> BaseDispatcherPolicy:
     if policy_name == "smart_lookahead":
         return SmartLookaheadBaseline()
     if policy_name == "ai_entity_ppo":
-        return NeuralDispatcherPolicy(checkpoint_path=model_path, deterministic=True)
+        return NeuralDispatcherPolicy(checkpoint_path=model_path, max_trains_per_step=128, deterministic=True)
     if policy_name == "hybrid_ai":
-        return HybridAIDispatcher(checkpoint_path=model_path, deterministic=True)
+        return HybridAIDispatcher(checkpoint_path=model_path, max_trains_per_step=128, deterministic=True)
     raise ValueError(f"Unknown policy name: {policy_name}")
 
 
@@ -105,6 +105,7 @@ def run_policy_on_spec(
         start_sec=spec.start_sec,
         horizon_sec=spec.horizon_sec,
         dt_sec=spec.dt_sec,
+        deadlock_timeout_sec=spec.deadlock_timeout_sec,
         rakes=spec.rakes,
         chain_rakes=spec.chain_rakes,
     )
@@ -130,12 +131,19 @@ def run_policy_on_spec(
     wall_sec = time.time() - t0
     summ = sim.summary()
     comp_pct = round(100.0 * summ["completed_trains"] / max(1, summ["total_trains"]), 2)
+    total_rev = sum(1 for t in sim.trains.values() if t.service_type == "revenue")
+    rev_comp = summ.get("revenue_completed", summ["completed_trains"])
     return {
         "policy": policy.name,
         "scenario": spec.name,
         "wall_sec": round(wall_sec, 2),
         "total_trains": summ["total_trains"],
         "completed_trains": summ["completed_trains"],
+        "total_revenue": total_rev,
+        "revenue_completed": rev_comp,
+        "revenue_completion_pct": round(100.0 * rev_comp / max(1, total_rev), 2),
+        "total_rakes": len(spec.rakes) if spec.rakes else 0,
+        "stabled_rakes": summ.get("stabled_rakes", 0),
         "completion_pct": comp_pct,
         "collisions": summ["collisions"],
         "deadlocks": summ["deadlocks"],

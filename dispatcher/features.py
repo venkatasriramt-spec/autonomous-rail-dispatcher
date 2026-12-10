@@ -108,11 +108,33 @@ def select_controllable_trains(
     return [x[3] for x in cands[:max_trains]]
 
 
+def build_pool_context(
+    sim: DispatchableRailSimulator,
+    active_pool: Sequence[TrainState],
+) -> Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]]:
+    """Precomputes per-train blocks, single-track tokens, next stop, and XY coordinates once per step."""
+    graph = sim.graph
+    ctx: Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]] = {}
+    for nb in active_pool:
+        if nb.status in ("completed", "waiting_inbound"):
+            continue
+        nb_blocks = set(_upcoming_block_set(sim, nb, horizon_edges=12))
+        nb_tokens = _upcoming_single_track_tokens(sim, nb, horizon_edges=20)
+        _, nb_next_st, _ = _next_stop_info(sim, nb)
+        nb_e = graph.edges.get(nb.route_edges[nb.edge_idx], {})
+        nb_node = graph.nodes.get(nb_e.get("from_node", ""), {})
+        nb_x = float(nb_node.get("x", 0.0))
+        nb_y = float(nb_node.get("y", 0.0))
+        ctx[nb.train_id] = (nb_blocks, nb_tokens, nb_next_st, nb_x, nb_y)
+    return ctx
+
+
 def extract_train_observation(
     sim: DispatchableRailSimulator,
     tr: TrainState,
     route_gen: CandidateRouteGenerator,
     active_pool: Optional[Sequence[TrainState]] = None,
+    pool_ctx: Optional[Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]]] = None,
 ) -> Dict[str, np.ndarray]:
     """
     Extracts structured observation tensors + action masks for a single train `tr`:
@@ -212,13 +234,13 @@ def extract_train_observation(
     pool = active_pool if active_pool is not None else [
         o for o in sim.trains.values() if o.status not in ("completed", "waiting_inbound")
     ]
+    ctx = pool_ctx if pool_ctx is not None else build_pool_context(sim, pool)
     scored_nbs: List[Tuple[float, TrainState, bool, bool, bool, float, float]] = []
     for nb in pool:
         if nb.train_id == tr.train_id or nb.status in ("completed", "waiting_inbound"):
             continue
-        nb_blocks = set(_upcoming_block_set(sim, nb, horizon_edges=12))
+        nb_blocks, nb_tokens, nb_next_st, nb_x, nb_y = ctx[nb.train_id]
         shared_blk = bool(up_block_set & nb_blocks)
-        nb_tokens = _upcoming_single_track_tokens(sim, nb, horizon_edges=20)
         shared_st = False
         opp_dir = 0.0
         for tok, my_d in st_tokens.items():
@@ -228,12 +250,7 @@ def extract_train_observation(
                 if my_d and nb_d:
                     opp_dir = 1.0 if my_d == nb_d else -1.0
                 break
-        _, nb_next_st, _ = _next_stop_info(sim, nb)
         same_stn = bool(next_st_id and nb_next_st == next_st_id)
-
-        nb_e = graph.edges.get(nb.route_edges[nb.edge_idx], {})
-        nb_x = float(graph.nodes.get(nb_e.get("from_node", ""), {}).get("x", 0.0))
-        nb_y = float(graph.nodes.get(nb_e.get("from_node", ""), {}).get("y", 0.0))
         euclid_km = ((my_x - nb_x) ** 2 + (my_y - nb_y) ** 2) ** 0.5 / 1000.0
 
         if not (shared_blk or shared_st or same_stn or euclid_km <= 18.0):
@@ -319,7 +336,7 @@ def extract_train_observation(
     else:
         if (
             (sim.time_sec < tr.hold_until_sec - 1.0)
-            or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 90.0)
+            or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 150.0)
             or (tr.status in ("dwelling", "reversing") and tr.dwell_remaining_sec > 30.0)
             or (not opposing_st_conflict and not faster_behind_conflict)
         ):

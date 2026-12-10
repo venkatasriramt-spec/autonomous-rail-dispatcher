@@ -23,12 +23,16 @@ from .scenarios import EpisodeSpec, ScenarioBank
 from .sim_adapter import (
     HOLD_OPTIONS_SEC,
     NUM_ROUTE_OPTIONS,
+    ROUTE_ALT_PLATFORM,
+    ROUTE_DETOUR,
     ROUTE_KEEP,
+    ROUTE_PASSING_LOOP,
     SPEED_RATIOS,
     CandidateOption,
     CandidateRouteGenerator,
     DispatchableRailSimulator,
 )
+from .features import build_pool_context
 
 PRIORITY_WEIGHTS: Dict[int, float] = {
     1: 3.0,   # HighSpeed
@@ -84,6 +88,7 @@ class RailDispatchEnv:
             start_sec=self.spec.start_sec,
             horizon_sec=self.spec.horizon_sec,
             dt_sec=self.spec.dt_sec,
+            deadlock_timeout_sec=self.spec.deadlock_timeout_sec,
             rakes=self.spec.rakes,
             chain_rakes=self.spec.chain_rakes,
         )
@@ -144,9 +149,12 @@ class RailDispatchEnv:
             o for o in self.sim.trains.values()
             if o.status not in ("completed", "waiting_inbound")
         ]
+        pool_ctx = build_pool_context(self.sim, active_pool)
 
         for i, tr in enumerate(selected):
-            obs_i = extract_train_observation(self.sim, tr, self.route_gen, active_pool=active_pool)
+            obs_i = extract_train_observation(
+                self.sim, tr, self.route_gen, active_pool=active_pool, pool_ctx=pool_ctx
+            )
             self._last_candidates[tr.train_id] = self.route_gen.get_candidates(tr)
             train_mask[i] = True
             ego[i] = obs_i["ego"]
@@ -192,7 +200,11 @@ class RailDispatchEnv:
 
             cands = self._last_candidates.get(tid)
             keep_confs = cands[ROUTE_KEEP].conflicts_count if cands else 0
-            faster_behind = bool(self._last_obs_ego[i, 28] > 0.5) if hasattr(self, "_last_obs_ego") else False
+            has_ego = hasattr(self, "_last_obs_ego")
+            faster_behind = bool(self._last_obs_ego[i, 28] > 0.5) if has_ego else False
+            opposing_st = bool(self._last_obs_ego[i, 29] > 0.5) if has_ego else False
+            occ_ratio = float(self._last_obs_ego[i, 24]) if has_ego else 0.0
+            dist_conf_norm = float(self._last_obs_ego[i, 22]) if has_ego else 1.0
             _, _, stop_eid = _next_stop_info(self.sim, tr_ctrl)
             stop_busy = False
             if stop_eid:
@@ -207,21 +219,33 @@ class RailDispatchEnv:
                     if self.sim.apply_candidate_option(tid, opt):
                         self.route_gen.invalidate(tid)
                         if opt.blocked_edges_avoided > 0:
-                            action_costs[i] += 0.40
+                            action_costs[i] += 0.45
+                        elif r_act == ROUTE_ALT_PLATFORM and stop_busy and opt.target_platform_free:
+                            action_costs[i] += 0.02
+                        elif r_act == ROUTE_PASSING_LOOP and (faster_behind or (keep_confs > 0 and tr_ctrl.speed_mps < 0.5)):
+                            action_costs[i] += 0.02
                         elif keep_confs == 0 and not stop_busy and not faster_behind:
-                            action_costs[i] -= 0.06
+                            action_costs[i] -= 0.12
 
             hold_sec = HOLD_OPTIONS_SEC[h_act] if 0 <= h_act < len(HOLD_OPTIONS_SEC) else 0.0
             if hold_sec > 0.0:
                 if self.sim.apply_hold(tid, hold_sec):
-                    action_costs[i] -= 0.01
+                    if opposing_st or faster_behind:
+                        action_costs[i] -= 0.02
+                    else:
+                        action_costs[i] -= 0.08
 
             ratio = SPEED_RATIOS[s_act] if 0 <= s_act < len(SPEED_RATIOS) else 1.0
             self.sim.set_speed_ratio(tid, ratio)
+            if tr_ctrl.status == "running":
+                if ratio < 0.99 and dist_conf_norm < 0.48 and tr_ctrl.speed_mps > 12.0:
+                    action_costs[i] += 0.01
+                elif ratio < 0.99 and dist_conf_norm > 0.85:
+                    action_costs[i] -= 0.05
             if tr_ctrl.status == "running" and tr_ctrl.speed_mps < 0.2 and self.sim.time_sec >= tr_ctrl.hold_until_sec:
                 # Penalize sitting deadlocked/stalled at a red signal
                 pw_c = PRIORITY_WEIGHTS.get(tr_ctrl.priority, 1.0)
-                action_costs[i] -= 0.08 * pw_c
+                action_costs[i] -= 0.10 * pw_c
 
         # 2. Step physics simulator over decision interval
         wait_before = self.sim.metrics.total_wait_sec
@@ -240,11 +264,11 @@ class RailDispatchEnv:
             pw = PRIORITY_WEIGHTS.get(tr.priority, 1.0)
             r_local = 0.0
 
-            # Distance progress reward (encourages steady movement)
+            # Distance progress reward (encourages steady movement without overpowering conflict resolution)
             d_now = tr.dist_along_route_m
             dd = max(0.0, d_now - self._prev_dist.get(tid, 0.0))
             self._prev_dist[tid] = d_now
-            r_local += 0.00025 * dd
+            r_local += 0.00018 * dd
 
             # Schedule lateness delta penalty
             late_now = max(0.0, estimate_train_lateness_sec(self.sim, tr))
@@ -270,7 +294,7 @@ class RailDispatchEnv:
         n_ctrl = max(1, len(self._controlled_ids))
         shared_term = (
             fleet_completion_rew / n_ctrl
-            - 0.08 * stops_delta / n_ctrl
+            - 0.12 * stops_delta / n_ctrl
             - 0.0015 * wait_delta / n_ctrl
             - 8.0 * deadlocks_delta
         )

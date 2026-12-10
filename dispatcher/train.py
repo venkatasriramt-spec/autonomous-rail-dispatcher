@@ -96,16 +96,16 @@ def _sample_curriculum_spec(
             dt_sec=2.0,
         )
     else:
-        if rng.random() < 0.50:
-            win = rng.choice(["morning_peak", "midday_freight", "evening_peak"])
-            sev = rng.choice(["light", "medium"])
+        if rng.random() < 0.55:
+            win = rng.choice(["morning_peak", "midday_freight", "evening_peak", "night_owl"])
+            sev = rng.choice(["light", "medium", "heavy"])
             return bank.build_master_window_episode(
                 window_name=win,
-                seed=rng.choice([42, 43, 44, 45]),
+                seed=rng.choice([41, 42, 43, 44, 45, 46, 47, 48]),
                 severity=sev,
                 inject_disruptions=True,
                 dt_sec=2.0,
-                max_rakes=32,
+                max_rakes=48,
             )
         sl = rng.choice(train_slices)
         sev = rng.choice(["light", "medium", "heavy"])
@@ -169,7 +169,8 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
                     r_act = ROUTE_ALT_PLATFORM
                     rerouted = True
 
-            if not rerouted and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
+            cur_role_b = sim.graph.edges.get(tr.route_edges[tr.edge_idx], {}).get("role", "")
+            if not rerouted and cur_role_b not in ("passing_loop", "slow") and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
                 my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
                 should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0)
                 if not should_loop and tr.priority >= 3:
@@ -236,6 +237,9 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
 
 
 def _worker_loop(conn: Any, worker_id: int, base_seed: int, max_trains: int) -> None:
+    os.environ["OMP_NUM_THREADS"] = "1"
+    os.environ["MKL_NUM_THREADS"] = "1"
+    torch.set_num_threads(1)
     rng = random.Random(base_seed + worker_id * 101)
     bank = ScenarioBank(preload_full=False)
     stage_box = [0]
@@ -340,7 +344,8 @@ def evaluate_checkpoint(
     val_specs = [
         bank.build_slice_episode("alpine_zero_shot_val", seed=77, severity="medium", num_passenger=18, num_freight=6),
         bank.build_slice_episode("coastal_industrial_split_val", seed=88, severity="heavy", num_passenger=18, num_freight=6),
-        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=18),
+        bank.build_slice_episode("alpine_east_holdout_val", seed=99, severity="medium", num_passenger=18, num_freight=6),
+        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=28),
     ]
     total_done = 0
     total_trains = 0
@@ -382,7 +387,8 @@ def train(args: argparse.Namespace) -> None:
 
     device = torch.device(args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu"))
     if device.type == "cpu":
-        torch.set_num_threads(min(8, max(2, os.cpu_count() or 4)))
+        main_threads = max(2, min(8, (os.cpu_count() or 8) - args.num_workers if (os.cpu_count() or 8) > args.num_workers + 1 else 4))
+        torch.set_num_threads(main_threads)
 
     print(f"[Train] Device={device}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}")
 
@@ -438,18 +444,18 @@ def train(args: argparse.Namespace) -> None:
                 cur_obs = [c.recv()[0] for c in conns]
             print(f"  [BC] Balanced dataset: {len(bc_obs_buf)} multi-train frames")
 
-            # Train 12 epochs on balanced conflict slots, then 4 calibration epochs on unfiltered distribution
+            # Train 10 balanced conflict epochs + 2 gentle calibration epochs (preserve exploration entropy for PPO)
             n_samples = len(bc_obs_buf)
             indices = np.arange(n_samples)
             model.train()
-            for ep in range(16):
+            for ep in range(12):
                 np.random.shuffle(indices)
                 ep_loss = 0.0
                 n_mb = 0
                 r_pos_hit, r_pos_tot = 0, 0
                 h_pos_hit, h_pos_tot = 0, 0
                 s_pos_hit, s_pos_tot = 0, 0
-                calibrating = (ep >= 12)
+                calibrating = (ep >= 10)
                 for start in range(0, n_samples, args.minibatch_size):
                     mb_idx = indices[start : start + args.minibatch_size]
                     obs_t = _stack_obs([bc_obs_buf[j] for j in mb_idx], device)
@@ -508,7 +514,7 @@ def train(args: argparse.Namespace) -> None:
                     f" hold={100.0 * h_pos_hit / max(1, h_pos_tot):.1f}%({h_pos_tot})"
                     f" spd={100.0 * s_pos_hit / max(1, s_pos_tot):.1f}%({s_pos_tot})"
                 )
-                print(f"  [BC Epoch {ep + 1}/16] loss={ep_loss / max(1, n_mb):.4f}{acc_str}")
+                print(f"  [BC Epoch {ep + 1}/12] loss={ep_loss / max(1, n_mb):.4f}{acc_str}")
 
         # --- PPO Training Loop ---
         best_score = -1e9
@@ -516,7 +522,13 @@ def train(args: argparse.Namespace) -> None:
         with open(log_path, "w", encoding="utf-8") as log_f:
             for update in range(1, args.total_updates + 1):
                 frac = update / max(1, args.total_updates)
-                stage = 0 if frac < 0.25 else (1 if frac < 0.65 else 2)
+                # Cosine LR & entropy schedule: explore conflicts early, tighten precision later
+                cos_f = 0.5 * (1.0 + np.cos(np.pi * frac))
+                cur_lr = args.lr * (0.20 + 0.80 * cos_f)
+                cur_ent_coef = args.ent_coef * (0.25 + 0.75 * cos_f)
+                for pg in optimizer.param_groups:
+                    pg["lr"] = float(cur_lr)
+                stage = 0 if frac < 0.20 else (1 if frac < 0.55 else 2)
                 stage = max(args.min_stage, stage)
                 for c in conns:
                     c.send(("set_stage", stage))
@@ -629,7 +641,7 @@ def train(args: argparse.Namespace) -> None:
                         vf_loss = 0.5 * F.mse_loss(new_val[mb_mask], mb_ret[mb_mask])
                         ent_loss = ent[mb_mask].mean()
 
-                        loss = pg_loss + args.vf_coef * vf_loss - args.ent_coef * ent_loss
+                        loss = pg_loss + args.vf_coef * vf_loss - float(cur_ent_coef) * ent_loss
                         optimizer.zero_grad()
                         loss.backward()
                         nn.utils.clip_grad_norm_(model.parameters(), 0.5)
@@ -715,18 +727,19 @@ def train(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    default_workers = min(20, max(4, (os.cpu_count() or 8) - 2))
     parser = argparse.ArgumentParser(description="Train Entity-Attention PPO Rail Dispatcher")
-    parser.add_argument("--num-workers", type=int, default=12)
-    parser.add_argument("--max-trains", type=int, default=36)
-    parser.add_argument("--rollout-steps", type=int, default=128)
-    parser.add_argument("--total-updates", type=int, default=40)
+    parser.add_argument("--num-workers", type=int, default=default_workers)
+    parser.add_argument("--max-trains", type=int, default=48)
+    parser.add_argument("--rollout-steps", type=int, default=160)
+    parser.add_argument("--total-updates", type=int, default=90)
     parser.add_argument("--ppo-epochs", type=int, default=4)
-    parser.add_argument("--minibatch-size", type=int, default=96)
-    parser.add_argument("--bc-steps", type=int, default=720)
-    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--minibatch-size", type=int, default=128)
+    parser.add_argument("--bc-steps", type=int, default=3600)
+    parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--clip-coef", type=float, default=0.2)
     parser.add_argument("--vf-coef", type=float, default=0.5)
-    parser.add_argument("--ent-coef", type=float, default=0.01)
+    parser.add_argument("--ent-coef", type=float, default=0.025)
     parser.add_argument("--d-model", type=int, default=128)
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
