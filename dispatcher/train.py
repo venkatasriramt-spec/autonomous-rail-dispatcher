@@ -1,0 +1,743 @@
+"""
+dispatcher/train.py
+Parallel Multi-Core CPU / CUDA-Ready PPO Training Pipeline with:
+  1. Optional Behavior Cloning (BC) warm-start from SmartLookahead teacher
+  2. Multi-process vectorized RailDispatchEnv rollout workers (spawn context)
+  3. 3-Stage Curriculum across train slices, perturbations, breakdowns, & master windows
+  4. Train-ID-aligned GAE advantage estimation + Invalid-Action-Masked PPO updates
+  5. Periodic validation on held-out seeds/val-slices & best checkpoint saving.
+"""
+
+import argparse
+import json
+import multiprocessing as mp
+import os
+import random
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from .env import RailDispatchEnv
+from .features import (
+    _next_stop_info,
+    _upcoming_block_set,
+    _upcoming_single_track_tokens,
+    estimate_train_lateness_sec,
+)
+from .model import EntityAttentionActorCritic
+from .scenarios import EpisodeSpec, ScenarioBank
+from .sim_adapter import (
+    HOLD_OPTIONS_SEC,
+    ROUTE_ALT_PLATFORM,
+    ROUTE_DETOUR,
+    ROUTE_KEEP,
+    ROUTE_PASSING_LOOP,
+    SPEED_RATIOS,
+    CandidateRouteGenerator,
+    DispatchableRailSimulator,
+)
+
+
+DEFAULT_MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
+DEFAULT_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+
+
+def _sample_curriculum_spec(
+    bank: ScenarioBank,
+    rng: random.Random,
+    stage: int,
+) -> EpisodeSpec:
+    """
+    Curriculum sampler:
+      Stage 0: Regional train slices (`alpine_zero_shot_train`, `coastal_industrial_split_train`)
+               with light/medium perturbations + delays.
+      Stage 1: Heavy perturbations + breakdowns + dense trains across all train slices.
+      Stage 2: Mixed slices + persistent-rake master timetable windows (`morning_peak`, `midday_freight`, `evening_peak`).
+    """
+    train_slices = [
+        "alpine_zero_shot_train",
+        "coastal_industrial_split_train",
+        "alpine_east_holdout_train",
+    ]
+    # Bounded pool of perturbation seeds per slice so cached perturbed graphs stay fast in RAM
+    seed_pool = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112]
+    p_seed = rng.choice(seed_pool)
+
+    if stage == 0:
+        sl = rng.choice(train_slices)
+        sev = rng.choice(["none", "light", "medium"])
+        return bank.build_slice_episode(
+            sl,
+            seed=p_seed,
+            severity=sev,
+            num_passenger=rng.randint(14, 22),
+            num_freight=rng.randint(4, 8),
+            window_hours=2.5,
+            horizon_hours=4.5,
+            inject_disruptions=True,
+            dt_sec=2.0,
+        )
+    elif stage == 1:
+        sl = rng.choice(train_slices)
+        sev = rng.choice(["medium", "heavy"])
+        return bank.build_slice_episode(
+            sl,
+            seed=p_seed,
+            severity=sev,
+            num_passenger=rng.randint(18, 28),
+            num_freight=rng.randint(6, 10),
+            window_hours=2.5,
+            horizon_hours=5.0,
+            inject_disruptions=True,
+            dt_sec=2.0,
+        )
+    else:
+        if rng.random() < 0.50:
+            win = rng.choice(["morning_peak", "midday_freight", "evening_peak"])
+            sev = rng.choice(["light", "medium"])
+            return bank.build_master_window_episode(
+                window_name=win,
+                seed=rng.choice([42, 43, 44, 45]),
+                severity=sev,
+                inject_disruptions=True,
+                dt_sec=2.0,
+                max_rakes=32,
+            )
+        sl = rng.choice(train_slices)
+        sev = rng.choice(["light", "medium", "heavy"])
+        return bank.build_slice_episode(
+            sl,
+            seed=p_seed,
+            severity=sev,
+            num_passenger=rng.randint(18, 28),
+            num_freight=rng.randint(6, 10),
+            window_hours=2.5,
+            horizon_hours=5.0,
+            inject_disruptions=True,
+            dt_sec=2.0,
+        )
+
+
+def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray]) -> np.ndarray:
+    """Computes SmartLookahead teacher actions (N, 3) for the current controlled trains."""
+    assert env.sim is not None and env.route_gen is not None
+    sim = env.sim
+    rg = env.route_gen
+    N = env.max_trains
+    acts = np.zeros((N, 3), dtype=np.int64)  # default KEEP, 0s hold, 100% speed
+
+    active = [
+        tr for tr in sim.trains.values()
+        if tr.status not in ("completed", "waiting_inbound", "broken_down")
+    ]
+    block_claimants: Dict[str, List[Any]] = {}
+    token_claims: Dict[str, List[Tuple[int, float, Any]]] = {}
+    for tr in active:
+        if tr.status in ("scheduled", "stabled", "turnaround") and tr.scheduled_departure_sec - sim.time_sec > 180.0:
+            continue
+        for bid in _upcoming_block_set(sim, tr, horizon_edges=14):
+            block_claimants.setdefault(bid, []).append(tr)
+        for tok in _upcoming_single_track_tokens(sim, tr, horizon_edges=16):
+            late = estimate_train_lateness_sec(sim, tr)
+            token_claims.setdefault(tok, []).append((tr.priority, -late, tr))
+
+    for i, tid in enumerate(env._controlled_ids):
+        tr = sim.trains[tid]
+        if tr.status == "broken_down":
+            continue
+        opts = rg.get_candidates(tr)
+        r_act = ROUTE_KEEP
+        h_act = 0
+        s_act = 0
+
+        if not opts[ROUTE_KEEP].valid:
+            if opts[ROUTE_DETOUR].valid:
+                r_act = ROUTE_DETOUR
+            elif opts[ROUTE_ALT_PLATFORM].valid:
+                r_act = ROUTE_ALT_PLATFORM
+        else:
+            dist_stop, _, stop_eid = _next_stop_info(sim, tr)
+            rerouted = False
+            if stop_eid and (dist_stop < 10000.0 or tr.speed_mps < 0.5):
+                sbid = sim.graph.block_of_edge.get(stop_eid)
+                sowner = (sim.interlocking.block_owner.get(sbid) or sim.interlocking.current_owner_of_resource(sbid)) if sbid else None
+                if sowner is not None and sowner != tr.train_id and opts[ROUTE_ALT_PLATFORM].valid and opts[ROUTE_ALT_PLATFORM].target_platform_free:
+                    r_act = ROUTE_ALT_PLATFORM
+                    rerouted = True
+
+            if not rerouted and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
+                my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
+                should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0)
+                if not should_loop and tr.priority >= 3:
+                    for bid in my_blocks:
+                        for other in block_claimants.get(bid, ()):
+                            if (
+                                other.train_id != tr.train_id
+                                and other.priority < tr.priority
+                                and float(other.consist["max_speed_mps"]) > float(tr.consist["max_speed_mps"]) + 5.0
+                            ):
+                                should_loop = True
+                                break
+                        if should_loop:
+                            break
+                if should_loop:
+                    r_act = ROUTE_PASSING_LOOP
+                    if tr.priority >= 3:
+                        h_act = 1  # 30s hold in passing loop
+
+            if r_act == ROUTE_KEEP:
+                cur_tok = sim.graph.single_track_edge_span.get(tr.route_edges[tr.edge_idx])
+                my_tokens = _upcoming_single_track_tokens(sim, tr, horizon_edges=8)
+                held_st = False
+                for tok, my_dir in my_tokens.items():
+                    if tok == cur_tok:
+                        continue
+                    for o_prio, _, other in token_claims.get(tok, []):
+                        if other.train_id == tr.train_id or other.status != "running" or other.speed_mps < 1.0:
+                            continue
+                        o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=10)
+                        if o_tokens.get(tok) != my_dir and o_prio < tr.priority:
+                            h_act = 1  # 45s hold
+                            held_st = True
+                            break
+                    if held_st:
+                        break
+
+                if tr.status == "running" and not held_st:
+                    dist_conflict_m = 5000.0
+                    for k in range(tr.edge_idx + 1, min(len(tr.route_edges), tr.edge_idx + 12)):
+                        bid = sim.graph.block_of_edge.get(tr.route_edges[k])
+                        if bid:
+                            owner = sim.interlocking.block_owner.get(bid) or sim.interlocking.current_owner_of_resource(bid)
+                            if owner is not None and owner != tr.train_id:
+                                e_len = float(sim.graph.edges[tr.route_edges[k]]["length_m"])
+                                dist_conflict_m = max(0.0, (tr.cum_edge_end_m[k] - e_len) - tr.dist_along_route_m)
+                                break
+                    if dist_conflict_m < 1200.0 and tr.speed_mps > 12.0:
+                        s_act = 2  # 0.70
+                    elif dist_conflict_m < 2400.0 and tr.speed_mps > 25.0:
+                        s_act = 1  # 0.85
+
+        if not cur_obs["route_mask"][i, r_act]:
+            r_act = ROUTE_KEEP if cur_obs["route_mask"][i, ROUTE_KEEP] else int(np.argmax(cur_obs["route_mask"][i]))
+        if not cur_obs["hold_mask"][i, h_act]:
+            h_act = 0
+        if not cur_obs["speed_mask"][i, s_act]:
+            s_act = 0
+
+        acts[i, 0] = r_act
+        acts[i, 1] = h_act
+        acts[i, 2] = s_act
+    return acts
+
+
+def _worker_loop(conn: Any, worker_id: int, base_seed: int, max_trains: int) -> None:
+    rng = random.Random(base_seed + worker_id * 101)
+    bank = ScenarioBank(preload_full=False)
+    stage_box = [0]
+
+    def _fn() -> EpisodeSpec:
+        return _sample_curriculum_spec(bank, rng, stage_box[0])
+
+    env = RailDispatchEnv(_fn, max_trains=max_trains, decision_interval_sec=30.0, max_decision_steps=600)
+    obs = env.reset()
+
+    while True:
+        cmd, payload = conn.recv()
+        if cmd == "get_obs":
+            conn.send((obs, list(env._controlled_ids)))
+        elif cmd == "set_stage":
+            stage_box[0] = int(payload)
+            conn.send(True)
+        elif cmd == "teacher_act":
+            conn.send(_compute_teacher_actions(env, obs))
+        elif cmd == "step":
+            next_obs, rew, done, info = env.step(payload)
+            ep_summary = info.get("summary") if done else None
+            c_ids = info.get("controlled_ids", [])
+            if done:
+                next_obs = env.reset()
+            obs = next_obs
+            next_c_ids = list(env._controlled_ids)
+            conn.send((next_obs, rew, done, c_ids, next_c_ids, ep_summary))
+        elif cmd == "close":
+            conn.close()
+            break
+
+
+def _stack_obs(obs_list: List[Dict[str, np.ndarray]], device: torch.device) -> Dict[str, torch.Tensor]:
+    keys = obs_list[0].keys()
+    return {
+        k: torch.from_numpy(np.stack([o[k] for o in obs_list], axis=0)).to(device)
+        for k in keys
+    }
+
+
+def compute_train_id_gae(
+    rewards: np.ndarray,           # (T, W, N)
+    values: np.ndarray,            # (T, W, N)
+    dones: np.ndarray,             # (T, W)
+    train_masks: np.ndarray,       # (T, W, N)
+    c_ids_seq: List[List[List[str]]],       # [T][W][<=N]
+    next_c_ids_last: List[List[str]],       # [W][<=N]
+    last_values: np.ndarray,       # (W, N)
+    gamma: float = 0.99,
+    gae_lambda: float = 0.95,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Computes exact Generalized Advantage Estimation (GAE) per (worker, train_id),
+    matching each train's value across time even as its slot index shifts!
+    """
+    T, W, N = rewards.shape
+    advantages = np.zeros_like(rewards, dtype=np.float32)
+
+    for w in range(W):
+        gae_by_tid: Dict[str, float] = {}
+        next_val_by_tid: Dict[str, float] = {}
+        for j, tid in enumerate(next_c_ids_last[w]):
+            next_val_by_tid[tid] = float(last_values[w, j])
+
+        for t in range(T - 1, -1, -1):
+            if dones[t, w]:
+                gae_by_tid.clear()
+                cur_next_vals: Dict[str, float] = {}
+            else:
+                cur_next_vals = next_val_by_tid
+
+            new_next_vals: Dict[str, float] = {}
+            tids_t = c_ids_seq[t][w]
+            for i, tid in enumerate(tids_t):
+                if not train_masks[t, w, i]:
+                    continue
+                nv = cur_next_vals.get(tid, 0.0)
+                delta = rewards[t, w, i] + gamma * nv - values[t, w, i]
+                prev_gae = gae_by_tid.get(tid, 0.0) if not dones[t, w] else 0.0
+                adv = delta + gamma * gae_lambda * prev_gae
+                advantages[t, w, i] = adv
+                gae_by_tid[tid] = adv
+                new_next_vals[tid] = float(values[t, w, i])
+
+            # If episode ended at step t, next step (t-1 looking forward) sees episode boundary handled above;
+            # otherwise propagate values from step t as next_vals for step t-1.
+            next_val_by_tid = new_next_vals
+
+    returns = advantages + values
+    return advantages, returns
+
+
+def evaluate_checkpoint(
+    model: EntityAttentionActorCritic,
+    device: torch.device,
+    bank: ScenarioBank,
+    max_trains: int = 48,
+) -> Dict[str, Any]:
+    """Evaluates current model deterministically on a held-out validation suite."""
+    model.eval()
+    val_specs = [
+        bank.build_slice_episode("alpine_zero_shot_val", seed=77, severity="medium", num_passenger=18, num_freight=6),
+        bank.build_slice_episode("coastal_industrial_split_val", seed=88, severity="heavy", num_passenger=18, num_freight=6),
+        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=18),
+    ]
+    total_done = 0
+    total_trains = 0
+    total_deadlocks = 0
+    delays: List[float] = []
+    on_time_vals: List[float] = []
+
+    for spec in val_specs:
+        env = RailDispatchEnv(lambda s=spec: s, max_trains=max_trains, decision_interval_sec=30.0, max_decision_steps=700)
+        obs = env.reset(spec=spec)
+        done = False
+        while not done:
+            obs_t = {k: torch.from_numpy(v[None, ...]).to(device) for k, v in obs.items()}
+            with torch.no_grad():
+                acts = model.act_deterministic(obs_t)[0].cpu().numpy()
+            obs, _, done, info = env.step(acts)
+        summ = info["summary"]
+        total_done += summ["completed_trains"]
+        total_trains += summ["total_trains"]
+        total_deadlocks += summ["deadlocks"]
+        delays.append(summ["mean_delay_sec"])
+        on_time_vals.append(summ["on_time_pct"])
+
+    model.train()
+    return {
+        "val_completion_pct": round(100.0 * total_done / max(1, total_trains), 2),
+        "val_deadlocks": total_deadlocks,
+        "val_mean_delay_sec": round(float(np.mean(delays)), 2),
+        "val_on_time_pct": round(float(np.mean(on_time_vals)), 2),
+    }
+
+
+def train(args: argparse.Namespace) -> None:
+    os.makedirs(args.model_dir, exist_ok=True)
+    os.makedirs(args.log_dir, exist_ok=True)
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    random.seed(args.seed)
+
+    device = torch.device(args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    if device.type == "cpu":
+        torch.set_num_threads(min(8, max(2, os.cpu_count() or 4)))
+
+    print(f"[Train] Device={device}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}")
+
+    model = EntityAttentionActorCritic(d_model=args.d_model).to(device)
+    if args.resume and os.path.exists(args.resume):
+        ckpt = torch.load(args.resume, map_location=device, weights_only=True)
+        sd = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
+        model.load_state_dict(sd)
+        print(f"[Train] Resumed weights from {args.resume}")
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
+
+    ctx = mp.get_context("spawn")
+    conns = []
+    procs = []
+    for wid in range(args.num_workers):
+        parent_c, child_c = ctx.Pipe()
+        p = ctx.Process(target=_worker_loop, args=(child_c, wid, args.seed, args.max_trains), daemon=True)
+        p.start()
+        child_c.close()
+        conns.append(parent_c)
+        procs.append(p)
+
+    val_bank = ScenarioBank(preload_full=False)
+    t_start = time.time()
+
+    try:
+        # --- Optional Behavior Cloning Warm-Start ---
+        if args.bc_steps > 0:
+            print(f"[BC] Collecting {args.bc_steps} expert rollout steps across {args.num_workers} workers...")
+            for c in conns:
+                c.send(("set_stage", 2))
+            for c in conns:
+                c.recv()
+            bc_obs_buf: List[Dict[str, np.ndarray]] = []
+            bc_act_buf: List[np.ndarray] = []
+
+            for c in conns:
+                c.send(("get_obs", None))
+            cur_obs = [c.recv()[0] for c in conns]
+
+            n_bc_iters = max(1, args.bc_steps // args.num_workers)
+            for _ in range(n_bc_iters):
+                for c in conns:
+                    c.send(("teacher_act", None))
+                t_acts = [c.recv() for c in conns]
+                for w in range(args.num_workers):
+                    tm = cur_obs[w]["train_mask"]
+                    has_active_decision = bool(tm.any() and (t_acts[w][tm] != 0).any())
+                    if has_active_decision or (random.random() < 0.25):
+                        bc_obs_buf.append(cur_obs[w])
+                        bc_act_buf.append(t_acts[w])
+                    conns[w].send(("step", t_acts[w]))
+                cur_obs = [c.recv()[0] for c in conns]
+            print(f"  [BC] Balanced dataset: {len(bc_obs_buf)} multi-train frames")
+
+            # Train 12 epochs on balanced conflict slots, then 4 calibration epochs on unfiltered distribution
+            n_samples = len(bc_obs_buf)
+            indices = np.arange(n_samples)
+            model.train()
+            for ep in range(16):
+                np.random.shuffle(indices)
+                ep_loss = 0.0
+                n_mb = 0
+                r_pos_hit, r_pos_tot = 0, 0
+                h_pos_hit, h_pos_tot = 0, 0
+                s_pos_hit, s_pos_tot = 0, 0
+                calibrating = (ep >= 12)
+                for start in range(0, n_samples, args.minibatch_size):
+                    mb_idx = indices[start : start + args.minibatch_size]
+                    obs_t = _stack_obs([bc_obs_buf[j] for j in mb_idx], device)
+                    act_t = torch.from_numpy(np.stack([bc_act_buf[j] for j in mb_idx], axis=0)).to(device)
+                    r_log, h_log, s_log, _ = model(obs_t)
+                    tm = obs_t["train_mask"]
+                    if not tm.any():
+                        continue
+                    r_all = act_t[..., 0][tm]
+                    h_all = act_t[..., 1][tm]
+                    s_all = act_t[..., 2][tm]
+                    if calibrating:
+                        keep_slot = torch.ones_like(r_all, dtype=torch.bool)
+                    else:
+                        keep_slot = (r_all > 0) | (h_all > 0) | (s_all > 0) | (torch.rand_like(r_all.float()) < 0.25)
+                    if not keep_slot.any():
+                        continue
+                    r_tgt = r_all[keep_slot]
+                    h_tgt = h_all[keep_slot]
+                    s_tgt = s_all[keep_slot]
+                    r_lg = r_log[tm][keep_slot]
+                    h_lg = h_log[tm][keep_slot]
+                    s_lg = s_log[tm][keep_slot]
+                    if calibrating:
+                        w_r = torch.where((r_tgt == 1) | (r_tgt == 2), 2.5, 1.0)
+                        w_h = torch.where(h_tgt > 0, 2.0, 1.0)
+                        w_s = torch.where(s_tgt > 0, 1.5, 1.0)
+                    else:
+                        w_r = torch.where((r_tgt == 1) | (r_tgt == 2), 4.0, torch.where(r_tgt == 3, 2.0, 1.0))
+                        w_h = torch.where(h_tgt > 0, 2.5, 1.0)
+                        w_s = torch.where(s_tgt > 0, 2.0, 1.0)
+                    loss_r = (F.cross_entropy(r_lg, r_tgt, reduction="none") * w_r).mean()
+                    loss_h = (F.cross_entropy(h_lg, h_tgt, reduction="none") * w_h).mean()
+                    loss_s = (F.cross_entropy(s_lg, s_tgt, reduction="none") * w_s).mean()
+                    loss = loss_r + loss_h + loss_s
+                    optimizer.zero_grad()
+                    loss.backward()
+                    nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+                    optimizer.step()
+                    ep_loss += float(loss.item())
+                    n_mb += 1
+                    vol_mask = (r_tgt == 1) | (r_tgt == 2)
+                    if vol_mask.any():
+                        r_pos_hit += int((r_lg.argmax(dim=-1)[vol_mask] == r_tgt[vol_mask]).sum().item())
+                        r_pos_tot += int(vol_mask.sum().item())
+                    if (h_tgt > 0).any():
+                        hm = h_tgt > 0
+                        h_pos_hit += int((h_lg.argmax(dim=-1)[hm] == h_tgt[hm]).sum().item())
+                        h_pos_tot += int(hm.sum().item())
+                    if (s_tgt > 0).any():
+                        sm = s_tgt > 0
+                        s_pos_hit += int((s_lg.argmax(dim=-1)[sm] == s_tgt[sm]).sum().item())
+                        s_pos_tot += int(sm.sum().item())
+                acc_str = (
+                    f" vol_r={100.0 * r_pos_hit / max(1, r_pos_tot):.1f}%({r_pos_tot})"
+                    f" hold={100.0 * h_pos_hit / max(1, h_pos_tot):.1f}%({h_pos_tot})"
+                    f" spd={100.0 * s_pos_hit / max(1, s_pos_tot):.1f}%({s_pos_tot})"
+                )
+                print(f"  [BC Epoch {ep + 1}/16] loss={ep_loss / max(1, n_mb):.4f}{acc_str}")
+
+        # --- PPO Training Loop ---
+        best_score = -1e9
+        log_path = os.path.join(args.log_dir, "training_metrics.jsonl")
+        with open(log_path, "w", encoding="utf-8") as log_f:
+            for update in range(1, args.total_updates + 1):
+                frac = update / max(1, args.total_updates)
+                stage = 0 if frac < 0.25 else (1 if frac < 0.65 else 2)
+                stage = max(args.min_stage, stage)
+                for c in conns:
+                    c.send(("set_stage", stage))
+                for c in conns:
+                    c.recv()
+
+                # Rollout collection
+                T = args.rollout_steps
+                W = args.num_workers
+                N = args.max_trains
+
+                obs_buf: List[List[Dict[str, np.ndarray]]] = []
+                act_buf = np.zeros((T, W, N, 3), dtype=np.int64)
+                logp_buf = np.zeros((T, W, N), dtype=np.float32)
+                val_buf = np.zeros((T, W, N), dtype=np.float32)
+                rew_buf = np.zeros((T, W, N), dtype=np.float32)
+                done_buf = np.zeros((T, W), dtype=bool)
+                mask_buf = np.zeros((T, W, N), dtype=bool)
+                c_ids_seq: List[List[List[str]]] = []
+                ep_summaries: List[Dict[str, Any]] = []
+
+                t_roll_start = time.time()
+                model.eval()
+                for c in conns:
+                    c.send(("get_obs", None))
+                cur_res = [c.recv() for c in conns]
+                cur_obs = [r[0] for r in cur_res]
+                cur_cids = [r[1] for r in cur_res]
+
+                for t in range(T):
+                    obs_buf.append(cur_obs)
+                    c_ids_seq.append(cur_cids)
+                    obs_t = _stack_obs(cur_obs, device)
+                    with torch.no_grad():
+                        acts_t, logp_t, _, vals_t = model.sample_and_eval(obs_t)
+                    acts_np = acts_t.cpu().numpy()
+                    act_buf[t] = acts_np
+                    logp_buf[t] = logp_t.cpu().numpy()
+                    val_buf[t] = vals_t.cpu().numpy()
+                    mask_buf[t] = np.stack([o["train_mask"] for o in cur_obs], axis=0)
+
+                    for w in range(W):
+                        conns[w].send(("step", acts_np[w]))
+
+                    next_obs_list = []
+                    next_cids_list = []
+                    for w in range(W):
+                        n_obs, rew, done, _, n_cids, summ = conns[w].recv()
+                        rew_buf[t, w] = rew
+                        done_buf[t, w] = done
+                        next_obs_list.append(n_obs)
+                        next_cids_list.append(n_cids)
+                        if summ is not None:
+                            ep_summaries.append(summ)
+                    cur_obs = next_obs_list
+                    cur_cids = next_cids_list
+
+                # Bootstrap last values
+                last_obs_t = _stack_obs(cur_obs, device)
+                with torch.no_grad():
+                    _, _, _, last_vals_t = model.forward(last_obs_t)
+                last_vals_np = last_vals_t.cpu().numpy()
+                rollout_sec = time.time() - t_roll_start
+
+                # Exact train-ID-aligned GAE
+                adv_buf, ret_buf = compute_train_id_gae(
+                    rew_buf, val_buf, done_buf, mask_buf, c_ids_seq, cur_cids, last_vals_np
+                )
+
+                # Flatten valid (t, w) steps for PPO update
+                t_upd_start = time.time()
+                flat_obs = [obs_buf[t][w] for t in range(T) for w in range(W)]
+                flat_act = act_buf.reshape(T * W, N, 3)
+                flat_logp = logp_buf.reshape(T * W, N)
+                flat_adv = adv_buf.reshape(T * W, N)
+                flat_ret = ret_buf.reshape(T * W, N)
+                flat_mask = mask_buf.reshape(T * W, N)
+
+                # Normalize advantages over active train slots only
+                valid_adv = flat_adv[flat_mask]
+                if valid_adv.size > 1:
+                    adv_mean = float(valid_adv.mean())
+                    adv_std = float(valid_adv.std() + 1e-8)
+                    flat_adv = (flat_adv - adv_mean) / adv_std
+
+                model.train()
+                total_samples = T * W
+                inds = np.arange(total_samples)
+                pg_losses, vf_losses, ent_vals = [], [], []
+
+                for _ in range(args.ppo_epochs):
+                    np.random.shuffle(inds)
+                    for start in range(0, total_samples, args.minibatch_size):
+                        mb = inds[start : start + args.minibatch_size]
+                        mb_obs = _stack_obs([flat_obs[j] for j in mb], device)
+                        mb_act = torch.from_numpy(flat_act[mb]).to(device)
+                        mb_old_logp = torch.from_numpy(flat_logp[mb]).to(device)
+                        mb_adv = torch.from_numpy(flat_adv[mb]).to(device)
+                        mb_ret = torch.from_numpy(flat_ret[mb]).to(device)
+                        mb_mask = torch.from_numpy(flat_mask[mb]).to(device)
+
+                        if not mb_mask.any():
+                            continue
+
+                        _, new_logp, ent, new_val = model.sample_and_eval(mb_obs, actions=mb_act)
+                        ratio = torch.exp(new_logp - mb_old_logp)
+                        surr1 = ratio * mb_adv
+                        surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
+                        pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
+                        vf_loss = 0.5 * F.mse_loss(new_val[mb_mask], mb_ret[mb_mask])
+                        ent_loss = ent[mb_mask].mean()
+
+                        loss = pg_loss + args.vf_coef * vf_loss - args.ent_coef * ent_loss
+                        optimizer.zero_grad()
+                        loss.backward()
+                        nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+                        optimizer.step()
+
+                        pg_losses.append(float(pg_loss.item()))
+                        vf_losses.append(float(vf_loss.item()))
+                        ent_vals.append(float(ent_loss.item()))
+
+                upd_sec = time.time() - t_upd_start
+                mean_ep_rew = float(rew_buf[mask_buf].mean()) if mask_buf.any() else 0.0
+                mean_comp = float(np.mean([100.0 * s["completed_trains"] / max(1, s["total_trains"]) for s in ep_summaries])) if ep_summaries else 0.0
+                mean_del = float(np.mean([s["mean_delay_sec"] for s in ep_summaries])) if ep_summaries else 0.0
+                mean_ot = float(np.mean([s["on_time_pct"] for s in ep_summaries])) if ep_summaries else 0.0
+                tot_dl = int(sum(s["deadlocks"] for s in ep_summaries))
+
+                record: Dict[str, Any] = {
+                    "update": update,
+                    "stage": stage,
+                    "elapsed_sec": round(time.time() - t_start, 1),
+                    "rollout_sec": round(rollout_sec, 2),
+                    "update_sec": round(upd_sec, 2),
+                    "mean_train_rew": round(mean_ep_rew, 4),
+                    "pg_loss": round(float(np.mean(pg_losses)), 4) if pg_losses else 0.0,
+                    "vf_loss": round(float(np.mean(vf_losses)), 4) if vf_losses else 0.0,
+                    "entropy": round(float(np.mean(ent_vals)), 4) if ent_vals else 0.0,
+                    "ep_count": len(ep_summaries),
+                    "ep_comp_pct": round(mean_comp, 2),
+                    "ep_delay_sec": round(mean_del, 2),
+                    "ep_on_time_pct": round(mean_ot, 2),
+                    "ep_deadlocks": tot_dl,
+                }
+
+                if update % args.eval_every == 0 or update == args.total_updates:
+                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains))
+                    record.update(val_metrics)
+                    # Composite selection score: maximize completion & on-time, penalize deadlocks & delay
+                    score = (
+                        val_metrics["val_completion_pct"] * 4.0
+                        + val_metrics["val_on_time_pct"]
+                        - 0.015 * val_metrics["val_mean_delay_sec"]
+                        - 60.0 * val_metrics["val_deadlocks"]
+                    )
+                    if score > best_score:
+                        best_score = score
+                        ckpt_path = os.path.join(args.model_dir, "best_model.pt")
+                        torch.save(
+                            {
+                                "model_state_dict": model.state_dict(),
+                                "update": update,
+                                "val_metrics": val_metrics,
+                                "d_model": args.d_model,
+                            },
+                            ckpt_path,
+                        )
+                        record["saved_best"] = True
+
+                log_f.write(json.dumps(record) + "\n")
+                log_f.flush()
+                print(
+                    f"[U{update:03d}/{args.total_updates} S{stage}] "
+                    f"roll={rollout_sec:.2f}s upd={upd_sec:.2f}s "
+                    f"rew={record['mean_train_rew']:.3f} comp={record['ep_comp_pct']:.1f}% "
+                    f"ot={record['ep_on_time_pct']:.1f}% del={record['ep_delay_sec']:.1f}s dl={tot_dl}"
+                    + (f" | VAL comp={record['val_completion_pct']}% ot={record['val_on_time_pct']}% del={record['val_mean_delay_sec']}s" if "val_completion_pct" in record else "")
+                )
+
+        # Save final checkpoint too
+        torch.save(
+            {"model_state_dict": model.state_dict(), "update": args.total_updates, "d_model": args.d_model},
+            os.path.join(args.model_dir, "final_model.pt"),
+        )
+    finally:
+        for c in conns:
+            try:
+                c.send(("close", None))
+            except Exception:
+                pass
+        for p in procs:
+            p.join(timeout=2.0)
+            if p.is_alive():
+                p.terminate()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Train Entity-Attention PPO Rail Dispatcher")
+    parser.add_argument("--num-workers", type=int, default=12)
+    parser.add_argument("--max-trains", type=int, default=36)
+    parser.add_argument("--rollout-steps", type=int, default=128)
+    parser.add_argument("--total-updates", type=int, default=40)
+    parser.add_argument("--ppo-epochs", type=int, default=4)
+    parser.add_argument("--minibatch-size", type=int, default=96)
+    parser.add_argument("--bc-steps", type=int, default=720)
+    parser.add_argument("--lr", type=float, default=2e-4)
+    parser.add_argument("--clip-coef", type=float, default=0.2)
+    parser.add_argument("--vf-coef", type=float, default=0.5)
+    parser.add_argument("--ent-coef", type=float, default=0.01)
+    parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--eval-every", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--device", type=str, default=None)
+    parser.add_argument("--resume", type=str, default=None)
+    parser.add_argument("--min-stage", type=int, default=0)
+    parser.add_argument("--model-dir", type=str, default=DEFAULT_MODEL_DIR)
+    parser.add_argument("--log-dir", type=str, default=DEFAULT_LOG_DIR)
+    args = parser.parse_args()
+    train(args)
+
+
+if __name__ == "__main__":
+    main()
