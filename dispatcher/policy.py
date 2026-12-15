@@ -52,15 +52,17 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
         self.deterministic = deterministic
 
         d_model = 128
+        n_heads = 4
         state_dict = None
         if checkpoint_path:
             ckpt = torch.load(checkpoint_path, map_location=self.device, weights_only=True)
             if isinstance(ckpt, dict) and "model_state_dict" in ckpt:
                 d_model = int(ckpt.get("d_model", 128))
+                n_heads = int(ckpt.get("n_heads", 4))
                 state_dict = ckpt["model_state_dict"]
             else:
                 state_dict = ckpt
-        self.model = EntityAttentionActorCritic(d_model=d_model).to(self.device)
+        self.model = EntityAttentionActorCritic(d_model=d_model, n_heads=n_heads).to(self.device)
         if state_dict is not None:
             self.model.load_state_dict(state_dict)
         self.model.eval()
@@ -116,16 +118,20 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
                 acts, _, _, _ = self.model.sample_and_eval(obs_t)
                 acts = acts[0].cpu().numpy()
 
+        acted_tids = set()
         for i, tr in enumerate(selected):
             r_act, h_act, s_act = int(acts[i, 0]), int(acts[i, 1]), int(acts[i, 2])
             if r_act != ROUTE_KEEP:
                 opt = cands_by_tid[tr.train_id][r_act]
                 if opt.valid and sim.apply_candidate_option(tr.train_id, opt):
                     route_gen.invalidate(tr.train_id)
+                    acted_tids.add(tr.train_id)
             if 0 < h_act < len(HOLD_OPTIONS_SEC):
-                sim.apply_hold(tr.train_id, HOLD_OPTIONS_SEC[h_act])
+                if sim.apply_hold(tr.train_id, HOLD_OPTIONS_SEC[h_act]):
+                    acted_tids.add(tr.train_id)
             if 0 <= s_act < len(SPEED_RATIOS):
                 sim.set_speed_ratio(tr.train_id, SPEED_RATIOS[s_act])
+        return acted_tids
 
 
 class HybridAIDispatcher(NeuralDispatcherPolicy):
@@ -140,9 +146,9 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
 
     def act(self, sim: DispatchableRailSimulator, route_gen: CandidateRouteGenerator) -> None:
         # 1. Run neural Entity-Attention policy first (outage detours, learned routing/speed/holds)
-        super().act(sim, route_gen)
+        acted_tids = super().act(sim, route_gen) or set()
 
-        # 2. Conflict-resolution guardrail layer for trains not yet diverted/held
+        # 2. Conflict-resolution guardrail layer for trains not yet diverted/held by neural policy
         active = [
             tr for tr in sim.trains.values()
             if tr.status not in ("completed", "waiting_inbound", "broken_down")
@@ -180,6 +186,8 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
                         continue
 
             # Guardrail B: Passing-loop overtake when faster higher-priority train catches up
+            if tr.train_id in acted_tids:
+                continue
             cur_role_b = sim.graph.edges.get(tr.route_edges[tr.edge_idx], {}).get("role", "")
             if cur_role_b not in ("passing_loop", "slow") and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
                 my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
@@ -210,11 +218,11 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
                 if tok == cur_tok:
                     continue
                 for o_prio, _, other in token_claims.get(tok, []):
-                    if other.train_id == tr.train_id or other.status != "running":
+                    if other.train_id == tr.train_id or other.status != "running" or other.speed_mps < 1.0:
                         continue
                     o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=14)
                     if o_tokens.get(tok) != my_dir and o_prio < tr.priority:
-                        sim.apply_hold(tr.train_id, 45.0)
+                        sim.apply_hold(tr.train_id, 60.0)
                         held_st = True
                         break
                 if held_st:

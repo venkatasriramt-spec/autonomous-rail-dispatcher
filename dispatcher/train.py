@@ -346,6 +346,7 @@ def evaluate_checkpoint(
         bank.build_slice_episode("coastal_industrial_split_val", seed=88, severity="heavy", num_passenger=18, num_freight=6),
         bank.build_slice_episode("alpine_east_holdout_val", seed=99, severity="medium", num_passenger=18, num_freight=6),
         bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=28),
+        bank.build_master_window_episode("morning_peak", seed=42, severity="none", inject_disruptions=False, max_rakes=24),
     ]
     total_done = 0
     total_trains = 0
@@ -390,9 +391,9 @@ def train(args: argparse.Namespace) -> None:
         main_threads = max(2, min(8, (os.cpu_count() or 8) - args.num_workers if (os.cpu_count() or 8) > args.num_workers + 1 else 4))
         torch.set_num_threads(main_threads)
 
-    print(f"[Train] Device={device}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}")
+    print(f"[Train] Device={device}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}")
 
-    model = EntityAttentionActorCritic(d_model=args.d_model).to(device)
+    model = EntityAttentionActorCritic(d_model=args.d_model, n_heads=args.n_heads).to(device)
     if args.resume and os.path.exists(args.resume):
         ckpt = torch.load(args.resume, map_location=device, weights_only=True)
         sd = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
@@ -468,9 +469,9 @@ def train(args: argparse.Namespace) -> None:
                     h_all = act_t[..., 1][tm]
                     s_all = act_t[..., 2][tm]
                     if calibrating:
-                        keep_slot = torch.ones_like(r_all, dtype=torch.bool)
+                        keep_slot = (r_all > 0) | (h_all > 0) | (s_all > 0) | (torch.rand_like(r_all.float()) < 0.35)
                     else:
-                        keep_slot = (r_all > 0) | (h_all > 0) | (s_all > 0) | (torch.rand_like(r_all.float()) < 0.25)
+                        keep_slot = (r_all > 0) | (h_all > 0) | (s_all > 0) | (torch.rand_like(r_all.float()) < 0.16)
                     if not keep_slot.any():
                         continue
                     r_tgt = r_all[keep_slot]
@@ -479,14 +480,19 @@ def train(args: argparse.Namespace) -> None:
                     r_lg = r_log[tm][keep_slot]
                     h_lg = h_log[tm][keep_slot]
                     s_lg = s_log[tm][keep_slot]
-                    if calibrating:
-                        w_r = torch.where((r_tgt == 1) | (r_tgt == 2), 2.5, 1.0)
-                        w_h = torch.where(h_tgt > 0, 2.0, 1.0)
-                        w_s = torch.where(s_tgt > 0, 1.5, 1.0)
-                    else:
-                        w_r = torch.where((r_tgt == 1) | (r_tgt == 2), 4.0, torch.where(r_tgt == 3, 2.0, 1.0))
-                        w_h = torch.where(h_tgt > 0, 2.5, 1.0)
-                        w_s = torch.where(s_tgt > 0, 2.0, 1.0)
+                    n_r0 = float((r_tgt == 0).sum().item())
+                    n_rvol = float(((r_tgt == 1) | (r_tgt == 2)).sum().item())
+                    n_h0 = float((h_tgt == 0).sum().item())
+                    n_hpos = float((h_tgt > 0).sum().item())
+                    n_s0 = float((s_tgt == 0).sum().item())
+                    n_spos = float((s_tgt > 0).sum().item())
+                    cap = 4.5 if calibrating else 8.0
+                    pos_w_r = min(cap, max(2.0, 0.5 * n_r0 / max(1.0, n_rvol)))
+                    pos_w_h = min(cap, max(2.0, 0.5 * n_h0 / max(1.0, n_hpos)))
+                    pos_w_s = min(4.0, max(1.5, 0.5 * n_s0 / max(1.0, n_spos)))
+                    w_r = torch.where((r_tgt == 1) | (r_tgt == 2), pos_w_r, torch.where(r_tgt == 3, 3.0, 1.0))
+                    w_h = torch.where(h_tgt > 0, pos_w_h, 1.0)
+                    w_s = torch.where(s_tgt > 0, pos_w_s, 1.0)
                     loss_r = (F.cross_entropy(r_lg, r_tgt, reduction="none") * w_r).mean()
                     loss_h = (F.cross_entropy(h_lg, h_tgt, reduction="none") * w_h).mean()
                     loss_s = (F.cross_entropy(s_lg, s_tgt, reduction="none") * w_s).mean()
@@ -621,6 +627,7 @@ def train(args: argparse.Namespace) -> None:
 
                 for _ in range(args.ppo_epochs):
                     np.random.shuffle(inds)
+                    approx_kls: List[float] = []
                     for start in range(0, total_samples, args.minibatch_size):
                         mb = inds[start : start + args.minibatch_size]
                         mb_obs = _stack_obs([flat_obs[j] for j in mb], device)
@@ -634,7 +641,11 @@ def train(args: argparse.Namespace) -> None:
                             continue
 
                         _, new_logp, ent, new_val = model.sample_and_eval(mb_obs, actions=mb_act)
-                        ratio = torch.exp(new_logp - mb_old_logp)
+                        log_ratio = new_logp - mb_old_logp
+                        ratio = torch.exp(log_ratio)
+                        with torch.no_grad():
+                            approx_kl = float((((ratio - 1.0) - log_ratio)[mb_mask]).mean().item())
+                        approx_kls.append(approx_kl)
                         surr1 = ratio * mb_adv
                         surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
                         pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
@@ -650,6 +661,8 @@ def train(args: argparse.Namespace) -> None:
                         pg_losses.append(float(pg_loss.item()))
                         vf_losses.append(float(vf_loss.item()))
                         ent_vals.append(float(ent_loss.item()))
+                    if args.target_kl > 0.0 and approx_kls and float(np.mean(approx_kls)) > args.target_kl:
+                        break
 
                 upd_sec = time.time() - t_upd_start
                 mean_ep_rew = float(rew_buf[mask_buf].mean()) if mask_buf.any() else 0.0
@@ -694,6 +707,7 @@ def train(args: argparse.Namespace) -> None:
                                 "update": update,
                                 "val_metrics": val_metrics,
                                 "d_model": args.d_model,
+                                "n_heads": args.n_heads,
                             },
                             ckpt_path,
                         )
@@ -711,7 +725,7 @@ def train(args: argparse.Namespace) -> None:
 
         # Save final checkpoint too
         torch.save(
-            {"model_state_dict": model.state_dict(), "update": args.total_updates, "d_model": args.d_model},
+            {"model_state_dict": model.state_dict(), "update": args.total_updates, "d_model": args.d_model, "n_heads": args.n_heads},
             os.path.join(args.model_dir, "final_model.pt"),
         )
     finally:
@@ -741,6 +755,8 @@ def main() -> None:
     parser.add_argument("--vf-coef", type=float, default=0.5)
     parser.add_argument("--ent-coef", type=float, default=0.025)
     parser.add_argument("--d-model", type=int, default=128)
+    parser.add_argument("--n-heads", type=int, default=4)
+    parser.add_argument("--target-kl", type=float, default=0.025)
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default=None)

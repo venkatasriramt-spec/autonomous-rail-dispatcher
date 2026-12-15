@@ -318,12 +318,19 @@ def extract_train_observation(
     if not route_mask.any():
         route_mask[ROUTE_KEEP] = True
     else:
-        # Respect voluntary reroute cooldown in the action mask so policy doesn't waste actions ping-ponging
+        # Respect voluntary reroute cooldown & avoid unprompted route swaps on completely clear track
         in_reroute_cd = (sim.time_sec - sim._last_voluntary_reroute_sec.get(tr.train_id, -1e9)) < 120.0
-        if in_reroute_cd and route_mask[ROUTE_KEEP]:
-            for idx, opt in enumerate(opts):
-                if idx != ROUTE_KEEP and opt.blocked_edges_avoided == 0:
-                    route_mask[idx] = False
+        keep_is_valid = bool(route_mask[ROUTE_KEEP])
+        if keep_is_valid:
+            if in_reroute_cd or stop_plat_busy < 0.5 or not opts[ROUTE_ALT_PLATFORM].target_platform_free or (dist_stop_m > 10000.0 and tr.speed_mps >= 0.5):
+                if opts[ROUTE_ALT_PLATFORM].blocked_edges_avoided == 0:
+                    route_mask[ROUTE_ALT_PLATFORM] = False
+            if in_reroute_cd or (opts[ROUTE_PASSING_LOOP].extra_time_sec > 240.0) or (not faster_behind_conflict and not (occ_cnt > 0 and tr.speed_mps < 0.5)):
+                if opts[ROUTE_PASSING_LOOP].blocked_edges_avoided == 0:
+                    route_mask[ROUTE_PASSING_LOOP] = False
+            if in_reroute_cd or occ_cnt < 4 or tr.speed_mps >= 0.2:
+                if opts[ROUTE_DETOUR].blocked_edges_avoided == 0:
+                    route_mask[ROUTE_DETOUR] = False
 
     # 4. Hold & Speed masks
     hold_mask = np.ones(len(HOLD_OPTIONS_SEC), dtype=bool)
