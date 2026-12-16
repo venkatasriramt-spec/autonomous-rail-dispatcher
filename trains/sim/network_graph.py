@@ -7,7 +7,7 @@ consist-aware physical compatibility checks and multi-stop Dijkstra pathfinding.
 import heapq
 import json
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -45,7 +45,6 @@ class RailGraph:
         self.single_track_corridors: Set[str] = {
             c["id"] for c in self.corridors if int(c.get("num_tracks", 2)) == 1
         }
-        self.single_track_edge_span: Dict[str, str] = self._index_single_track_edges(net_dict)
 
         self.block_of_edge: Dict[str, str] = {}
         for b in self.blocks:
@@ -64,13 +63,26 @@ class RailGraph:
             if cg:
                 self.transition_conflict_groups[(fe, te)] = str(cg)
 
+        (
+            self.single_track_edge_span,
+            self.corridor_rail_span,
+            self.forced_single_track_edges,
+        ) = self._index_corridor_spans(net_dict)
+
     @classmethod
     def from_file(cls, path: str) -> "RailGraph":
         with open(path, "r", encoding="utf-8") as f:
             return cls(json.load(f))
 
-    def _index_single_track_edges(self, net_dict: Dict[str, Any]) -> Dict[str, str]:
-        """Maps active single-track corridor and forced single-track outage edges to token-section IDs."""
+    def _index_corridor_spans(
+        self, net_dict: Dict[str, Any]
+    ) -> Tuple[Dict[str, str], Dict[str, str], Set[str]]:
+        """
+        Builds:
+          1) `single_track_edge_span`: native single-track corridors & forced single-track outage spans
+          2) `corridor_rail_span`: exact topological switch-free physical rail spans across 1/2/4-track corridors
+          3) `forced_single_track_edges`: edges belonging to forced single-track outage spans
+        """
         forced_spans: Set[str] = set(
             (net_dict.get("perturbation_report") or {}).get("forced_single_track_spans", ())
         )
@@ -82,10 +94,14 @@ class RailGraph:
         span_edges: Dict[Tuple[str, str], List[str]] = defaultdict(list)
 
         edge_span: Dict[str, str] = {}
+        forced_edges: Set[str] = set()
+        elig_corridor_edges: Set[str] = set()
         for eid, e in self.edges.items():
             cid = e.get("corridor_id")
             if not cid or e.get("station_id") or e.get("junction_id") or "_lp" in eid:
                 continue
+            if e.get("role") in ("mainline", "fast", "slow") and e.get("active", True) and e.get("routable", True):
+                elig_corridor_edges.add(eid)
             if cid in self.single_track_corridors and e.get("active", True):
                 edge_span[eid] = f"corr:{cid}"
                 continue
@@ -109,7 +125,58 @@ class RailGraph:
                 token = f"span:{cid}:{span_key}"
                 for eid in eids:
                     edge_span[eid] = token
-        return edge_span
+                    forced_edges.add(eid)
+
+        # Topological switch-free rail spans across all active 1-track, 2-track, and 4-track corridors
+        def _canon_edge(eid: str) -> Tuple[str, str]:
+            rev = self.edges[eid].get("reverse_edge_id") or eid
+            return (eid, rev) if eid <= rev else (rev, eid)
+
+        canon_edges_by_key: Dict[Tuple[str, str], List[str]] = defaultdict(list)
+        for eid in sorted(elig_corridor_edges):
+            canon_edges_by_key[_canon_edge(eid)].append(eid)
+
+        rail_adj: Dict[Tuple[str, str], Set[Tuple[str, str]]] = defaultdict(set)
+        for u in elig_corridor_edges:
+            cu = _canon_edge(u)
+            u_cid = self.edges[u].get("corridor_id")
+            for tr in self.transitions_from.get(u, ()):
+                if tr.get("type") != "through":
+                    continue
+                nid = tr.get("node_id")
+                if not nid or self.nodes.get(nid, {}).get("type") == "switch":
+                    continue
+                v = tr["to_edge"]
+                if v in elig_corridor_edges and self.edges[v].get("corridor_id") == u_cid:
+                    cv = _canon_edge(v)
+                    if cv != cu:
+                        rail_adj[cu].add(cv)
+                        rail_adj[cv].add(cu)
+
+        corridor_rail_span: Dict[str, str] = {}
+        visited_canon: Set[Tuple[str, str]] = set()
+        sec_idx = 0
+        for cu in sorted(canon_edges_by_key.keys()):
+            if cu in visited_canon:
+                continue
+            comp: List[Tuple[str, str]] = []
+            q = deque([cu])
+            visited_canon.add(cu)
+            while q:
+                cur = q.popleft()
+                comp.append(cur)
+                for nb in sorted(rail_adj.get(cur, ())):
+                    if nb not in visited_canon:
+                        visited_canon.add(nb)
+                        q.append(nb)
+            cid = str(self.edges[canon_edges_by_key[cu][0]].get("corridor_id", ""))
+            tok = f"rail:{cid}:{sec_idx}"
+            sec_idx += 1
+            for c_item in comp:
+                for eid in canon_edges_by_key[c_item]:
+                    corridor_rail_span[eid] = tok
+
+        return edge_span, corridor_rail_span, forced_edges
 
     def is_edge_compatible(self, eid: str, consist: Dict[str, Any]) -> bool:
         e = self.edges.get(eid)
@@ -287,6 +354,7 @@ class RailGraph:
         max_leg_cost: Optional[float] = None,
         extra_reversal_stations: Optional[Set[str]] = None,
         allow_shunt_reversals: bool = False,
+        allow_platform_endpoints: bool = True,
     ) -> Optional[RoutePlan]:
         """
         Finds a complete physically compatible multi-stop route across `stop_station_ids`.
@@ -296,16 +364,31 @@ class RailGraph:
             return None
 
         n_stops = len(stop_station_ids)
-        if start_edge_override:
-            first_cands = [eid for eid in start_edge_override if self.is_edge_compatible(eid, consist)]
-        else:
-            first_cands = self.station_candidate_edges(
-                stop_station_ids[0],
+        prefer_freight_yard = allow_yard_endpoints and consist.get("service_class") == "Freight"
+
+        def _endpoint_cands(stn_id: str) -> List[str]:
+            if prefer_freight_yard:
+                yard_only = self.station_candidate_edges(
+                    stn_id,
+                    consist,
+                    allow_platform=False,
+                    allow_yard=True,
+                    allow_pocket=allow_pocket_endpoints,
+                )
+                if yard_only:
+                    return yard_only
+            return self.station_candidate_edges(
+                stn_id,
                 consist,
-                allow_platform=True,
+                allow_platform=allow_platform_endpoints,
                 allow_yard=allow_yard_endpoints,
                 allow_pocket=allow_pocket_endpoints,
             )
+
+        if start_edge_override:
+            first_cands = [eid for eid in start_edge_override if self.is_edge_compatible(eid, consist)]
+        else:
+            first_cands = _endpoint_cands(stop_station_ids[0])
         if not first_cands:
             return None
 
@@ -320,15 +403,7 @@ class RailGraph:
             if is_last and goal_edge_override:
                 target_cands = {eid for eid in goal_edge_override if self.is_edge_compatible(eid, consist)}
             else:
-                target_cands = set(
-                    self.station_candidate_edges(
-                        s_to,
-                        consist,
-                        allow_platform=True,
-                        allow_yard=allow_yard_endpoints,
-                        allow_pocket=allow_pocket_endpoints,
-                    )
-                )
+                target_cands = set(_endpoint_cands(s_to))
             if not target_cands:
                 return None
             rev_set = {s_from, s_to}
@@ -346,6 +421,29 @@ class RailGraph:
                 max_cost=max_leg_cost,
                 allow_shunt_reversals=allow_shunt_reversals,
             )
+            if not leg and prefer_freight_yard and not (is_last and goal_edge_override):
+                fallback_cands = set(
+                    self.station_candidate_edges(
+                        s_to,
+                        consist,
+                        allow_platform=allow_platform_endpoints,
+                        allow_yard=allow_yard_endpoints,
+                        allow_pocket=allow_pocket_endpoints,
+                    )
+                ) - target_cands
+                if fallback_cands:
+                    leg = self.find_leg_route(
+                        cur_starts,
+                        fallback_cands,
+                        consist,
+                        allow_reversal_stations=rev_set,
+                        prefer_thru=prefer_thru,
+                        allow_yard_transit=allow_yard_endpoints,
+                        edge_penalties=edge_penalties,
+                        allow_pocket_transit=allow_pocket_endpoints,
+                        max_cost=max_leg_cost,
+                        allow_shunt_reversals=allow_shunt_reversals,
+                    )
             if not leg:
                 return None
 

@@ -143,7 +143,7 @@ class EntityAttentionActorCritic(nn.Module):
         """
         Returns (route_logits, hold_logits, speed_logits, values)
           route_logits: (B, N, 4)
-          hold_logits:  (B, N, 5)
+          hold_logits:  (B, N, 3)
           speed_logits: (B, N, 4)
           values:       (B, N)
         """

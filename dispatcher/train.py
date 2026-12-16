@@ -188,7 +188,7 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
                 if should_loop:
                     r_act = ROUTE_PASSING_LOOP
                     if tr.priority >= 3:
-                        h_act = 1  # 30s hold in passing loop
+                        h_act = 1  # 45s hold in passing loop
 
             if r_act == ROUTE_KEEP:
                 cur_tok = sim.graph.single_track_edge_span.get(tr.route_edges[tr.edge_idx])

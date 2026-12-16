@@ -49,7 +49,7 @@ class RailDispatchEnv:
     At each step (decision_interval_sec = 20s by default), controls up to `max_trains`
     active/upcoming trains simultaneously with per-train factored actions:
       - route_choice (0: KEEP, 1: ALT_PLATFORM, 2: PASSING_LOOP, 3: DETOUR)
-      - hold_choice  (0: 0s, 1: 30s, 2: 60s, 3: 120s, 4: 240s)
+      - hold_choice  (0: 0s, 1: 45s, 2: 90s)
       - speed_choice (0: 1.0, 1: 0.85, 2: 0.70, 3: 0.55)
     """
 

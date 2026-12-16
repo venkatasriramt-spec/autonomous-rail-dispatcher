@@ -228,24 +228,145 @@ class RailSimulator:
                 rev_indices.add(idx)
         return rev_indices
 
+    def _plan_chained_chain(
+        self, tr: TrainState, old_dest: str, new_dest: str
+    ) -> Optional[List[Tuple[TrainState, List[str], Dict[int, float], Dict[int, float], Dict[int, str]]]]:
+        """
+        Re-plans unspawned `waiting_inbound` chained legs forward when a reroute changes
+        `tr`'s arrival track or when a downstream leg's nominal destination track is closed.
+        """
+        updates: List[Tuple[TrainState, List[str], Dict[int, float], Dict[int, float], Dict[int, str]]] = []
+        cur_tr = tr
+        cur_old_dest = old_dest
+        cur_new_dest = new_dest
+
+        while cur_tr.next_train_id and cur_tr.next_train_id in self.trains and cur_new_dest != cur_old_dest:
+            nxt = self.trains[cur_tr.next_train_id]
+            if nxt.status != "waiting_inbound" or nxt.edge_idx != 0 or nxt.reserved_blocks:
+                return None
+
+            new_dest_edge = self.graph.edges[cur_new_dest]
+            old_nxt_start = nxt.route_edges[0]
+            old_nxt_edge = self.graph.edges[old_nxt_start]
+            if new_dest_edge.get("station_id") != old_nxt_edge.get("station_id"):
+                return None
+
+            new_rev = new_dest_edge.get("reverse_edge_id")
+            if old_nxt_start in (cur_new_dest, new_rev):
+                break
+
+            old_rev = self.graph.edges[cur_old_dest].get("reverse_edge_id")
+            if old_nxt_start == old_rev:
+                start_cands = [e for e in (new_rev, cur_new_dest) if e]
+            else:
+                start_cands = [e for e in (cur_new_dest, new_rev) if e]
+
+            mid_items: List[Tuple[int, str]] = []
+            for idx in sorted(nxt.stop_edge_dwells.keys()):
+                if 0 < idx < len(nxt.route_edges) - 1:
+                    st_id = nxt.stop_edge_stations.get(idx) or self.graph.edges[nxt.route_edges[idx]].get("station_id")
+                    if not st_id:
+                        return None
+                    mid_items.append((idx, str(st_id)))
+
+            orig_st = str(new_dest_edge.get("station_id") or nxt.origin_station)
+            end_eid = nxt.route_edges[-1]
+            end_edge = self.graph.edges[end_eid]
+            end_st = str(end_edge.get("station_id") or nxt.dest_station)
+            if not orig_st or not end_st:
+                return None
+
+            stop_station_ids = [orig_st] + [st for _, st in mid_items] + [end_st]
+            extra_revs = {
+                str(self.graph.edges[nxt.route_edges[r]]["station_id"])
+                for r in nxt.reversal_edge_indices
+                if self.graph.edges[nxt.route_edges[r]].get("station_id")
+            }
+            allow_yard = (
+                nxt.service_type in ("ecs_pullout", "ecs_return")
+                or nxt.service_class == "Freight"
+                or new_dest_edge.get("role") == "yard"
+                or end_edge.get("role") == "yard"
+            )
+            allow_shunt_rev = (
+                nxt.service_type in ("shunt_to_pocket", "shunt_to_platform")
+                or (nxt.service_type in ("ecs_pullout", "ecs_return") and orig_st == end_st)
+            )
+            end_role = end_edge.get("role", "platform")
+            end_ok = self.graph.is_edge_compatible(end_eid, nxt.consist)
+
+            start_set = set(start_cands)
+            fallback_goals: List[str] = []
+            if end_role == "yard":
+                fallback_goals = self.graph.station_candidate_edges(
+                    end_st, nxt.consist, allow_platform=False, allow_yard=True
+                )
+            elif end_role == "pocket":
+                fallback_goals = self.graph.station_candidate_edges(
+                    end_st, nxt.consist, allow_platform=False, allow_yard=True, allow_pocket=True
+                )
+            if not fallback_goals:
+                fallback_goals = self.graph.station_candidate_edges(
+                    end_st, nxt.consist, allow_platform=True, allow_yard=allow_yard, allow_pocket=True
+                )
+            fallback_goals = [e for e in fallback_goals if e not in start_set]
+
+            goal_attempts: List[List[str]] = []
+            if end_ok:
+                goal_attempts.append([end_eid])
+            if fallback_goals:
+                goal_attempts.append(fallback_goals)
+            if not goal_attempts:
+                return None
+
+            plan = None
+            for g_ovr in goal_attempts:
+                for se in start_cands:
+                    cand_plan = self.graph.find_route(
+                        stop_station_ids,
+                        nxt.consist,
+                        allow_yard_endpoints=allow_yard,
+                        prefer_thru=nxt.service_class not in ("SBahn", "Regional"),
+                        start_edge_override=[se],
+                        goal_edge_override=g_ovr,
+                        allow_pocket_endpoints=True,
+                        extra_reversal_stations=extra_revs or None,
+                        allow_shunt_reversals=allow_shunt_rev,
+                    )
+                    if cand_plan is not None and len(cand_plan.edge_ids) >= 2 and len(cand_plan.stop_edge_indices) == len(stop_station_ids):
+                        plan = cand_plan
+                        break
+                if plan is not None:
+                    break
+
+            if plan is None:
+                return None
+
+            nxt_dwells: Dict[int, float] = {}
+            nxt_sched_deps: Dict[int, float] = {}
+            nxt_stop_stations: Dict[int, str] = {}
+            for (old_idx, st_id), new_idx in zip(mid_items, plan.stop_edge_indices[1:-1]):
+                nxt_dwells[new_idx] = nxt.stop_edge_dwells[old_idx]
+                if old_idx in nxt.stop_edge_sched_dep:
+                    nxt_sched_deps[new_idx] = nxt.stop_edge_sched_dep[old_idx]
+                nxt_stop_stations[new_idx] = st_id
+
+            updates.append((nxt, plan.edge_ids, nxt_dwells, nxt_sched_deps, nxt_stop_stations))
+            cur_tr = nxt
+            cur_old_dest = end_eid
+            cur_new_dest = plan.edge_ids[-1]
+
+        return updates
+
     def _plan_chained_next_leg(
         self, tr: TrainState, old_dest: str, new_dest: str
     ) -> Optional[Tuple[TrainState, List[str], Dict[int, float], Dict[int, float], Dict[int, str]]]:
         """Re-plans an unspawned chained next leg when a reroute changes `tr`'s arrival track."""
-        if not tr.next_train_id or tr.next_train_id not in self.trains:
+        chain_updates = self._plan_chained_chain(tr, old_dest, new_dest)
+        if chain_updates is None:
             return None
-        nxt = self.trains[tr.next_train_id]
-        if nxt.status != "waiting_inbound" or nxt.edge_idx != 0 or nxt.reserved_blocks:
-            return None
-
-        new_dest_edge = self.graph.edges[new_dest]
-        old_nxt_start = nxt.route_edges[0]
-        old_nxt_edge = self.graph.edges[old_nxt_start]
-        if new_dest_edge.get("station_id") != old_nxt_edge.get("station_id"):
-            return None
-
-        new_rev = new_dest_edge.get("reverse_edge_id")
-        if old_nxt_start in (new_dest, new_rev):
+        if not chain_updates:
+            nxt = self.trains[tr.next_train_id]  # type: ignore[index]
             return (
                 nxt,
                 list(nxt.route_edges),
@@ -253,73 +374,133 @@ class RailSimulator:
                 dict(nxt.stop_edge_sched_dep),
                 dict(nxt.stop_edge_stations),
             )
+        return chain_updates[0]
 
-        old_rev = self.graph.edges[old_dest].get("reverse_edge_id")
-        if old_nxt_start == old_rev:
-            start_cands = [e for e in (new_rev, new_dest) if e]
-        else:
-            start_cands = [e for e in (new_dest, new_rev) if e]
+    def _apply_chain_updates(
+        self,
+        chain_updates: Optional[List[Tuple[TrainState, List[str], Dict[int, float], Dict[int, float], Dict[int, str]]]],
+    ) -> None:
+        if not chain_updates:
+            return
+        for nxt, nxt_edges, nxt_dwells, nxt_sched_deps, nxt_stop_stations in chain_updates:
+            nxt_cum, nxt_acc = self._compute_cum_lengths(nxt_edges)
+            nxt.route_edges = nxt_edges
+            nxt.cum_edge_end_m = nxt_cum
+            nxt.total_length_m = nxt_acc
+            nxt.stop_edge_dwells = nxt_dwells
+            nxt.stop_edge_sched_dep = nxt_sched_deps
+            nxt.stop_edge_stations = nxt_stop_stations
+            nxt.reversal_edge_indices = self._compute_reversal_indices(nxt_edges)
 
-        mid_items: List[Tuple[int, str]] = []
-        for idx in sorted(nxt.stop_edge_dwells.keys()):
-            if 0 < idx < len(nxt.route_edges) - 1:
-                st_id = nxt.stop_edge_stations.get(idx) or self.graph.edges[nxt.route_edges[idx]].get("station_id")
-                if not st_id:
-                    return None
-                mid_items.append((idx, str(st_id)))
+    def _remap_uncompleted_stops(
+        self,
+        tr: TrainState,
+        new_edges: Sequence[str],
+        suffix_start: int,
+    ) -> Tuple[Dict[int, float], Dict[int, float], Dict[int, str]]:
+        new_dwells: Dict[int, float] = {}
+        new_sched_deps: Dict[int, float] = {}
+        new_stop_stations: Dict[int, str] = {}
+        search_cursor = suffix_start + 1
+        for old_idx in sorted(tr.stop_edge_dwells.keys()):
+            if old_idx in tr.completed_stops or old_idx < suffix_start:
+                continue
+            if old_idx == suffix_start and suffix_start > 0:
+                new_dwells[suffix_start] = tr.stop_edge_dwells[old_idx]
+                if old_idx in tr.stop_edge_sched_dep:
+                    new_sched_deps[suffix_start] = tr.stop_edge_sched_dep[old_idx]
+                if old_idx in tr.stop_edge_stations:
+                    new_stop_stations[suffix_start] = tr.stop_edge_stations[old_idx]
+                continue
+            st_id = tr.stop_edge_stations.get(old_idx)
+            if not st_id:
+                continue
+            matched_idx: Optional[int] = None
+            fallback_idx: Optional[int] = None
+            for k in range(search_cursor, len(new_edges) - 1):
+                ed = self.graph.edges[new_edges[k]]
+                if ed.get("station_id") == st_id:
+                    if fallback_idx is None:
+                        fallback_idx = k
+                    if ed.get("role") in ("platform", "yard"):
+                        matched_idx = k
+                        break
+            target_idx = matched_idx if matched_idx is not None else fallback_idx
+            if target_idx is not None:
+                new_dwells[target_idx] = tr.stop_edge_dwells[old_idx]
+                if old_idx in tr.stop_edge_sched_dep:
+                    new_sched_deps[target_idx] = tr.stop_edge_sched_dep[old_idx]
+                new_stop_stations[target_idx] = st_id
+                search_cursor = target_idx + 1
+        return new_dwells, new_sched_deps, new_stop_stations
 
-        orig_st = str(new_dest_edge.get("station_id") or nxt.origin_station)
-        end_eid = nxt.route_edges[-1]
-        end_edge = self.graph.edges[end_eid]
-        end_st = str(end_edge.get("station_id") or nxt.dest_station)
-        if not orig_st or not end_st:
-            return None
+    def reassign_unspawned_route(self, train_id: str, new_route_edges: List[str]) -> bool:
+        """
+        Replaces the full route of an unspawned train (`scheduled`, `stabled`, or `turnaround`,
+        prior to departure), e.g., when its origin platform or initial track was closed.
+        Updates any reserved origin block and chained `waiting_inbound` legs atomically.
+        """
+        tr = self.trains.get(train_id)
+        if (
+            tr is None
+            or tr.status not in ("scheduled", "stabled", "turnaround")
+            or tr.actual_departure_sec is not None
+            or tr.edge_idx != 0
+            or not new_route_edges
+        ):
+            return False
 
-        stop_station_ids = [orig_st] + [st for _, st in mid_items] + [end_st]
-        extra_revs = {
-            str(self.graph.edges[nxt.route_edges[r]]["station_id"])
-            for r in nxt.reversal_edge_indices
-            if self.graph.edges[nxt.route_edges[r]].get("station_id")
-        }
-        allow_yard = (
-            nxt.service_type in ("ecs_pullout", "ecs_return")
-            or nxt.service_class == "Freight"
-            or new_dest_edge.get("role") == "yard"
-            or end_edge.get("role") == "yard"
-        )
-        plan = None
-        for se in start_cands:
-            plan = self.graph.find_route(
-                stop_station_ids,
-                nxt.consist,
-                allow_yard_endpoints=allow_yard,
-                prefer_thru=nxt.service_class not in ("SBahn", "Regional"),
-                start_edge_override=[se],
-                goal_edge_override=[end_eid],
-                allow_pocket_endpoints=True,
-                extra_reversal_stations=extra_revs or None,
-                allow_shunt_reversals=(nxt.service_type in ("shunt_to_pocket", "shunt_to_platform")),
-            )
-            if plan is not None:
-                break
-        if plan is None or len(plan.stop_edge_indices) != len(stop_station_ids):
-            return None
+        for i, eid in enumerate(new_route_edges):
+            if not self.graph.is_edge_compatible(eid, tr.consist):
+                return False
+            if i + 1 < len(new_route_edges):
+                if (eid, new_route_edges[i + 1]) not in self.graph.transition_map:
+                    return False
 
-        nxt_dwells: Dict[int, float] = {}
-        nxt_sched_deps: Dict[int, float] = {}
-        nxt_stop_stations: Dict[int, str] = {}
-        for (old_idx, st_id), new_idx in zip(mid_items, plan.stop_edge_indices[1:-1]):
-            nxt_dwells[new_idx] = nxt.stop_edge_dwells[old_idx]
-            if old_idx in nxt.stop_edge_sched_dep:
-                nxt_sched_deps[new_idx] = nxt.stop_edge_sched_dep[old_idx]
-            nxt_stop_stations[new_idx] = st_id
-        return nxt, plan.edge_ids, nxt_dwells, nxt_sched_deps, nxt_stop_stations
+        new_first_bid = self.graph.block_of_edge.get(new_route_edges[0])
+        need_origin_lock = tr.status in ("stabled", "turnaround") or bool(tr.reserved_blocks)
+        if need_origin_lock and new_first_bid:
+            if new_first_bid not in tr.reserved_blocks:
+                if not self.interlocking.can_reserve_block(tr.train_id, new_first_bid):
+                    return False
+
+        chain_updates = None
+        old_dest = tr.route_edges[-1]
+        new_dest = new_route_edges[-1]
+        if self.chain_rakes and tr.next_train_id and tr.next_train_id in self.trains and new_dest != old_dest:
+            chain_updates = self._plan_chained_chain(tr, old_dest, new_dest)
+            if chain_updates is None:
+                return False
+
+        cum, acc = self._compute_cum_lengths(new_route_edges)
+        new_dwells, new_sched_deps, new_stop_stations = self._remap_uncompleted_stops(tr, new_route_edges, 0)
+
+        if need_origin_lock:
+            for bid in list(tr.reserved_blocks):
+                if bid != new_first_bid:
+                    self.interlocking.release_block(tr.train_id, bid)
+            kept: List[str] = [b for b in tr.reserved_blocks if b == new_first_bid]
+            if new_first_bid and new_first_bid not in kept:
+                if not self.interlocking.reserve_block(tr.train_id, new_first_bid):
+                    return False
+                kept.append(new_first_bid)
+            tr.reserved_blocks = kept
+
+        tr.route_edges = list(new_route_edges)
+        tr.cum_edge_end_m = cum
+        tr.total_length_m = acc
+        tr.stop_edge_dwells = new_dwells
+        tr.stop_edge_sched_dep = new_sched_deps
+        tr.stop_edge_stations = new_stop_stations
+        tr.reversal_edge_indices = self._compute_reversal_indices(new_route_edges)
+        self._apply_chain_updates(chain_updates)
+        return True
 
     def reroute_train(self, train_id: str, new_route_edges: List[str]) -> bool:
         """
         Replaces upcoming route edges from the current edge onward after validating
         graph connectivity, consist compatibility, remaining station dwells, and block locks.
-        When `chain_rakes=True` and the arrival track changes, also updates the chained next leg.
+        When `chain_rakes=True` and the arrival track changes, also updates chained next legs.
         """
         tr = self.trains.get(train_id)
         if tr is None or tr.status == "completed" or not new_route_edges:
@@ -339,52 +520,17 @@ class RailSimulator:
         prefix = tr.route_edges[:tr.edge_idx]
         updated_edges = prefix + list(new_route_edges)
 
-        nxt_update = None
+        chain_updates = None
         old_dest = tr.route_edges[-1]
         new_dest = updated_edges[-1]
         if self.chain_rakes and tr.next_train_id and tr.next_train_id in self.trains and new_dest != old_dest:
-            nxt_update = self._plan_chained_next_leg(tr, old_dest, new_dest)
-            if nxt_update is None:
+            chain_updates = self._plan_chained_chain(tr, old_dest, new_dest)
+            if chain_updates is None:
                 return False
 
         cum, acc = self._compute_cum_lengths(updated_edges)
-
-        # Remap uncompleted future intermediate stops by station_id onto the new suffix
-        new_dwells: Dict[int, float] = {}
-        new_sched_deps: Dict[int, float] = {}
-        new_stop_stations: Dict[int, str] = {}
         suffix_start = tr.edge_idx
-        search_cursor = suffix_start + 1
-        for old_idx in sorted(tr.stop_edge_dwells.keys()):
-            if old_idx in tr.completed_stops or old_idx < suffix_start:
-                continue
-            if old_idx == suffix_start:
-                new_dwells[suffix_start] = tr.stop_edge_dwells[old_idx]
-                if old_idx in tr.stop_edge_sched_dep:
-                    new_sched_deps[suffix_start] = tr.stop_edge_sched_dep[old_idx]
-                if old_idx in tr.stop_edge_stations:
-                    new_stop_stations[suffix_start] = tr.stop_edge_stations[old_idx]
-                continue
-            st_id = tr.stop_edge_stations.get(old_idx)
-            if not st_id:
-                continue
-            matched_idx: Optional[int] = None
-            fallback_idx: Optional[int] = None
-            for k in range(search_cursor, len(updated_edges) - 1):
-                ed = self.graph.edges[updated_edges[k]]
-                if ed.get("station_id") == st_id:
-                    if fallback_idx is None:
-                        fallback_idx = k
-                    if ed.get("role") in ("platform", "yard"):
-                        matched_idx = k
-                        break
-            target_idx = matched_idx if matched_idx is not None else fallback_idx
-            if target_idx is not None:
-                new_dwells[target_idx] = tr.stop_edge_dwells[old_idx]
-                if old_idx in tr.stop_edge_sched_dep:
-                    new_sched_deps[target_idx] = tr.stop_edge_sched_dep[old_idx]
-                new_stop_stations[target_idx] = st_id
-                search_cursor = target_idx + 1
+        new_dwells, new_sched_deps, new_stop_stations = self._remap_uncompleted_stops(tr, updated_edges, suffix_start)
 
         # Keep already-visited prefix blocks (until tail clears them) and blocks present ahead;
         # immediately release any ahead-only blocks from the superseded old route.
@@ -413,17 +559,7 @@ class RailSimulator:
         tr.completed_reversals = {idx for idx in tr.completed_reversals if idx <= suffix_start}
         tr.reversal_edge_indices = self._compute_reversal_indices(updated_edges)
         tr.reserved_blocks = kept_blocks
-
-        if nxt_update is not None:
-            nxt, nxt_edges, nxt_dwells, nxt_sched_deps, nxt_stop_stations = nxt_update
-            nxt_cum, nxt_acc = self._compute_cum_lengths(nxt_edges)
-            nxt.route_edges = nxt_edges
-            nxt.cum_edge_end_m = nxt_cum
-            nxt.total_length_m = nxt_acc
-            nxt.stop_edge_dwells = nxt_dwells
-            nxt.stop_edge_sched_dep = nxt_sched_deps
-            nxt.stop_edge_stations = nxt_stop_stations
-            nxt.reversal_edge_indices = self._compute_reversal_indices(nxt_edges)
+        self._apply_chain_updates(chain_updates)
         return True
 
     def _edge_index_for_dist(self, tr: TrainState, dist_m: float) -> int:
@@ -484,15 +620,41 @@ class RailSimulator:
             idx += 1
         return tuple(cgs)
 
+    def _resource_id_for_edge(self, eid: str) -> Optional[str]:
+        bid = self.graph.block_of_edge.get(eid)
+        if not bid:
+            return None
+        kb = self.graph.blocks_by_id.get(bid)
+        return str(kb.get("resource_id") or bid) if kb else bid
+
+    def _other_train_edge_on_resource(self, other_tr: TrainState, rid: str) -> Optional[str]:
+        """Finds the directed edge on `other_tr.route_edges` closest to `edge_idx` mapping to `rid`."""
+        best_eid: Optional[str] = None
+        best_dist = 10**9
+        lo = max(0, other_tr.edge_idx - 32)
+        for idx in range(lo, len(other_tr.route_edges)):
+            oe = other_tr.route_edges[idx]
+            if self._resource_id_for_edge(oe) == rid:
+                d = abs(idx - other_tr.edge_idx)
+                if d < best_dist:
+                    best_dist = d
+                    best_eid = oe
+                    if d == 0:
+                        break
+        return best_eid
+
     def _single_track_opposing_occupied(self, tr: TrainState, start_idx: int) -> bool:
-        """Prevents opposing trains from entering the same single-track token section simultaneously."""
+        """
+        Prevents opposing trains from entering the same single-track token section,
+        forced single-track outage span, or wrong-line Gleiswechselbetrieb corridor span.
+        """
         if start_idx >= len(tr.route_edges):
             return False
         bid0 = self.graph.block_of_edge.get(tr.route_edges[start_idx])
         k0 = start_idx
         span_token: Optional[str] = None
         while k0 < len(tr.route_edges) and self.graph.block_of_edge.get(tr.route_edges[k0]) == bid0:
-            span_token = self.graph.single_track_edge_span.get(tr.route_edges[k0])
+            span_token = self.graph.corridor_rail_span.get(tr.route_edges[k0])
             if span_token is not None:
                 break
             k0 += 1
@@ -500,44 +662,62 @@ class RailSimulator:
             return False
 
         e0 = tr.route_edges[k0]
-        my_dir = e0[-3:] if e0.endswith(("_fw", "_bw")) else ""
-        if not span_token or not my_dir:
+        if not span_token:
             return False
 
-        # Only enforce token lock when first entering this single-track span
-        if k0 > 0 and self.graph.single_track_edge_span.get(tr.route_edges[k0 - 1]) == span_token:
+        # Only enforce directional span lock when first entering this corridor rail span
+        if k0 > 0 and self.graph.corridor_rail_span.get(tr.route_edges[k0 - 1]) == span_token:
             return False
 
-        span_rids: Set[str] = set()
+        e0_obj = self.graph.edges[e0]
+        is_wrong_line = e0_obj.get("nominal_direction") is False
+        is_single_track = e0 in self.graph.single_track_edge_span
+        is_forced_st = e0 in self.graph.forced_single_track_edges
+
+        # Map resource_id -> expected same-direction edge along tr.route_edges
+        check_rids: Dict[str, str] = {}
         k = k0
+        crossed_junction = False
+        exited_junc_span: Optional[str] = None
         while k < len(tr.route_edges):
             ke = tr.route_edges[k]
-            if self.graph.single_track_edge_span.get(ke) != span_token:
+            ke_obj = self.graph.edges[ke]
+            ke_span = self.graph.corridor_rail_span.get(ke)
+
+            if ke_span == span_token and not crossed_junction:
+                pass
+            elif is_wrong_line or is_single_track:
+                if ke_obj.get("station_id") or "_lp" in ke:
+                    break
+                if ke_obj.get("junction_id"):
+                    crossed_junction = True
+                elif ke_obj.get("nominal_direction") is False or ke in self.graph.single_track_edge_span:
+                    pass
+                elif crossed_junction and is_forced_st and ke_span is not None:
+                    # Also guard the immediately connected post-junction corridor span against opposing wrong-line traffic
+                    if exited_junc_span is None:
+                        exited_junc_span = ke_span
+                    elif ke_span != exited_junc_span:
+                        break
+                else:
+                    break
+            else:
                 break
-            kbid = self.graph.block_of_edge.get(ke)
-            if kbid:
-                kb = self.graph.blocks_by_id.get(kbid)
-                span_rids.add(str(kb.get("resource_id") or kbid) if kb else kbid)
+
+            rid = self._resource_id_for_edge(ke)
+            if rid and rid not in check_rids:
+                check_rids[rid] = ke
             k += 1
 
-        for rid in span_rids:
+        for rid, my_eid in check_rids.items():
             owner_id = self.interlocking.resource_owner.get(rid)
             if not owner_id or owner_id == tr.train_id:
                 continue
             other_tr = self.trains.get(owner_id)
             if other_tr is None:
                 return True
-            lo = max(0, other_tr.edge_idx - 3)
-            hi = min(len(other_tr.route_edges), other_tr.edge_idx + 40)
-            other_dir = ""
-            for oe in other_tr.route_edges[lo:hi]:
-                if self.graph.single_track_edge_span.get(oe) == span_token and oe.endswith(("_fw", "_bw")):
-                    obid = self.graph.block_of_edge.get(oe)
-                    orid = str(self.graph.blocks_by_id.get(obid, {}).get("resource_id") or obid) if obid else ""
-                    if orid in span_rids:
-                        other_dir = oe[-3:]
-                        break
-            if not other_dir or other_dir != my_dir:
+            other_eid = self._other_train_edge_on_resource(other_tr, rid)
+            if other_eid is None or other_eid != my_eid:
                 return True
         return False
 
@@ -656,8 +836,17 @@ class RailSimulator:
             if bid and tr.cum_edge_end_m[idx] >= tail_m - 5.0:
                 active_tail_blocks.add(bid)
 
+        reserved_set = set(tr.reserved_blocks)
+        ahead_blocks: Set[str] = set()
+        for k in range(tr.edge_idx + 1, len(tr.route_edges)):
+            b = self.graph.block_of_edge.get(tr.route_edges[k])
+            if b:
+                if b not in reserved_set:
+                    break
+                ahead_blocks.add(b)
+
         for bid in tr.reserved_blocks:
-            if bid == cur_bid or bid in active_tail_blocks:
+            if bid == cur_bid or bid in active_tail_blocks or bid in ahead_blocks:
                 still_kept.append(bid)
             else:
                 # Double-check whether bid lies completely behind tail_m within recent span
@@ -666,9 +855,7 @@ class RailSimulator:
                     if self.graph.block_of_edge.get(tr.route_edges[idx]) == bid:
                         max_m = max(max_m, tr.cum_edge_end_m[idx])
                         break
-                # Keep if it also appears strictly ahead of edge_idx in remaining reserved zone
                 if max_m < 0.0:
-                    # Ahead-only reserved block
                     still_kept.append(bid)
                 elif tail_m > max_m + 5.0:
                     self.interlocking.release_block(tr.train_id, bid)
@@ -919,10 +1106,12 @@ class RailSimulator:
                     v_new = max(0.0, tr.speed_mps - eff_decel * step_dt)
             elif rem_dist <= 0.01:
                 v_new = 0.0
-            elif rem_dist <= max(4.0, req_brake_m) or tr.speed_mps > edge_vmax + 0.2:
+            elif rem_dist <= max(4.0, req_brake_m):
                 v_new = max(0.0, tr.speed_mps - eff_decel * step_dt)
                 if v_new < 0.8 and rem_dist > 0.01:
                     v_new = min(1.5, rem_dist / step_dt)
+            elif tr.speed_mps > edge_vmax + 0.2:
+                v_new = max(edge_vmax, tr.speed_mps - eff_decel * step_dt)
             else:
                 turnout_target_v = self._upcoming_speed_restriction_target(tr, c_vmax, grade, base_decel, step_dt)
                 if turnout_target_v is not None and tr.speed_mps > turnout_target_v:
@@ -974,8 +1163,9 @@ class RailSimulator:
                 tr.delay_sec = max(0.0, self.time_sec - tr.scheduled_arrival_sec)
                 self._handoff_to_next_leg(tr)
 
-        if len(post_active) > 1 or (post_active and self.stabled_rakes_at_end):
-            self._detect_collisions(post_active)
+        active_for_col = [t for t in post_active if t.status != "completed"]
+        if len(active_for_col) > 1 or (active_for_col and self.stabled_rakes_at_end):
+            self._detect_collisions(active_for_col)
 
         if any_progress or active_trains == 0:
             self._last_progress_sec = self.time_sec

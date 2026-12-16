@@ -111,21 +111,23 @@ def select_controllable_trains(
 def build_pool_context(
     sim: DispatchableRailSimulator,
     active_pool: Sequence[TrainState],
-) -> Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]]:
-    """Precomputes per-train blocks, single-track tokens, next stop, and XY coordinates once per step."""
+) -> Dict[str, Tuple[Set[str], Dict[str, int], Dict[str, str], Optional[str], float, float]]:
+    """Precomputes per-train blocks, block order, single-track tokens, next stop, and XY once per step."""
     graph = sim.graph
-    ctx: Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]] = {}
+    ctx: Dict[str, Tuple[Set[str], Dict[str, int], Dict[str, str], Optional[str], float, float]] = {}
     for nb in active_pool:
         if nb.status in ("completed", "waiting_inbound"):
             continue
-        nb_blocks = set(_upcoming_block_set(sim, nb, horizon_edges=12))
+        nb_blocks_seq = _upcoming_block_set(sim, nb, horizon_edges=12)
+        nb_blocks = set(nb_blocks_seq)
+        nb_block_pos = {bid: idx for idx, bid in enumerate(nb_blocks_seq)}
         nb_tokens = _upcoming_single_track_tokens(sim, nb, horizon_edges=20)
         _, nb_next_st, _ = _next_stop_info(sim, nb)
         nb_e = graph.edges.get(nb.route_edges[nb.edge_idx], {})
         nb_node = graph.nodes.get(nb_e.get("from_node", ""), {})
         nb_x = float(nb_node.get("x", 0.0))
         nb_y = float(nb_node.get("y", 0.0))
-        ctx[nb.train_id] = (nb_blocks, nb_tokens, nb_next_st, nb_x, nb_y)
+        ctx[nb.train_id] = (nb_blocks, nb_block_pos, nb_tokens, nb_next_st, nb_x, nb_y)
     return ctx
 
 
@@ -134,7 +136,7 @@ def extract_train_observation(
     tr: TrainState,
     route_gen: CandidateRouteGenerator,
     active_pool: Optional[Sequence[TrainState]] = None,
-    pool_ctx: Optional[Dict[str, Tuple[Set[str], Dict[str, str], Optional[str], float, float]]] = None,
+    pool_ctx: Optional[Dict[str, Tuple[Set[str], Dict[str, int], Dict[str, str], Optional[str], float, float]]] = None,
 ) -> Dict[str, np.ndarray]:
     """
     Extracts structured observation tensors + action masks for a single train `tr`:
@@ -228,6 +230,7 @@ def extract_train_observation(
 
     # 2. Neighbor context entities (up to MAX_NEIGHBORS)
     up_block_set = set(up_blocks)
+    my_block_pos = {bid: idx for idx, bid in enumerate(up_blocks)}
     my_x = float(graph.nodes.get(cur_edge.get("from_node", ""), {}).get("x", 0.0))
     my_y = float(graph.nodes.get(cur_edge.get("from_node", ""), {}).get("y", 0.0))
 
@@ -235,12 +238,13 @@ def extract_train_observation(
         o for o in sim.trains.values() if o.status not in ("completed", "waiting_inbound")
     ]
     ctx = pool_ctx if pool_ctx is not None else build_pool_context(sim, pool)
-    scored_nbs: List[Tuple[float, TrainState, bool, bool, bool, float, float]] = []
+    scored_nbs: List[Tuple[float, TrainState, bool, bool, bool, float, float, bool]] = []
     for nb in pool:
         if nb.train_id == tr.train_id or nb.status in ("completed", "waiting_inbound"):
             continue
-        nb_blocks, nb_tokens, nb_next_st, nb_x, nb_y = ctx[nb.train_id]
-        shared_blk = bool(up_block_set & nb_blocks)
+        nb_blocks, nb_block_pos, nb_tokens, nb_next_st, nb_x, nb_y = ctx[nb.train_id]
+        shared_bids = up_block_set & nb_blocks
+        shared_blk = bool(shared_bids)
         shared_st = False
         opp_dir = 0.0
         for tok, my_d in st_tokens.items():
@@ -250,6 +254,20 @@ def extract_train_observation(
                 if my_d and nb_d:
                     opp_dir = 1.0 if my_d == nb_d else -1.0
                 break
+        nb_trailing_same_dir = False
+        if shared_blk and opp_dir >= 0.0:
+            ordered_shared = sorted(shared_bids, key=lambda b: my_block_pos[b])
+            first_shared = ordered_shared[0]
+            same_order = all(
+                nb_block_pos[ordered_shared[i]] < nb_block_pos[ordered_shared[i + 1]]
+                for i in range(len(ordered_shared) - 1)
+            )
+            if (
+                same_order
+                and nb_block_pos[first_shared] > my_block_pos[first_shared]
+                and (len(ordered_shared) >= 2 or (up_blocks and first_shared == up_blocks[0]))
+            ):
+                nb_trailing_same_dir = True
         same_stn = bool(next_st_id and nb_next_st == next_st_id)
         euclid_km = ((my_x - nb_x) ** 2 + (my_y - nb_y) ** 2) ** 0.5 / 1000.0
 
@@ -258,7 +276,7 @@ def extract_train_observation(
 
         # Lower score = higher relevance
         rel_score = euclid_km - (30.0 if shared_st else 0.0) - (20.0 if shared_blk else 0.0) - (10.0 if same_stn else 0.0)
-        scored_nbs.append((rel_score, nb, shared_blk, shared_st, same_stn, opp_dir, euclid_km))
+        scored_nbs.append((rel_score, nb, shared_blk, shared_st, same_stn, opp_dir, euclid_km, nb_trailing_same_dir))
 
     scored_nbs.sort(key=lambda x: x[0])
     neighbors = np.zeros((MAX_NEIGHBORS, NEIGHBOR_DIM), dtype=np.float32)
@@ -266,11 +284,11 @@ def extract_train_observation(
     opposing_st_conflict = False
     faster_behind_conflict = False
 
-    for k, (_, nb, shared_blk, shared_st, same_stn, opp_dir, euclid_km) in enumerate(scored_nbs[:MAX_NEIGHBORS]):
+    for k, (_, nb, shared_blk, shared_st, same_stn, opp_dir, euclid_km, nb_trailing_same_dir) in enumerate(scored_nbs[:MAX_NEIGHBORS]):
         if shared_st and opp_dir < 0.0:
             opposing_st_conflict = True
         if (
-            shared_blk
+            nb_trailing_same_dir
             and nb.priority < tr.priority
             and float(nb.consist["max_speed_mps"]) > float(tr.consist["max_speed_mps"]) + 5.0
         ):
@@ -345,7 +363,7 @@ def extract_train_observation(
             (sim.time_sec < tr.hold_until_sec - 1.0)
             or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 150.0)
             or (tr.status in ("dwelling", "reversing") and tr.dwell_remaining_sec > 30.0)
-            or (not opposing_st_conflict and not faster_behind_conflict)
+            or (not opposing_st_conflict and not faster_behind_conflict and occ_cnt == 0)
         ):
             hold_mask[1:] = False
         if tr.status in ("dwelling", "reversing"):

@@ -552,6 +552,113 @@ class TestSimulatorAndEpisodes(unittest.TestCase):
         self.assertEqual(res["completed_trains"], len(rk_svcs))
         self.assertIn(chosen_rk["rake_id"], sim.stabled_rakes_at_end)
 
+    def test_corridor_rail_span_covers_four_track_corridors(self) -> None:
+        quad_edges = [
+            eid for eid, e in self.net["edges"].items()
+            if e.get("corridor_id") == "Stadtbahn_West_Outer"
+            and e.get("role") in ("fast", "slow")
+            and not e.get("station_id")
+            and not e.get("junction_id")
+        ]
+        self.assertGreater(len(quad_edges), 0)
+        for eid in quad_edges:
+            self.assertIn(eid, self.graph.corridor_rail_span)
+            self.assertNotIn(eid, self.graph.single_track_edge_span)
+
+    def test_wrong_line_active_double_track_prevents_head_on_deadlock(self) -> None:
+        # Close Donau_NW_Approach_TR so eastbound traffic must cross to Lpost wrong-line before Wye_Donau_NW
+        import copy
+        pnet = copy.deepcopy(self.net)
+        for eid, e in pnet["edges"].items():
+            if eid.startswith("Donau_NW_Approach_TR_"):
+                e["active"] = False
+                e["operational_status"] = "closed_maintenance"
+        pg = RailGraph(pnet)
+        consist = self.rs["regional_emu_120"]
+        r_fw = pg.find_route(["Neustadt_Crossroads", "Donau_River_City"], consist, prefer_thru=False)
+        r_bw = pg.find_route(["Donau_River_City", "Neustadt_Crossroads"], consist, prefer_thru=False)
+        self.assertIsNotNone(r_fw)
+        self.assertIsNotNone(r_bw)
+        assert r_fw is not None and r_bw is not None
+        base_svc = {
+            "service_class": "Regional",
+            "rolling_stock_type": "regional_emu_120",
+            "departure_day_offset": 0,
+            "departure_sec": 3600.0,
+            "arrival_day_offset": 0,
+            "arrival_sec": 4800.0,
+            "stops": [],
+        }
+        s_fw = dict(base_svc, train_number="WL-FW", route_edges=r_fw.edge_ids)
+        s_bw = dict(base_svc, train_number="WL-BW", route_edges=r_bw.edge_ids)
+        sim = RailSimulator(pnet, self.rs, [s_fw, s_bw], start_sec=3600.0, horizon_sec=3600.0, dt_sec=2.0)
+        res = sim.run_until_complete()
+        self.assertEqual(res["collisions"], 0)
+        self.assertEqual(res["deadlocks"], 0)
+        self.assertEqual(res["completed_trains"], 2)
+
+    def test_freight_routing_prefers_yard_over_sole_platform(self) -> None:
+        gar = self.rs["heavy_freight_cargo"]
+        plan = self.graph.find_route(
+            ["Depot_Rhine_Port", "Port_Chem_Dock"],
+            gar,
+            allow_yard_endpoints=True,
+        )
+        self.assertIsNotNone(plan)
+        assert plan is not None
+        self.assertEqual(self.graph.edges[plan.edge_ids[-1]]["role"], "yard")
+
+    def test_chained_rake_reroute_handles_closed_next_dest_and_stabled_origin(self) -> None:
+        import copy
+        svc_by_num = {s["train_number"]: s for s in self.tt}
+        chosen = None
+        for rk in self.rakes:
+            if len(rk["service_numbers"]) < 2:
+                continue
+            l0 = svc_by_num[rk["service_numbers"][0]]
+            l1 = svc_by_num[rk["service_numbers"][1]]
+            st0_dest = self.graph.edges[l0["route_edges"][-1]].get("station_id")
+            st1_dest = self.graph.edges[l1["route_edges"][-1]].get("station_id")
+            if not st0_dest or not st1_dest:
+                continue
+            c0 = self.rs[l0["rolling_stock_type"]]
+            c1 = self.rs[l1["rolling_stock_type"]]
+            alts0 = [e for e in self.graph.station_candidate_edges(st0_dest, c0, allow_platform=True) if e != l0["route_edges"][-1]]
+            alts1 = [e for e in self.graph.station_candidate_edges(st1_dest, c1, allow_platform=True) if e != l1["route_edges"][-1]]
+            if alts0 and alts1:
+                alt_r0 = self.graph.find_leg_route([l0["route_edges"][0]], {alts0[0]}, c0, allow_yard_transit=True)
+                if alt_r0 and alt_r0[-1] != l0["route_edges"][-1]:
+                    chosen = (rk, l0, l1, alt_r0)
+                    break
+        self.assertIsNotNone(chosen)
+        rk, l0, l1, alt_r0 = chosen
+
+        pnet = copy.deepcopy(self.net)
+        # Close leg 1's nominal destination platform
+        l1_dest = l1["route_edges"][-1]
+        l1_dest_rev = pnet["edges"][l1_dest].get("reverse_edge_id")
+        pnet["edges"][l1_dest]["active"] = False
+        if l1_dest_rev:
+            pnet["edges"][l1_dest_rev]["active"] = False
+
+        dep0 = l0["departure_day_offset"] * 86400.0 + l0["departure_sec"]
+        sim = RailSimulator(
+            pnet,
+            self.rs,
+            [l0, l1],
+            start_sec=max(0.0, dep0 - 600.0),
+            horizon_sec=12.0 * 3600.0,
+            dt_sec=4.0,
+            rakes=[rk],
+            chain_rakes=True,
+        )
+        # Reassign stabled leg 0 route onto alt_r0 even while leg 1's nominal destination is closed
+        self.assertTrue(sim.reassign_unspawned_route(l0["train_number"], alt_r0))
+        res = sim.run_until_complete()
+        self.assertEqual(res["collisions"], 0)
+        self.assertEqual(res["deadlocks"], 0)
+        self.assertEqual(res["completed_trains"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

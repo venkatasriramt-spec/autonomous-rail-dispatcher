@@ -8,6 +8,7 @@ Unit and integration tests for the AI dispatcher subsystem:
   - Zero-shot policy inference on held-out slice
 """
 
+import copy
 import json
 import os
 import sys
@@ -21,6 +22,7 @@ if ROOT_DIR not in sys.path:
 
 from dispatcher.baselines import FIFOBaseline, SmartLookaheadBaseline
 from dispatcher.env import RailDispatchEnv
+from dispatcher.features import build_pool_context, extract_train_observation
 from dispatcher.model import EntityAttentionActorCritic
 from dispatcher.policy import HybridAIDispatcher, NeuralDispatcherPolicy
 from dispatcher.scenarios import ScenarioBank
@@ -148,6 +150,261 @@ class TestDispatcherAdapterAndEnv(unittest.TestCase):
             pol.act(sim, rg)
             sim.step()
         self.assertEqual(sim.collisions, 0)
+
+    def test_stabled_and_turnaround_origin_reassignment(self) -> None:
+        ep = self.bank.build_slice_episode(
+            "alpine_zero_shot_train", seed=17, severity="none", num_passenger=8, num_freight=2, inject_disruptions=False
+        )
+        net = copy.deepcopy(ep.net_dict)
+        base_sim = DispatchableRailSimulator(
+            net, ep.rolling_stock, ep.services, start_sec=ep.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        cands = []
+        for tr in base_sim.trains.values():
+            st = base_sim.graph.edges[tr.route_edges[0]].get("station_id")
+            if st and len(base_sim.graph.station_candidate_edges(st, tr.consist, allow_platform=True, allow_yard=True)) >= 2:
+                cands.append(tr)
+            if len(cands) == 2:
+                break
+        self.assertEqual(len(cands), 2)
+
+        closed_ids = {tr.route_edges[0] for tr in cands}
+        for eid in closed_ids:
+            net["edges"][eid]["active"] = False
+
+        sub_svcs = [s for s in ep.services if s["train_number"] in {t.train_id for t in cands}]
+        sim = DispatchableRailSimulator(
+            net, ep.rolling_stock, sub_svcs, start_sec=ep.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        tids = [t.train_id for t in cands]
+        sim.trains[tids[0]].status = "stabled"
+        sim.trains[tids[1]].status = "turnaround"
+        for tid in tids:
+            sim.trains[tid].actual_departure_sec = None
+            sim.trains[tid].edge_idx = 0
+            sim.trains[tid].reserved_blocks.clear()
+
+        rg = CandidateRouteGenerator(sim)
+        for tid in tids:
+            opts = rg.get_candidates(sim.trains[tid], force_refresh=True)
+            self.assertFalse(opts[ROUTE_KEEP].valid)
+            self.assertTrue(opts[ROUTE_ALT_PLATFORM].valid)
+            self.assertTrue(opts[ROUTE_ALT_PLATFORM].is_origin_reassignment)
+            self.assertTrue(sim.apply_candidate_option(tid, opts[ROUTE_ALT_PLATFORM]))
+            self.assertTrue(sim.graph.is_edge_compatible(sim.trains[tid].route_edges[0], sim.trains[tid].consist))
+        self.assertEqual(sim.metrics.origin_reassignments, 2)
+
+    def test_same_station_ecs_detour_with_closed_dest_and_shunt_reversal(self) -> None:
+        tt, _ = self.bank.get_master_timetable()
+        full_net = self.bank.get_network("full")
+        net = copy.deepcopy(full_net)
+        ecs_svcs = [
+            s for s in tt
+            if s.get("service_type") in ("ecs_pullout", "ecs_return")
+            and s.get("origin_station") == s.get("dest_station")
+        ]
+        chosen = None
+        for svc in ecs_svcs:
+            dest_eid = svc["route_edges"][-1]
+            # Check station has another active edge of same role
+            tmp_sim = DispatchableRailSimulator(
+                net, self.bank.rolling_stock, [svc], start_sec=0.0, horizon_sec=3600.0, dt_sec=2.0
+            )
+            tr0 = tmp_sim.trains[svc["train_number"]]
+            dest_role = tmp_sim.graph.edges[dest_eid].get("role", "platform")
+            alt_edges = [
+                e for e in tmp_sim.graph.station_candidate_edges(
+                    svc["dest_station"],
+                    tr0.consist,
+                    allow_platform=(dest_role == "platform"),
+                    allow_yard=(dest_role == "yard"),
+                )
+                if e != dest_eid and e != tr0.route_edges[0]
+            ]
+            if alt_edges:
+                chosen = svc
+                break
+        self.assertIsNotNone(chosen)
+        closed_eid = chosen["route_edges"][-1]
+        net["edges"][closed_eid]["active"] = False
+
+        dep = chosen["departure_day_offset"] * 86400.0 + chosen["departure_sec"]
+        sim = DispatchableRailSimulator(
+            net, self.bank.rolling_stock, [chosen], start_sec=max(0.0, dep - 60.0), horizon_sec=3600.0, dt_sec=2.0
+        )
+        rg = CandidateRouteGenerator(sim)
+        tr = sim.trains[chosen["train_number"]]
+        opts = rg.get_candidates(tr, force_refresh=True)
+        self.assertFalse(opts[ROUTE_KEEP].valid)
+        chosen_opt = opts[ROUTE_DETOUR] if opts[ROUTE_DETOUR].valid else opts[ROUTE_ALT_PLATFORM]
+        self.assertTrue(chosen_opt.valid)
+        self.assertGreaterEqual(len(chosen_opt.new_edges), 2)
+        self.assertTrue(sim.apply_candidate_option(tr.train_id, chosen_opt))
+
+    def test_freight_alt_platform_prefers_yard_and_local_detour_clamps_stops(self) -> None:
+        # 1. Local detour preserves subsequent uncompleted intermediate stops
+        ep_m = self.bank.build_slice_episode(
+            "alpine_zero_shot_train", seed=19, severity="none", num_passenger=8, num_freight=0, inject_disruptions=False
+        )
+        sim_m = DispatchableRailSimulator(
+            ep_m.net_dict, ep_m.rolling_stock, ep_m.services, start_sec=ep_m.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        rg_m = CandidateRouteGenerator(sim_m)
+        checked_clamp = False
+        for tr in sim_m.trains.values():
+            plat_indices = [
+                k for k in range(2, len(tr.route_edges) - 6)
+                if sim_m.graph.edges[tr.route_edges[k]].get("role") == "platform"
+                and sim_m.graph.edges[tr.route_edges[k]].get("station_id")
+            ]
+            for s0 in plat_indices:
+                s1 = s0 + 3
+                st0 = sim_m.graph.edges[tr.route_edges[s0]]["station_id"]
+                alts = [
+                    e for e in sim_m.graph.station_candidate_edges(st0, tr.consist, allow_platform=True)
+                    if e != tr.route_edges[s0]
+                ]
+                if not alts:
+                    continue
+                tr.stop_edge_dwells[s0] = 30.0
+                tr.stop_edge_stations[s0] = str(st0)
+                tr.stop_edge_dwells[s1] = 30.0
+                tr.stop_edge_stations[s1] = sim_m.graph.edges[tr.route_edges[s1]].get("station_id") or "CLAMP_STOP"
+                for ae in alts:
+                    res = rg_m._build_local_detour(tr, s0, {ae}, penalties={}, prefer_thru=False)
+                    if res is not None:
+                        # Must clamp rejoin_idx <= s1 and preserve tr.route_edges[s1] in suffix
+                        self.assertIn(tr.route_edges[s1], res)
+                        checked_clamp = True
+                        break
+                if checked_clamp:
+                    break
+            if checked_clamp:
+                break
+        self.assertTrue(checked_clamp)
+
+        # 2. Freight routed to a passenger platform prefers free yard track on busy terminal
+        ep_f = self.bank.build_slice_episode(
+            "coastal_industrial_split_test", seed=204, severity="heavy", num_passenger=0, num_freight=8, inject_disruptions=False
+        )
+        sim_f = DispatchableRailSimulator(
+            ep_f.net_dict, ep_f.rolling_stock, ep_f.services, start_sec=ep_f.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        rg_f = CandidateRouteGenerator(sim_f)
+        found_freight_yard = False
+        for tr in sim_f.trains.values():
+            end_st = tr.dest_station
+            if not end_st or tr.service_class != "Freight":
+                continue
+            plats = sim_f.graph.station_candidate_edges(end_st, tr.consist, allow_platform=True, allow_yard=False)
+            yards = sim_f.graph.station_candidate_edges(end_st, tr.consist, allow_platform=False, allow_yard=True)
+            if not (plats and yards):
+                continue
+            plan_p = sim_f.graph.find_route(
+                [tr.origin_station, end_st],
+                tr.consist,
+                allow_yard_endpoints=False,
+                goal_edge_override=plats[:1],
+            )
+            if plan_p and len(plan_p.edge_ids) >= 5:
+                tr.route_edges = list(plan_p.edge_ids)
+                tr.cum_edge_end_m, tr.total_length_m = sim_f._compute_cum_lengths(tr.route_edges)
+                end_eid = tr.route_edges[-1]
+                end_bid = sim_f.graph.block_of_edge.get(end_eid)
+                if end_bid:
+                    sim_f.interlocking.reserve_block("DUMMY_BLOCKER", end_bid)
+                    tr.edge_idx = max(0, len(tr.route_edges) - 3)
+                    tr.dist_along_route_m = tr.cum_edge_end_m[tr.edge_idx] - 10.0
+                    opts = rg_f.get_candidates(tr, force_refresh=True)
+                    if opts[ROUTE_ALT_PLATFORM].valid:
+                        self.assertEqual(
+                            sim_f.graph.edges[opts[ROUTE_ALT_PLATFORM].new_edges[-1]].get("role"),
+                            "yard",
+                        )
+                        found_freight_yard = True
+                        break
+        self.assertTrue(found_freight_yard)
+
+    def test_faster_behind_directional_and_hold_mask(self) -> None:
+        ep = self.bank.build_slice_episode(
+            "alpine_zero_shot_test", seed=25, severity="none", num_passenger=4, num_freight=1, inject_disruptions=False
+        )
+        # Synthesize two trains sharing the exact same route: slow Regional and faster ICE
+        svc_base = copy.deepcopy(max(ep.services, key=lambda x: len(x["route_edges"])))
+        self.assertGreaterEqual(len(svc_base["route_edges"]), 20)
+
+        slow_svc = copy.deepcopy(svc_base)
+        slow_svc["train_number"] = "SLOW_1"
+        slow_svc["service_class"] = "Regional"
+        slow_svc["priority"] = 3
+
+        fast_svc = copy.deepcopy(svc_base)
+        fast_svc["train_number"] = "FAST_1"
+        fast_svc["service_class"] = "HighSpeed"
+        fast_svc["priority"] = 1
+
+        sim = DispatchableRailSimulator(
+            ep.net_dict, ep.rolling_stock, [slow_svc, fast_svc], start_sec=ep.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        rg = CandidateRouteGenerator(sim)
+        slow_tr = sim.trains["SLOW_1"]
+        fast_tr = sim.trains["FAST_1"]
+        slow_tr.priority = 3
+        fast_tr.priority = 1
+        slow_tr.consist = dict(slow_tr.consist, max_speed_mps=25.0)
+        fast_tr.consist = dict(fast_tr.consist, max_speed_mps=69.4)
+        slow_tr.status = "running"
+        fast_tr.status = "running"
+
+        # Case A: Fast train behind slow train -> faster_behind_conflict = 1.0 & hold_mask enabled
+        slow_tr.edge_idx = 8
+        fast_tr.edge_idx = 1
+        pool = [slow_tr, fast_tr]
+        obs_a = extract_train_observation(sim, slow_tr, rg, active_pool=pool, pool_ctx=build_pool_context(sim, pool))
+        self.assertEqual(obs_a["ego"][28], 1.0)
+        self.assertTrue(bool(obs_a["hold_mask"][1:].any()))
+
+        # Case B: Fast train ahead of slow train -> faster_behind_conflict = 0.0
+        slow_tr.edge_idx = 1
+        fast_tr.edge_idx = 8
+        obs_b = extract_train_observation(sim, slow_tr, rg, active_pool=pool, pool_ctx=build_pool_context(sim, pool))
+        self.assertEqual(obs_b["ego"][28], 0.0)
+
+        # Case C: Opposing direction on shared blocks -> faster_behind_conflict = 0.0
+        fast_tr.route_edges = list(reversed(slow_tr.route_edges))
+        fast_tr.edge_idx = 2
+        obs_c = extract_train_observation(sim, slow_tr, rg, active_pool=pool, pool_ctx=build_pool_context(sim, pool))
+        self.assertEqual(obs_c["ego"][28], 0.0)
+
+    def test_tue_light_zero_unroutable_trains_at_t0(self) -> None:
+        ep = self.bank.build_full_timetable_day("tue", seed=1002, severity="light")
+        sim = DispatchableRailSimulator(
+            ep.net_dict,
+            ep.rolling_stock,
+            ep.services,
+            rakes=ep.rakes,
+            chain_rakes=ep.chain_rakes,
+            start_sec=ep.start_sec,
+            horizon_sec=ep.horizon_sec,
+            dt_sec=ep.dt_sec,
+        )
+        rg = CandidateRouteGenerator(sim)
+        blocked = 0
+        unroutable = []
+        for tr in list(sim.trains.values()):
+            opts = rg.get_candidates(tr)
+            if not opts[ROUTE_KEEP].valid:
+                blocked += 1
+                if opts[ROUTE_DETOUR].valid:
+                    ok = sim.apply_candidate_option(tr.train_id, opts[ROUTE_DETOUR])
+                elif opts[ROUTE_ALT_PLATFORM].valid:
+                    ok = sim.apply_candidate_option(tr.train_id, opts[ROUTE_ALT_PLATFORM])
+                else:
+                    ok = False
+                if not ok:
+                    unroutable.append((tr.train_id, tr.service_type, tr.status))
+        self.assertGreater(blocked, 0)
+        self.assertEqual(unroutable, [])
 
 
 if __name__ == "__main__":
