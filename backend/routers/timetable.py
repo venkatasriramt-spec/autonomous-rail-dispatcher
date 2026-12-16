@@ -1,6 +1,6 @@
 """
 backend/routers/timetable.py
-Relational SQLite endpoints for services (1,060), station schedule boards (149),
+Paginated SQLite endpoints for services (1,060), station schedule boards (149),
 physical rakes (122), and rolling stock consist specifications (12).
 """
 
@@ -21,17 +21,28 @@ def list_services(
     service_type: Optional[str] = Query(None),
     corridor: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    sort_by: str = Query("departure_sec"),
+    sort_dir: str = Query("asc"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=0, le=2000),
 ) -> Dict[str, Any]:
-    services = database.get_services(
+    services, total = database.get_services(
         day=day,
         service_class=service_class,
         service_type=service_type,
         corridor=corridor,
         search=search,
+        sort_by=sort_by,
+        sort_dir=sort_dir,
+        page=page,
+        page_size=page_size,
     )
     return {
-        "count": len(services),
+        "count": total,
+        "page": page,
+        "page_size": page_size,
         "corridors": database.get_distinct_corridors(),
+        "service_classes": database.get_distinct_service_classes(),
         "services": services,
     }
 
@@ -48,14 +59,23 @@ def get_service_detail(train_number: str) -> Dict[str, Any]:
 def get_station_schedule(
     station_id: str,
     day: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=0, le=500),
 ) -> Dict[str, Any]:
     st = network_repo.get_station(station_id)
     if st is None:
         raise HTTPException(status_code=404, detail=f"Station '{station_id}' not found.")
-    movements = database.get_station_board(station_id, day=day)
+    movements, total = database.get_station_board(
+        station_id,
+        day=day,
+        page=page,
+        page_size=page_size,
+    )
     return {
         "station": st,
-        "count": len(movements),
+        "count": total,
+        "page": page,
+        "page_size": page_size,
         "movements": movements,
     }
 
@@ -64,9 +84,16 @@ def get_station_schedule(
 def list_rakes(
     rolling_stock_type: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=0, le=500),
 ) -> Dict[str, Any]:
-    rakes = database.get_rakes(rolling_stock_type=rolling_stock_type, search=search)
-    return {"count": len(rakes), "rakes": rakes}
+    rakes, total = database.get_rakes(
+        rolling_stock_type=rolling_stock_type,
+        search=search,
+        page=page,
+        page_size=page_size,
+    )
+    return {"count": total, "page": page, "page_size": page_size, "rakes": rakes}
 
 
 @router.get("/rolling-stock")

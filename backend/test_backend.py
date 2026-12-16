@@ -49,14 +49,16 @@ def test_health_and_network(client: TestClient):
 
 
 def test_timetable_and_analytics(client: TestClient):
-    r_svcs = client.get("/api/timetable/services")
+    r_svcs = client.get("/api/timetable/services?page=1&page_size=25")
     assert r_svcs.status_code == 200
     svcs = r_svcs.json()
     assert svcs["count"] == 1060
+    assert len(svcs["services"]) == 25
 
-    r_wknd = client.get("/api/timetable/services?day=sat")
+    r_wknd = client.get("/api/timetable/services?day=sat&page=1&page_size=25")
     assert r_wknd.status_code == 200
     assert r_wknd.json()["count"] == 1032
+    assert len(r_wknd.json()["services"]) == 25
 
     first_tn = svcs["services"][0]["train_number"]
     r_det = client.get(f"/api/timetable/services/{first_tn}")

@@ -20,9 +20,11 @@ const TABS = [
 export default function QueryPage() {
   const [activeTab, setActiveTab] = useState('services');
 
-  // Services state
+  // Services state (true server-side pagination & sorting)
   const [services, setServices] = useState([]);
+  const [svcTotal, setSvcTotal] = useState(0);
   const [corridors, setCorridors] = useState([]);
+  const [serviceClasses, setServiceClasses] = useState([]);
   const [svcDay, setSvcDay] = useState('mon');
   const [svcClass, setSvcClass] = useState('all');
   const [svcType, setSvcType] = useState('all');
@@ -33,28 +35,31 @@ export default function QueryPage() {
   const [pageSize, setPageSize] = useState(25);
   const [selectedService, setSelectedService] = useState(null);
 
-  // Station board state
+  // Station board state (lazy loaded only when tab is opened)
   const [stations, setStations] = useState([]);
   const [selectedStationId, setSelectedStationId] = useState('Capital_Central_EW');
   const [stationSearch, setStationSearch] = useState('');
   const [stationDay, setStationDay] = useState('mon');
   const [stationBoard, setStationBoard] = useState([]);
+  const [boardTotal, setBoardTotal] = useState(0);
   const [stationInfo, setStationInfo] = useState(null);
   const [boardPage, setBoardPage] = useState(1);
 
-  // Rakes state
+  // Rakes state (lazy loaded only when tab is opened)
   const [rakes, setRakes] = useState([]);
+  const [rakesTotal, setRakesTotal] = useState(0);
   const [rakeSearch, setRakeSearch] = useState('');
   const [rakeTypeFilter, setRakeTypeFilter] = useState('all');
   const [rakePage, setRakePage] = useState(1);
   const [expandedRake, setExpandedRake] = useState(null);
 
-  // Rolling stock state
+  // Rolling stock state (lazy loaded only when needed)
   const [rollingStock, setRollingStock] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // Load initial stations, rolling stock, rakes
+  // Lazy load stations only when Station tab is opened
   useEffect(() => {
+    if (activeTab !== 'station' || stations.length > 0) return;
     fetch('/api/network/stations')
       .then((r) => r.json())
       .then((d) => {
@@ -62,83 +67,107 @@ export default function QueryPage() {
         setStations(list);
       })
       .catch(() => {});
+  }, [activeTab, stations.length]);
 
+  // Lazy load rolling stock only when Rakes or Rolling Stock tab is opened
+  useEffect(() => {
+    if ((activeTab !== 'rakes' && activeTab !== 'rolling-stock') || rollingStock.length > 0) {
+      return;
+    }
     fetch('/api/timetable/rolling-stock')
       .then((r) => r.json())
       .then((d) => setRollingStock(d.rolling_stock || []))
       .catch(() => {});
-  }, []);
+  }, [activeTab, rollingStock.length]);
 
-  // Load services when filters change
+  // Server-side paginated query for Services
   useEffect(() => {
     if (activeTab !== 'services') return;
+    let active = true;
     setLoading(true);
-    const params = new URLSearchParams({ day: svcDay });
+    const params = new URLSearchParams({
+      day: svcDay,
+      sort_by: svcSort.key,
+      sort_dir: svcSort.dir,
+      page: String(svcPage),
+      page_size: String(pageSize),
+    });
     if (svcClass !== 'all') params.set('service_class', svcClass);
     if (svcType !== 'all') params.set('service_type', svcType);
     if (svcCorridor !== 'all') params.set('corridor', svcCorridor);
     if (svcSearch.trim()) params.set('search', svcSearch.trim());
+
     fetch(`/api/timetable/services?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => {
+        if (!active) return;
         setServices(d.services || []);
+        setSvcTotal(Number(d.count || 0));
         if (d.corridors) setCorridors(d.corridors);
-        setSvcPage(1);
+        if (d.service_classes) setServiceClasses(d.service_classes);
       })
-      .finally(() => setLoading(false));
-  }, [activeTab, svcDay, svcClass, svcType, svcCorridor, svcSearch]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, svcDay, svcClass, svcType, svcCorridor, svcSearch, svcSort, svcPage, pageSize]);
 
-  // Load station schedule
+  // Server-side paginated query for Station Schedule Board
   useEffect(() => {
     if (activeTab !== 'station' || !selectedStationId) return;
+    let active = true;
     setLoading(true);
-    fetch(`/api/timetable/station/${encodeURIComponent(selectedStationId)}?day=${stationDay}`)
+    const params = new URLSearchParams({
+      day: stationDay,
+      page: String(boardPage),
+      page_size: String(pageSize || 25),
+    });
+    fetch(`/api/timetable/station/${encodeURIComponent(selectedStationId)}?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => {
+        if (!active) return;
         setStationInfo(d.station || null);
         setStationBoard(d.movements || []);
-        setBoardPage(1);
+        setBoardTotal(Number(d.count || 0));
       })
-      .finally(() => setLoading(false));
-  }, [activeTab, selectedStationId, stationDay]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, selectedStationId, stationDay, boardPage, pageSize]);
 
-  // Load rakes
+  // Server-side paginated query for Physical Rakes
   useEffect(() => {
     if (activeTab !== 'rakes') return;
+    let active = true;
     setLoading(true);
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({
+      page: String(rakePage),
+      page_size: String(pageSize || 25),
+    });
     if (rakeTypeFilter !== 'all') params.set('rolling_stock_type', rakeTypeFilter);
     if (rakeSearch.trim()) params.set('search', rakeSearch.trim());
     fetch(`/api/timetable/rakes?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => {
+        if (!active) return;
         setRakes(d.rakes || []);
-        setRakePage(1);
+        setRakesTotal(Number(d.count || 0));
       })
-      .finally(() => setLoading(false));
-  }, [activeTab, rakeTypeFilter, rakeSearch]);
-
-  const sortedServices = useMemo(() => {
-    const arr = services.slice();
-    const { key, dir } = svcSort;
-    arr.sort((a, b) => {
-      let va = a[key];
-      let vb = b[key];
-      if (key === 'departure_sec') {
-        va = (a.departure_day_offset || 0) * 86400 + (a.departure_sec || 0);
-        vb = (b.departure_day_offset || 0) * 86400 + (b.departure_sec || 0);
-      }
-      if (typeof va === 'number' && typeof vb === 'number') {
-        return dir === 'asc' ? va - vb : vb - va;
-      }
-      return dir === 'asc'
-        ? String(va ?? '').localeCompare(String(vb ?? ''))
-        : String(vb ?? '').localeCompare(String(va ?? ''));
-    });
-    return arr;
-  }, [services, svcSort]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, rakeTypeFilter, rakeSearch, rakePage, pageSize]);
 
   const toggleSort = (key) => {
+    setSvcPage(1);
     setSvcSort((prev) =>
       prev.key === key ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }
     );
@@ -151,18 +180,6 @@ export default function QueryPage() {
       .catch(() => {});
   };
 
-  const paginate = (items, page) => {
-    if (pageSize <= 0) return { slice: items, totalPages: 1 };
-    const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
-    const safePage = Math.min(page, totalPages);
-    const start = (safePage - 1) * pageSize;
-    return { slice: items.slice(start, start + pageSize), totalPages, safePage };
-  };
-
-  const svcPaged = paginate(sortedServices, svcPage);
-  const boardPaged = paginate(stationBoard, boardPage);
-  const rakePaged = paginate(rakes, rakePage);
-
   const filteredStations = useMemo(() => {
     const q = stationSearch.trim().toLowerCase();
     if (!q) return stations;
@@ -171,10 +188,9 @@ export default function QueryPage() {
     );
   }, [stations, stationSearch]);
 
-  const serviceClasses = useMemo(
-    () => Array.from(new Set(rollingStock.map((r) => r.service_class))).sort(),
-    [rollingStock]
-  );
+  const svcTotalPages = pageSize > 0 ? Math.max(1, Math.ceil(svcTotal / pageSize)) : 1;
+  const boardTotalPages = Math.max(1, Math.ceil(boardTotal / (pageSize || 25)));
+  const rakeTotalPages = Math.max(1, Math.ceil(rakesTotal / (pageSize || 25)));
 
   return (
     <div className="query-page">
@@ -182,8 +198,8 @@ export default function QueryPage() {
         <div>
           <h1>Fleet, Timetable & Infrastructure Explorer</h1>
           <p>
-            Query all 1,060 scheduled services, 149 station boards, 122 physical rakes, and 12
-            rolling stock consist specifications from <code className="mono">trains.db</code>.
+            Server-side paginated SQLite queries over 1,060 scheduled services, 149 station
+            boards, 122 physical rakes, and 12 rolling stock specs (<code className="mono">trains.db</code>).
           </p>
         </div>
 
@@ -213,16 +229,31 @@ export default function QueryPage() {
                 type="text"
                 placeholder="Search train #, name, station, rake..."
                 value={svcSearch}
-                onChange={(e) => setSvcSearch(e.target.value)}
+                onChange={(e) => {
+                  setSvcSearch(e.target.value);
+                  setSvcPage(1);
+                }}
               />
             </div>
 
-            <select value={svcDay} onChange={(e) => setSvcDay(e.target.value)}>
+            <select
+              value={svcDay}
+              onChange={(e) => {
+                setSvcDay(e.target.value);
+                setSvcPage(1);
+              }}
+            >
               <option value="mon">Mon–Fri Full Schedule (1,060)</option>
               <option value="sat">Sat–Sun Weekend Schedule (1,032)</option>
             </select>
 
-            <select value={svcClass} onChange={(e) => setSvcClass(e.target.value)}>
+            <select
+              value={svcClass}
+              onChange={(e) => {
+                setSvcClass(e.target.value);
+                setSvcPage(1);
+              }}
+            >
               <option value="all">All Service Classes</option>
               {serviceClasses.map((c) => (
                 <option key={c} value={c}>
@@ -231,7 +262,13 @@ export default function QueryPage() {
               ))}
             </select>
 
-            <select value={svcType} onChange={(e) => setSvcType(e.target.value)}>
+            <select
+              value={svcType}
+              onChange={(e) => {
+                setSvcType(e.target.value);
+                setSvcPage(1);
+              }}
+            >
               <option value="all">All Service Types</option>
               <option value="revenue">Revenue</option>
               <option value="ecs_pullout">ECS Pullout</option>
@@ -240,7 +277,13 @@ export default function QueryPage() {
               <option value="shunt_to_platform">Shunt to Platform</option>
             </select>
 
-            <select value={svcCorridor} onChange={(e) => setSvcCorridor(e.target.value)}>
+            <select
+              value={svcCorridor}
+              onChange={(e) => {
+                setSvcCorridor(e.target.value);
+                setSvcPage(1);
+              }}
+            >
               <option value="all">All Corridors</option>
               {corridors.map((c) => (
                 <option key={c} value={c}>
@@ -249,18 +292,24 @@ export default function QueryPage() {
               ))}
             </select>
 
-            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setSvcPage(1);
+              }}
+            >
               <option value={15}>15 / page</option>
               <option value={25}>25 / page</option>
               <option value={50}>50 / page</option>
-              <option value={0}>Show All</option>
+              <option value={100}>100 / page</option>
             </select>
           </div>
 
           <div className="table-meta">
             <span>
-              Showing <strong>{svcPaged.slice.length}</strong> of{' '}
-              <strong>{sortedServices.length}</strong> services {loading ? '• Loading...' : ''}
+              Showing <strong>{services.length}</strong> of <strong>{svcTotal}</strong> services
+              (page {svcPage}/{svcTotalPages}) {loading ? '• Loading...' : ''}
             </span>
             <span className="hint-text">Click any service row to inspect its stop timeline</span>
           </div>
@@ -291,7 +340,7 @@ export default function QueryPage() {
                 </tr>
               </thead>
               <tbody>
-                {svcPaged.slice.map((s) => (
+                {services.map((s) => (
                   <tr
                     key={s.train_number}
                     className="clickable-row"
@@ -330,11 +379,7 @@ export default function QueryPage() {
             </table>
           </div>
 
-          <Pagination
-            page={svcPaged.safePage || 1}
-            totalPages={svcPaged.totalPages}
-            onPage={setSvcPage}
-          />
+          <Pagination page={svcPage} totalPages={svcTotalPages} onPage={setSvcPage} />
         </div>
       )}
 
@@ -354,7 +399,10 @@ export default function QueryPage() {
 
             <select
               value={selectedStationId}
-              onChange={(e) => setSelectedStationId(e.target.value)}
+              onChange={(e) => {
+                setSelectedStationId(e.target.value);
+                setBoardPage(1);
+              }}
             >
               {filteredStations.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -363,7 +411,13 @@ export default function QueryPage() {
               ))}
             </select>
 
-            <select value={stationDay} onChange={(e) => setStationDay(e.target.value)}>
+            <select
+              value={stationDay}
+              onChange={(e) => {
+                setStationDay(e.target.value);
+                setBoardPage(1);
+              }}
+            >
               <option value="mon">Mon–Fri</option>
               <option value="sat">Sat–Sun</option>
             </select>
@@ -381,6 +435,7 @@ export default function QueryPage() {
               </span>
               <span className="badge">Electrification: {stationInfo.electrification}</span>
               {stationInfo.is_terminal && <span className="badge badge-rose">Kopfbahnhof</span>}
+              <span className="badge">{boardTotal} movements</span>
             </div>
           )}
 
@@ -399,7 +454,7 @@ export default function QueryPage() {
                 </tr>
               </thead>
               <tbody>
-                {boardPaged.slice.map((m, idx) => (
+                {stationBoard.map((m, idx) => (
                   <tr
                     key={`${m.train_number}-${m.stop_seq}-${idx}`}
                     className="clickable-row"
@@ -432,11 +487,7 @@ export default function QueryPage() {
             </table>
           </div>
 
-          <Pagination
-            page={boardPaged.safePage || 1}
-            totalPages={boardPaged.totalPages}
-            onPage={setBoardPage}
-          />
+          <Pagination page={boardPage} totalPages={boardTotalPages} onPage={setBoardPage} />
         </div>
       )}
 
@@ -450,11 +501,20 @@ export default function QueryPage() {
                 type="text"
                 placeholder="Search rake ID, home depot, stabling edge..."
                 value={rakeSearch}
-                onChange={(e) => setRakeSearch(e.target.value)}
+                onChange={(e) => {
+                  setRakeSearch(e.target.value);
+                  setRakePage(1);
+                }}
               />
             </div>
 
-            <select value={rakeTypeFilter} onChange={(e) => setRakeTypeFilter(e.target.value)}>
+            <select
+              value={rakeTypeFilter}
+              onChange={(e) => {
+                setRakeTypeFilter(e.target.value);
+                setRakePage(1);
+              }}
+            >
               <option value="all">All Rolling Stock Types</option>
               {rollingStock.map((rs) => (
                 <option key={rs.type_id} value={rs.type_id}>
@@ -462,6 +522,14 @@ export default function QueryPage() {
                 </option>
               ))}
             </select>
+          </div>
+
+          <div className="table-meta">
+            <span>
+              Showing <strong>{rakes.length}</strong> of <strong>{rakesTotal}</strong> rakes (page{' '}
+              {rakePage}/{rakeTotalPages})
+            </span>
+            <span className="hint-text">Click a rake row to expand its chained service legs</span>
           </div>
 
           <div className="table-wrap">
@@ -478,7 +546,7 @@ export default function QueryPage() {
                 </tr>
               </thead>
               <tbody>
-                {rakePaged.slice.map((rk) => (
+                {rakes.map((rk) => (
                   <React.Fragment key={rk.rake_id}>
                     <tr
                       className="clickable-row"
@@ -524,11 +592,7 @@ export default function QueryPage() {
             </table>
           </div>
 
-          <Pagination
-            page={rakePaged.safePage || 1}
-            totalPages={rakePaged.totalPages}
-            onPage={setRakePage}
-          />
+          <Pagination page={rakePage} totalPages={rakeTotalPages} onPage={setRakePage} />
         </div>
       )}
 

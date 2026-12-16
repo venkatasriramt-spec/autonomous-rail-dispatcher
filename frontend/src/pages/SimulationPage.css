@@ -356,11 +356,11 @@
 
 .map-search-box {
   position: relative;
-  width: 220px;
+  width: 180px;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
+  padding: 5px 9px;
   border-radius: 6px;
   background: rgba(30, 41, 59, 0.9);
   border: 1px solid var(--border-subtle);
@@ -509,13 +509,59 @@
 
 .floating-zoom-tools {
   position: absolute;
-  bottom: 24px;
+  bottom: 42px;
   right: 18px;
   z-index: 14;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
+}
+
+.cam-tool-wide {
+  width: auto;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.canvas-hover-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  z-index: 14;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid var(--border-subtle);
+  color: #cbd5e1;
+  font-size: 11px;
+  pointer-events: none;
+  max-width: 65%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-scale-bar {
+  position: absolute;
+  bottom: 12px;
+  right: 18px;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  pointer-events: none;
+  font-size: 10px;
+  color: #cbd5e1;
+}
+
+.scale-bar-line {
+  height: 5px;
+  border: 1.5px solid #cbd5e1;
+  border-top: none;
+  background: rgba(15, 23, 42, 0.45);
 }
 
 .zoom-badge {
@@ -548,10 +594,10 @@
 /* FLOATING HUD INSPECTOR CARDS */
 .floating-hud-card {
   position: absolute;
-  top: 74px;
+  top: 102px;
   right: 16px;
   width: 340px;
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 190px);
   overflow-y: auto;
   padding: 16px;
   z-index: 25;

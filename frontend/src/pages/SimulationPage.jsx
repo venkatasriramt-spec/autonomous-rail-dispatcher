@@ -46,10 +46,10 @@ const MODELS = [
 
 const REGION_PRESETS = [
   { id: 'full', label: 'Full Map' },
-  { id: 'Capital_Central_EW', label: 'Capital Hub', scale: 0.04 },
-  { id: 'Altdorf_Junction', label: 'Alpine Pass', scale: 0.03 },
-  { id: 'West_Metropolis', label: 'West Metro', scale: 0.035 },
-  { id: 'East_Border_Terminal', label: '25kV Border', scale: 0.045 },
+  { id: 'Capital_Central_EW', label: 'Capital Hub', scale: 0.25 },
+  { id: 'Altdorf_Junction', label: 'Alpine Pass', scale: 0.22 },
+  { id: 'West_Metropolis', label: 'West Metro', scale: 0.22 },
+  { id: 'East_Border_Terminal', label: '25kV Border', scale: 0.25 },
 ];
 
 function hydrateGeometry(raw) {
@@ -95,6 +95,7 @@ export default function SimulationPage() {
   // Map view & selection
   const [colorMode, setColorMode] = useState('class');
   const [regionFilter, setRegionFilter] = useState('all');
+  const [levelFilter, setLevelFilter] = useState('all');
   const [showLabels, setShowLabels] = useState(true);
   const [selectMode, setSelectMode] = useState('auto'); // 'auto' | 'track'
   const [zoomRel, setZoomRel] = useState(1.0);
@@ -910,6 +911,12 @@ export default function SimulationPage() {
               <option value="south_east_delta">South-East Delta</option>
             </select>
 
+            <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)}>
+              <option value="all">All Track Levels</option>
+              <option value="lower">Lower Level (z &le; 15m)</option>
+              <option value="upper">Upper Viaduct (z &gt; 15m)</option>
+            </select>
+
             <button
               type="button"
               className={`tool-btn ${showLabels ? 'tool-btn-active' : ''}`}
@@ -975,6 +982,7 @@ export default function SimulationPage() {
           disruptions={disruptions}
           colorMode={colorMode}
           regionFilter={regionFilter}
+          levelFilter={levelFilter}
           showLabels={showLabels}
           selectMode={selectMode}
           selectedStationId={selectedStation?.id}
@@ -1017,6 +1025,14 @@ export default function SimulationPage() {
             title="Zoom Out"
           >
             <ZoomOut size={16} />
+          </button>
+          <button
+            type="button"
+            className="cam-tool-btn cam-tool-wide"
+            onClick={() => mapRef.current?.zoomToTrackLevel()}
+            title="Zoom to Individual Rail & Sleeper Level"
+          >
+            Rails
           </button>
           <button
             type="button"

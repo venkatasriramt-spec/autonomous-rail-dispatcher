@@ -43,7 +43,9 @@ async def lifespan(app: FastAPI):
 
     try:
         parse_network_geometry()
-        logger.info("Pre-loaded 149-station rail network & 23,654-edge geometry index.")
+        from backend.routers.network import _ensure_network_bytes
+        _ensure_network_bytes()
+        logger.info("Pre-loaded 149-station rail network & gzipped geometry cache.")
     except Exception as e:
         logger.warning(f"Failed pre-loading network geometry: {e}")
 
