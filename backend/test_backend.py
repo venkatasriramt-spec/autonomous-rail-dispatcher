@@ -1,0 +1,164 @@
+"""
+backend/test_backend.py
+Automated verification suite for FastAPI REST endpoints, SQLite queries,
+Model B session isolation, track section disruptions with custom durations,
+hot-swappable dispatchers, and WebSocket telemetry streaming.
+"""
+
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.main import app
+
+
+@pytest.fixture(scope="module")
+def client():
+    with TestClient(app) as tc:
+        yield tc
+
+
+def test_health_and_network(client: TestClient):
+    r = client.get("/health")
+    assert r.status_code == 200
+    assert r.json()["status"] == "ok"
+    assert r.json()["engine"] == "python_physics_v2"
+
+    r_stn = client.get("/api/network/stations")
+    assert r_stn.status_code == 200
+    data = r_stn.json()
+    assert data["count"] == 149
+    assert len(data["stations"]) == 149
+
+    r_net = client.get("/api/network")
+    assert r_net.status_code == 200
+    net = r_net.json()
+    assert net["num_stations"] == 149
+    assert len(net["lanes"]) > 10000
+    sample_eid = net["lanes"][0]["edge_id"]
+
+    r_edge = client.get(f"/api/network/edge/{sample_eid}")
+    assert r_edge.status_code == 200
+    assert r_edge.json()["edge_id"] == sample_eid
+
+
+def test_timetable_and_analytics(client: TestClient):
+    r_svcs = client.get("/api/timetable/services")
+    assert r_svcs.status_code == 200
+    svcs = r_svcs.json()
+    assert svcs["count"] == 1060
+
+    r_wknd = client.get("/api/timetable/services?day=sat")
+    assert r_wknd.status_code == 200
+    assert r_wknd.json()["count"] == 1032
+
+    first_tn = svcs["services"][0]["train_number"]
+    r_det = client.get(f"/api/timetable/services/{first_tn}")
+    assert r_det.status_code == 200
+    assert r_det.json()["train_number"] == first_tn
+
+    r_rakes = client.get("/api/timetable/rakes")
+    assert r_rakes.status_code == 200
+    assert r_rakes.json()["count"] == 122
+
+    r_rs = client.get("/api/timetable/rolling-stock")
+    assert r_rs.status_code == 200
+    assert r_rs.json()["count"] == 12
+
+    r_ana = client.get("/api/analytics/summary")
+    assert r_ana.status_code == 200
+    ana = r_ana.json()
+    assert len(ana["models"]) == 6
+    assert "aggregate" in ana["full_timetable_7day"]
+    assert "aggregate" in ana["slice_and_peak_benchmark"]
+
+
+def test_session_isolation_model_switch_and_disruptions(client: TestClient):
+    # Create two isolated Model B sessions
+    s1 = client.post("/api/sim/sessions/new").json()["session"]["session_id"]
+    s2 = client.post("/api/sim/sessions/new").json()["session"]["session_id"]
+    assert s1 != s2
+
+    # Initialize session 1 on Tuesday at 06:00 and switch model mid-session
+    r_tel1 = client.get(f"/api/sim/telemetry?sessionId={s1}")
+    assert r_tel1.status_code == 200
+    frame1 = r_tel1.json()
+    assert frame1["kpis"]["sim_time_sec"] >= 21600.0
+    assert frame1["kpis"]["active_trains_count"] > 0
+
+    for m in ("static", "fifo", "priority_greedy", "smart_lookahead", "ai_entity_ppo", "hybrid_ai"):
+        r_m = client.post(f"/api/sim/model?sessionId={s1}", json={"model": m})
+        assert r_m.status_code == 200
+        assert r_m.json()["dispatcher_model"] == m
+
+    # Verify session 2 remained on default hybrid_ai
+    r_st2 = client.get(f"/api/sim/status?sessionId={s2}")
+    assert r_st2.status_code == 200
+    assert r_st2.json()["dispatcher_model"] == "hybrid_ai"
+
+    # Find an unoccupied mainline edge and apply a short 2-second TSR & closure
+    net = client.get("/api/network").json()
+    occupied_edges = {t["edge_id"] for t in frame1["trains"]}
+    free_lane = next(
+        l for l in net["lanes"]
+        if l["role"] in ("mainline", "fast") and l["edge_id"] not in occupied_edges
+    )
+
+    r_tsr = client.post(
+        f"/api/disruption/track?sessionId={s1}",
+        json={
+            "edge_id": free_lane["edge_id"],
+            "disruption_type": "tsr",
+            "duration_sec": 2.0,
+            "speed_cap_kmh": 45.0,
+            "include_reverse": False,
+        },
+    )
+    assert r_tsr.status_code == 200
+    tsr_id = r_tsr.json()["disruption"]["id"]
+
+    # Session 2 should not have session 1's disruption
+    r_act2 = client.get(f"/api/disruption/active?sessionId={s2}")
+    assert all(d["id"] != tsr_id for d in r_act2.json()["disruptions"])
+
+    # Step session 1 past 2.0s and confirm timed TSR auto-expires
+    r_step = client.post(f"/api/sim/control?sessionId={s1}", json={"action": "step"})
+    assert r_step.status_code == 200
+    r_step = client.post(f"/api/sim/control?sessionId={s1}", json={"action": "step"})
+    assert r_step.status_code == 200
+    active_ids_s1 = [d["id"] for d in r_step.json()["frame"]["active_disruptions"]]
+    assert tsr_id not in active_ids_s1
+
+    # Manual train intervention (hold + release_hold)
+    active_tid = frame1["trains"][0]["train_number"]
+    r_hold = client.post(
+        f"/api/override/train?sessionId={s1}",
+        json={"train_id": active_tid, "action": "hold", "duration_sec": 60.0},
+    )
+    assert r_hold.status_code == 200
+    r_rel = client.post(
+        f"/api/override/train?sessionId={s1}",
+        json={"train_id": active_tid, "action": "release_hold"},
+    )
+    assert r_rel.status_code == 200
+
+    # Clean up temporary sessions
+    assert client.delete(f"/api/sim/sessions/{s1}").status_code == 200
+    assert client.delete(f"/api/sim/sessions/{s2}").status_code == 200
+
+
+def test_websocket_telemetry(client: TestClient):
+    with client.websocket_connect("/ws/telemetry?sessionId=ws_test") as ws:
+        frame = ws.receive_json()
+        assert "kpis" in frame
+        assert "trains" in frame
+        assert frame["calendar_day"] == "mon"
+        ws.send_text("ping")
+        assert ws.receive_text() == "pong"
+    client.delete("/api/sim/sessions/ws_test")

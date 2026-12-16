@@ -45,67 +45,42 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 │   ├── README.md                 # Detailed trains subsystem documentation
 │   └── requirements.txt          # Pure Python 3.10+ stdlib (no external binaries required)
 │
-├── dispatcher/                   # Autonomous AI Train Dispatching, Dynamic Rerouting & Rescheduling
-│   ├── envs/                     # Gymnasium environment & TraCI microscopic bridges
-│   │   ├── railway_dispatch_env.py # Gymnasium SMDP train dispatching environment
-│   │   ├── multi_agent_railway_env.py # Decentralized multi-agent environment (CTDE)
-│   │   ├── observation_builder.py  # 28-feature state extraction & platform mappings
-│   │   ├── multi_agent_builder.py  # Localized station (24-dim) & corridor (14-dim) observations
-│   │   ├── marl_zones.py           # Station interlocking and corridor zone partitioning
-│   │   ├── action_handler.py       # Microscopic execution (reroute, replaceStop, resume)
-│   │   └── reward_engine.py        # Multi-class priority & secondary delay formulation
-│   ├── agents/                   # Dispatcher policies & benchmark heuristics
-│   │   ├── baseline_dispatchers.py # Static (no-op), FIFO, and Priority heuristic controllers
-│   │   ├── mappo_agent.py          # Multi-Agent PPO actor-critic architectures (PyTorch)
-│   │   ├── multi_train_ppo.py      # Concurrent multi-train centralized PPO controller
-│   │   ├── comm_mappo_agent.py     # Communicative MAPPO with inter-agent message passing
-│   │   └── hybrid_dispatcher.py    # Hierarchical Lookahead Ensemble (Tiers 1–3)
-│   ├── scenarios/                # Controlled disruption & perturbation generators
-│   │   └── perturbations.py        # Mechanical breakdowns, platform blockages, stochastic delays
-│   ├── training/                 # Deep RL training infrastructure
-│   │   ├── train.py                # Multi-core CPU PPO training runner
-│   │   ├── train_curriculum.py     # Automated progressive wave curriculum runner
-│   │   ├── train_multiday_option1.py # Multi-calendar day generalization runner
-│   │   ├── train_mappo.py          # Multi-agent PPO training pipeline
-│   │   ├── train_mappo_curriculum.py # 4-wave diurnal MAPPO curriculum trainer
-│   │   ├── train_and_benchmark_all.py # End-to-end multi-stage training & benchmarking pipeline
-│   │   ├── retrain_500k.py         # 500,000-step scaled retraining pipeline
-│   │   └── callbacks.py            # Real-time KPI logger & best model checkpointing
-│   ├── evaluation/               # Empirical benchmarking & visual analytics
-│   │   ├── evaluate.py             # Comparative benchmark suite runner (Frontiers 1 & 2)
-│   │   ├── audit_marl_comparison.py # Multi-agent MARL vs Centralized PPO empirical benchmark
-│   │   ├── visualizer.py           # Publication-ready Matplotlib chart generator (disruption)
-│   │   ├── visualize_stress_test.py # Publication-ready chart generator (stress testing)
-│   │   ├── visualize_weekly_audit.py # Publication-ready 8-model visualizer (7-day 24h audits)
-│   │   ├── visualize_marl.py       # 4-panel MARL vs Centralized comparative visualizer
-│   │   ├── audit_cross_comparison_24h.py # Authoritative 56-run weekly benchmarking engine (all 7 days × 8 models)
-│   │   ├── audit_full_day_parallel.py # 7-day continuous fleet evaluation
-│   │   ├── audit_weekly_calendar.py # Weekday vs weekend morning peak audit
-│   │   ├── audit_stress_testing.py # Multi-scenario stress benchmark (delays & blockages)
-│   │   └── audit_stress_24h_all_days.py # 24-hour multi-day stress testing (Phases A & B)
-│   ├── models/                   # Saved model weights (best_model.zip, mappo_*.pt)
-│   ├── logs/                     # Hierarchical logs (evaluations/, visual_proofs/, tensorboard/)
+├── dispatcher/                   # Autonomous AI Train Dispatching (Entity-Attention PPO & Baselines)
+│   ├── sim_adapter.py            # DispatchableRailSimulator, CandidateRouteGenerator, SimMetrics
+│   ├── features.py               # Permutation-equivariant state extractor & safety action masks
+│   ├── model.py                  # EntityAttentionActorCritic (d_model=256, n_heads=8)
+│   ├── policy.py                 # NeuralDispatcherPolicy (ai_entity_ppo) & HybridAIDispatcher (hybrid_ai)
+│   ├── baselines.py              # StaticBaseline, FIFOBaseline, PriorityGreedyBaseline, SmartLookaheadBaseline
+│   ├── scenarios.py              # Regional slice & full 7-day national timetable scenario generator
+│   ├── env.py                    # Multi-train Gymnasium dispatch environment
+│   ├── train.py                  # Multi-process PPO + BC warm-start curriculum trainer
+│   ├── evaluate.py               # Held-out slice & peak window parallel benchmark runner
+│   ├── evaluate_full_timetable.py # 7-day (Mon-Sun) 60-hour whole-timetable benchmark runner
+│   ├── plot_results.py           # Training & benchmark Matplotlib plot generator
+│   ├── tests/test_dispatcher.py  # Automated dispatcher unit tests
+│   ├── models/best_model.pt      # Trained Entity-Attention PPO checkpoint
+│   ├── logs/                     # training_metrics.jsonl & evaluations/*.json / *.png
 │   └── README.md                 # Detailed Dispatcher AI subsystem documentation
 │
-├── backend/                      # Production FastAPI & WebSocket Simulation Server
-│   ├── main.py                   # Master FastAPI application, CORS & lifecycle
-│   ├── run_server.py             # CLI entrypoint (host, port, mode, day, model)
-│   ├── config.py                 # Central filesystem paths & constants
-│   ├── test_backend.py           # End-to-end unit test & validation suite
-│   ├── core/                     # SimManager, DispatcherBridge, NetworkGeometry, Streamer
-│   ├── routers/                  # Simulation, WebSocket, Network, Timetable, Analytics, Overrides, Disruption
-│   ├── schemas/                  # Pydantic models for REST endpoints and WebSocket frames
-│   └── README.md                 # Detailed backend documentation & API specifications
+├── backend/                      # FastAPI & WebSocket Simulation Server (Pure-Python RailSimulator)
+│   ├── main.py                   # Master FastAPI app, GZip, CORS, SPA serving & lifespan
+│   ├── run_server.py             # CLI entrypoint (--host, --port, --day, --model, --speed)
+│   ├── config.py                 # Central paths, simulation constants & 6-policy registry
+│   ├── test_backend.py           # Pytest suite (API, DB, Model B sessions, disruptions, WebSocket)
+│   ├── core/                     # SessionManager, SimulationManager, DispatcherBridge, NetworkRepository, Database, TelemetryStreamer
+│   ├── routers/                  # simulation, network, timetable, disruption, overrides, analytics, websocket
+│   ├── schemas/                  # Pydantic REST & WebSocket telemetry schemas
+│   └── requirements.txt          # Backend API dependencies
 │
-├── frontend/                     # Modern React 19 + Vite 8 Web Application
+├── frontend/                     # React 19 + Vite 8 Full-Stack Web Application
 │   ├── src/
-│   │   ├── pages/                # HomePage, SimulationPage, QueryPage, AboutPage
-│   │   ├── components/           # Navigation, ErrorBoundary, Footer
-│   │   ├── App.jsx               # Client-side router & global state
-│   │   └── index.css             # High-contrast dark cyber-railway design system
-│   ├── package.json              # React 19, Lucide-React, Canvas 2D telemetry dependencies
-│   ├── vite.config.js            # Port 5173 dev server & WebSocket reverse-proxy
-│   └── README.md                 # Detailed frontend architecture & development guide
+│   │   ├── pages/                # HomePage (/), SimulationPage (/simulation), QueryPage (/query), AboutPage (/about)
+│   │   ├── components/           # Navbar, Footer, ErrorBoundary, ScrollToTop, RailMapCanvas, Inspector HUDs
+│   │   ├── api.js                # Model B session ID persistence, fetch & WebSocket helpers
+│   │   ├── App.jsx               # Client-side router
+│   │   └── index.css             # Dark cyber-railway design tokens
+│   ├── package.json              # React 19, React Router 7, Lucide-React, Vite 8
+│   └── vite.config.js            # Port 5173 dev server with /api & /ws reverse-proxy to :8000
 │
 ├── README.md                     # Monorepo architecture & quick-start guide
 ├── requirements.txt              # Unified monorepo Python dependencies
@@ -130,39 +105,29 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 - *For detailed trains documentation, see [trains/README.md](trains/README.md).*
 
 ### C. Autonomous Dispatcher AI Subsystem (`dispatcher/`)
-- **Tri-Factor Traffic Management (TMS):** Combines dynamic rerouting (Alpine Passing Loop siding overtakes, High-Speed Bypass), real-time platform track assignment at multi-track city hubs, and departure dispatch holding with safety guardrails (siding reservations, duplicate stop suppression, and vehicle-level bypass adaptation).
-- **Deep Reinforcement Learning (PPO, MAPPO, & Hybrids):** Compact continuous observation vectors with discrete single-agent, multi-train, communicative multi-agent, and hierarchical ensemble action spaces trained on multi-core CPU.
-- **Production Guardrails (Frontiers 1 & 2):** Dispatch-by-Exception action gating cuts redundant actions by **48.8%**; Smart Interlocking platform calibration drops Sunday delay from 185s to **8.87s** and Tuesday/Friday delays to **10.8s**.
-- **Decentralized Interlocking & Communication (Frontiers 3 & 4):** Centralized Training with Decentralized Execution (CTDE) partitioning the network into 7 autonomous control agents (6 station-masters + 1 corridor line controller). Comm-MAPPO adds inter-agent continuous message passing and vehicle-level platform locking, cutting action churn by **90.4%** (1,095 actions vs 11,449 actions).
-- **Authoritative 8-Model 7-Day Cross-Comparison (56 Parallel 24-Hour Runs):** Benchmarked across all 1,446 weekly train runs in 56 parallel 24-hour simulations (11,568 simulated train journeys):
-  - **Hierarchical Hybrid Lookahead Ensemble** and **Priority Greedy** achieve top-tier performance, matching the lowest weekly mean delay (**46.89s**) and highest punctuality (**96.7%** / 96.58% weighted) with 913 knock-ons.
-  - **Centralized PPO** establishes the Pareto optimum for operator workload: matching heuristic delays (**50.07s**) and 96.3% punctuality with an **89.2% reduction in dispatcher actions** (only **649 weekly actions** vs 5,792–6,004 for heuristics).
-  - **Multi-Train PPO** executes concurrent multi-consist dispatching (71.80s delay, 2,577 actions).
-  - **Static Baseline** averages 236.20s delay with 10,878 knock-on events.
-- **Automated Pipeline:** Full multi-wave curriculum retraining and 8-model cross-comparison verification automated via [`dispatcher/training/train_and_benchmark_all.py`](dispatcher/training/train_and_benchmark_all.py).
+- **Entity-Attention PPO (`EntityAttentionActorCritic`):** Permutation-equivariant actor-critic (`d_model=256`, `n_heads=8`) operating directly on `DispatchableRailSimulator` (`EGO_DIM=30`, `MAX_NEIGHBORS=10`, `NEIGHBOR_DIM=14`, `NUM_ROUTE_OPTIONS=4`) with factored masked actions (`route_choice`, `hold`, `speed_pacing`).
+- **Six Dispatching Policies:**
+  - `hybrid_ai` — Entity-Attention PPO paired with deterministic interlocking guardrails (mandatory outage detours, occupied platform swaps, passing-loop yield checks, single-track meet holds, and green-wave pacing).
+  - `ai_entity_ppo` — Standalone neural Entity-Attention PPO policy (`dispatcher/models/best_model.pt`).
+  - `smart_lookahead` — Domain-engineered multi-horizon lookahead heuristic.
+  - `priority_greedy` — Priority-based single-track holding and platform conflict avoidance.
+  - `fifo` — Mandatory outage recovery with FIFO interlocking.
+  - `static` — Pure physics & signal interlocking baseline.
+- **Verified Benchmarks:** Evaluated across 36 held-out slice/peak runs (`dispatcher/evaluate.py`) and 42 full-week 60-hour timetable runs (`dispatcher/evaluate_full_timetable.py`, `Mon`–`Sun`), with **0 collisions** across all policies.
 - *For detailed AI dispatcher documentation, see [dispatcher/README.md](dispatcher/README.md).*
 
-### D. Production FastAPI & WebSocket Simulation Server (`backend/`)
-- **Microscopic TraCI Bridge & Model B Session Sandboxing:** Thread-safe simulation manager orchestrating live Eclipse SUMO execution, variable speed multipliers (1x–50x), custom reset timestamps (defaults to 06:00:00), and dual-mode runtime (`LIVE_SUMO` and zero-dependency `DEMO_REPLAY`). Implements **Model B Isolated Multi-User Sandboxing** (`session_manager.py`), giving each user client a dedicated `SimulationManager` and `TelemetryStreamer` with zero cross-talk, dynamic TraCI instance switching, and automatic background reaping.
-- **Client Disconnect Auto-Pause:** Detects zero active WebSocket connections and automatically pauses simulation computation after a 3.0-second debounce, conserving server vCPU and RAM.
-- **Unified Dispatcher Bridge:** Polymorphic loader supporting all 8 AI, heuristic, and baseline dispatcher models with seamless in-flight switching and shorthand aliasing (`MODEL_ALIASES`).
-- **2D Vector Track Geometry:** Microscopic XML parser extracting 2,413 track lanes with curvature coordinates, physical speed limits, switch throat connections, and functional categories (including spurs), pre-cached for sub-millisecond retrieval.
-- **High-Frequency WebSocket & REST Telemetry:** Broadcasts 4 Hz real-time vehicle vectors (enriched with commercial train numbers, names, and routes), platform occupancies, recent dispatcher decisions, simulation KPIs, 24-hour cycle completion flags, and cumulative daily summaries at `/ws/telemetry?sessionId=<room_id>` alongside `/api/sim/telemetry`.
-- **Relational Timetable Engine:** High-performance read-only SQLite queries serving the 242-run timetable, 31-rake roster, station schedule boards with multi-level platform aggregation, and 7 rolling stock specifications.
-- *For detailed backend documentation, see [backend/README.md](backend/README.md).*
+### D. FastAPI & WebSocket Simulation Server (`backend/`)
+- **Pure-Python Full-Network Runtime (`sim_manager.py`):** Runs `DispatchableRailSimulator` over the entire 149-station / 23,654-edge network for all 7 calendar days (`mon`–`sun`), with variable playback speed (`1x`–`50x`), custom reset timestamps (default `06:00:00`), and zero external SUMO dependencies.
+- **Model B Multi-User Session Sandboxing (`session_manager.py`):** Each client gets an isolated `SimulationManager` (with shallow-cloned per-session edge states) and dedicated `TelemetryStreamer`, automatic idle session reaping, and **3.0s debounced auto-pause** when all WebSocket viewers disconnect.
+- **Hot-Swappable Policies & Custom Timed Disruptions:** Switch across all 6 policies mid-simulation via `/api/sim/model`; inject track closures, temporary speed restrictions (TSRs), or platform closures on any track edge for custom or indefinite durations (`/api/disruption/track`); and apply manual train holds, breakdowns, speed caps, or candidate reroutes (`/api/override/train`).
+- **High-Frequency Telemetry & SQLite Queries:** GZip-compressed `/api/network` geometry, 4 Hz `/ws/telemetry?sessionId=...` frames with interpolated 2D train poses, read-only SQLite queries (`/api/timetable/*`), and v2 benchmark analytics (`/api/analytics/*`).
 
 ### E. Modern Web UI & Simulation Dashboard (`frontend/`)
-- **Interactive Full-Stack Architecture:** Built with React 19 and Vite 8, featuring 4 fully functional pages:
-  - **Overview Home (`/`):** Project blueprint, headline KPIs (2,413 lanes, 18 stations, 96.7% AI punctuality, 242 services), subsystem feature cards, quick launcher, direct benchmark deep-links, and academic contributor attributions.
-  - **Real-Time Simulation (`/simulation`):** High-frequency 60 FPS Canvas 2D vector track renderer drawing UIC dual rails, ballast, cross-ties, switches, buffer stops, and signals. Features automatic bounds centering, live isolated WebSocket telemetry bridge (`/ws/telemetry`), spatial UI workbench (resizable/collapsible sidebar and draggable Station Focus card), 24-Hour Cycle Completion Modal ("Replay 06:00" and "Advance to Next Day"), screen-space Canvas HUD alert banners, Google Maps-style infrastructure navigation with peer cycling, real-time train filtering, 8-model dispatcher AI selector, calendar day switcher, de-jittered optimistic speed slider (1x–50x), HUD Room Badge with status pulse, "New Session" room generator, and executive AI decision stream with severity badges.
-  - **Railway Fleet & Timetable Explorer (`/query`):** Diagnostic railway intelligence console featuring 4 interactive views:
-    1. *Services Directory:* 242 scheduled train runs with intermediate stops, advanced multi-field bidirectional sorting, and client-side pagination (15/25/50/all per page).
-    2. *Station Schedule Board:* 18-station chronological movements with multi-level platform aggregation (`City_3`, `Town_8`), day filtering, sorting, and pagination.
-    3. *Physical Rakes Roster:* 31 continuous physical rakes with stabling facilities, sorting, and pagination.
-    4. *Rolling Stock Specifications:* Full engineering parameters for all 7 consist models.
-  - **System Architecture & Metrics Blueprint (`/about`):** Detailed formalization of the Markov Decision Process (MDP state space $S_t \in \mathbb{R}^{28}$, action space $A_t \in \text{MultiDiscrete}([3, 7, 4])$, multi-objective reward $R_t$), **5-Tier Architecture Diagram** with Data & Infrastructure Persistence, deep-link hash anchor navigation (`#benchmark`, etc.), floating CSS tooltips, authoritative 56-run benchmark analysis, and an **Interactive Diurnal Timeline** with Fritsch-Carlson Monotone Cubic Spline curve interpolation, day/model pill selectors, morning/evening key metrics ribbon, and explanatory narrative cards.
-- **Resilient UI Runtime:** Protected with React Error Boundaries, `ScrollToTop` route restoration with reduced motion detection, zero console errors, high-contrast cyber-railway dark design, and reactive telemetry reconnection.
-- *For detailed frontend documentation, see [frontend/README.md](frontend/README.md).*
+- **React 19 + Vite 8 Full-Stack Application:** Features 4 core views:
+  - **Overview (`/`):** Project blueprint, v2 scale KPIs (149 stations, 23,654 directed edges, 1,060 services, 122 rakes), subsystem cards, and quick launchers.
+  - **Simulation Studio (`/simulation`):** Full-network 60 FPS Canvas 2D renderer (`RailMapCanvas`) displaying all 149 stations and 12,588 track segments with smooth pan/zoom, region filters, color modes (`Class`, `Electrification`, `Structure`), live train markers, clickable track sections (`TrackDisruptionPanel`) with custom-duration closures/TSRs, clickable train interventions (`TrainInspectorPanel`), draggable `StationFocusCard`, resizable workbench sidebar, Model B session room controls, 6-policy hot-swapper, and 24-hour cycle completion modal.
+  - **Fleet & Timetables (`/query`):** Searchable, sortable, paginated explorer for all 1,060 scheduled services (with stop-by-stop timeline modal), 149 station boards, 122 physical rakes, and 12 rolling stock consist specs.
+  - **Architecture & Metrics (`/about`):** System blueprint and interactive visualizations backed directly by `benchmark_report.json`, `full_timetable_report.json`, and `training_metrics.jsonl`.
 
 ### F. Operational Foundations & Track Design Inspirations
 While the railway network graph is entirely synthetic and fictional, its scheduling philosophy and physical track engineering are directly inspired by proven gold-standard international railway practices:
@@ -176,102 +141,57 @@ While the railway network graph is entirely synthetic and fictional, its schedul
 ## 3. Quick-Start Guide
 
 ### Prerequisites
-- **Python 3.10+** (required for all modules, including the custom-physics `tracks/` v2 compiler & validator).
-- **Eclipse SUMO (v1.18.0+, optional / legacy v1 workflow only):** Required for Steps 3–8 (`sumo`, `netconvert`, `duarouter` on `PATH`), along with legacy `dense_network.*.xml` inputs.
-- **Node.js (v18+) & npm (optional / legacy web stack only):** Required for Step 9 (`frontend/` React 19 dashboard). The standalone custom-physics track viewer (`tracks/network_viewer.html`) runs directly in any modern browser via `python -m http.server` or its local file picker.
+- **Python 3.10+** (pure-Python simulation engine, PyTorch dispatcher, and FastAPI backend — no SUMO required).
+- **Node.js (v20+) & npm** (for the React 19 + Vite 8 frontend).
 
 ### Installation
 ```bash
 git clone https://github.com/venkatasriramt-spec/autonomous-rail-dispatcher.git
 cd autonomous-rail-dispatcher
+python -m pip install -r requirements.txt
+cd frontend && npm install && cd ..
 ```
 
 ---
 
 ## 4. Operational Workflow & Execution Pipeline
 
-This monorepo currently has two separate runnable tracks of tooling:
-
-### A. Active Custom-Physics Track & Train Engine (`tracks/` + `trains/` v2)
-Self-contained custom-physics & interlocking workflow (requires only **Python 3.10+**; does **not** invoke SUMO):
-
-#### Step 1: Compile, Validate & Slice Physical Tracks
+#### Step 1: Compile, Validate & Slice Physical Tracks (Optional — pre-generated in `tracks/network_data/`)
 ```bash
 python tracks/scripts/build_network.py --export-slices
-```
-*Compiles and validates `rail_network.json`, `network_geometry.json`, and zero-shot regional split JSONs into `tracks/network_data/`.*
-
-#### Step 2: Validate, Test & Preview Network (Optional)
-```bash
-python tracks/scripts/validate_network.py         # Full physics, crossing, slice & perturbation validation
+python tracks/scripts/validate_network.py
 python -m unittest tracks/scripts/test_tracks.py -v
-python -m pip install -r tracks/requirements.txt  # Needed only for optional matplotlib/numpy preview plotting
-python tracks/scripts/plot_network.py             # High-resolution 2D national network preview
-python -m http.server 8000 --bind 127.0.0.1 --directory tracks  # Interactive HTML5 Canvas viewer at /network_viewer.html
 ```
 
-#### Step 3: Generate Timetable, Sync SQLite & Run 60-Hour Physics Validation
+#### Step 2: Generate Timetable, Sync SQLite & Validate 60-Hour Physics (Optional — pre-generated in `trains/data/`)
 ```bash
 python trains/scripts/generate_master_timetable.py
 python trains/scripts/export_to_db.py
 python trains/scripts/validate_timetable.py
 python -m unittest trains/scripts/test_trains.py -v
 ```
-*Generates 1,060 services (revenue, ECS deadheads, and pocket/platform shunts) and 122 physical rakes covering all 149/149 stations (`trains/data/timetable.json`, `trains/data/rakes_roster.json`, `trains/data/trains.db`) and verifies 0 collisions and 0 deadlocks in headless 60-hour persistent-rake physics simulation.*
 
----
-
-### B. Legacy SUMO v1 Dispatcher & Web Stack Workflow
-> **Prerequisite (Pending Migration from SUMO v1):** `tracks/` and `trains/` have migrated to the custom-physics `rail_network.json` + `trains/sim/` engine. The downstream `dispatcher/`, `backend/`, and `frontend/` directories are still wired to legacy SUMO v1 (`sumo`, `netconvert`, `duarouter`) and v1 `trains.db` columns until their upcoming migration. To run Steps 4–5 below before that migration completes, restore the legacy v1 XML assets from pre-v2 commits:
->
-> ```bash
-> pip install -r requirements.txt
-> cd frontend && npm install && cd ..
-> git show fbb8349:tracks/network_data/dense_network.net.xml > tracks/network_data/dense_network.net.xml
-> git show fbb8349:tracks/network_data/dense_network.add.xml > tracks/network_data/dense_network.add.xml
-> ```
-
-#### Step 4: Train & Evaluate Autonomous Dispatcher AI (v1 Legacy Pipeline)
+#### Step 3: Train & Evaluate Autonomous Dispatcher AI
 ```bash
-# Automated end-to-end retraining & 6-model benchmark suite:
-python3 dispatcher/training/train_and_benchmark_all.py
-
-# Multi-Agent MARL (MAPPO) 3-stage curriculum training (16 parallel workers):
-python3 dispatcher/training/train_mappo_curriculum.py
-
-# Train single-agent PPO dispatcher:
-python3 dispatcher/training/train.py --timesteps 5000 --start-time 21600 --horizon 3600
-
-# Benchmark AI vs Static, FIFO, and Priority Baselines:
-python3 dispatcher/evaluation/evaluate.py --model dispatcher/models/best_model.zip --disruption train_delay
-
-# Frontier 3: Multi-Agent MARL vs Centralized PPO empirical benchmark:
-python3 dispatcher/evaluation/audit_marl_comparison.py
-
-# Run full 7-day 24-hour microscopic cross-comparison audit (7 days × 8 dispatchers = 56 parallel runs):
-python3 dispatcher/evaluation/audit_cross_comparison_24h.py
-
-# Run peak morning disruption stress-test benchmark (4 failure scenarios):
-python3 dispatcher/evaluation/audit_stress_testing.py
-
-# Render all publication-quality visual proof suites:
-python3 dispatcher/evaluation/visualizer.py --json dispatcher/logs/evaluations/disruption_benchmarks/benchmark_results.json --output-dir dispatcher/logs/visual_proofs
-python3 dispatcher/evaluation/visualize_stress_test.py --json dispatcher/logs/evaluations/stress_tests/stress_testing_benchmark.json --output-dir dispatcher/logs/visual_proofs
-python3 dispatcher/evaluation/visualize_weekly_audit.py --json dispatcher/logs/evaluations/weekly_audits/cross_comparison_24h.json --output-dir dispatcher/logs/visual_proofs
-python3 dispatcher/evaluation/visualize_marl.py
+python -m unittest dispatcher/tests/test_dispatcher.py -v
+python -m dispatcher.evaluate --model dispatcher/models/best_model.pt --workers 10
+python -m dispatcher.evaluate_full_timetable --model dispatcher/models/best_model.pt --workers 10
 ```
 
-#### Step 5: Launch Full-Stack Web Simulation Platform (v1 Legacy Pipeline)
+#### Step 4: Launch Full-Stack Web Simulation Platform
 ```bash
 # Terminal 1: Start FastAPI & WebSocket Server (Port 8000)
-python3 backend/run_server.py --port 8000 --host 127.0.0.1
+python backend/run_server.py --port 8000 --host 127.0.0.1
 
-# Terminal 2: Start Modern React 19 Frontend (Port 5173)
-cd frontend
-npm install
-npm run dev
+# Terminal 2: Start React 19 + Vite Frontend (Port 5173)
+cd frontend && npm run dev
 ```
-*Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser to interact with the real-time simulation, timetable queries, and analytics.*
+*Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser to interact with the real-time simulation, custom track disruptions, timetable explorer, and analytics.*
+
+```bash
+# Run backend API & WebSocket tests
+pytest backend/test_backend.py -v
+```
 
 ---
 
@@ -280,10 +200,6 @@ npm run dev
 - **Track Network Architecture & Topology:** [tracks/README.md](tracks/README.md)
 - **Train Scheduling, Rolling Stock & SQL Database:** [trains/README.md](trains/README.md)
 - **Autonomous Dispatcher AI & RL System:** [dispatcher/README.md](dispatcher/README.md)
-- **Dispatcher Training Roadmap & Verification:** [dispatcher/MODEL_TRAINING_PLAN.md](dispatcher/MODEL_TRAINING_PLAN.md)
-- **Dispatcher Logs & Evaluation Reference:** [dispatcher/logs/LOGS_MAP.md](dispatcher/logs/LOGS_MAP.md)
-- **FastAPI Backend API & Streaming Architecture:** [backend/README.md](backend/README.md)
-- **Modern Web UI & Simulation Dashboard:** [frontend/README.md](frontend/README.md)
 
 ---
 

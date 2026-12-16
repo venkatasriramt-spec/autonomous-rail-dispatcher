@@ -1,0 +1,1122 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Activity,
+  AlertOctagon,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  Maximize2,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  SkipForward,
+  Tag,
+  Trash2,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { apiFetch, formatDuration, getSessionId, getWebSocketUrl, setSessionId } from '../api';
+import RailMapCanvas from '../components/sim/RailMapCanvas';
+import StationFocusCard from '../components/sim/StationFocusCard';
+import TrackDisruptionPanel from '../components/sim/TrackDisruptionPanel';
+import TrainInspectorPanel from '../components/sim/TrainInspectorPanel';
+import './SimulationPage.css';
+
+const DAYS = [
+  { id: 'mon', label: 'Mon (Nominal)' },
+  { id: 'tue', label: 'Tue (Light)' },
+  { id: 'wed', label: 'Wed (Medium)' },
+  { id: 'thu', label: 'Thu (Stress)' },
+  { id: 'fri', label: 'Fri (Heavy)' },
+  { id: 'sat', label: 'Sat (Weekend)' },
+  { id: 'sun', label: 'Sun (EngWorks)' },
+];
+
+const MODELS = [
+  { id: 'hybrid_ai', label: 'Hybrid AI (Entity PPO + Guardrails)' },
+  { id: 'ai_entity_ppo', label: 'Entity-Attention PPO (Neural)' },
+  { id: 'smart_lookahead', label: 'Smart Lookahead Heuristic' },
+  { id: 'priority_greedy', label: 'Priority Greedy' },
+  { id: 'fifo', label: 'FIFO Outage Recovery' },
+  { id: 'static', label: 'Static Nominal (Baseline)' },
+];
+
+const REGION_PRESETS = [
+  { id: 'full', label: 'Full Map' },
+  { id: 'Capital_Central_EW', label: 'Capital Hub', scale: 0.04 },
+  { id: 'Altdorf_Junction', label: 'Alpine Pass', scale: 0.03 },
+  { id: 'West_Metropolis', label: 'West Metro', scale: 0.035 },
+  { id: 'East_Border_Terminal', label: '25kV Border', scale: 0.045 },
+];
+
+function hydrateGeometry(raw) {
+  const lanes = (raw.lanes || []).map((lane) => {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const pt of lane.coordinates || []) {
+      if (pt[0] < x0) x0 = pt[0];
+      if (pt[0] > x1) x1 = pt[0];
+      if (pt[1] < y0) y0 = pt[1];
+      if (pt[1] > y1) y1 = pt[1];
+    }
+    return { ...lane, _bbox: [x0, y0, x1, y1] };
+  });
+  return { ...raw, lanes };
+}
+
+function hhmmToSec(hhmm) {
+  const [h, m] = (hhmm || '06:00').split(':').map(Number);
+  return ((Number.isFinite(h) ? h : 6) * 3600 + (Number.isFinite(m) ? m : 0) * 60) % 86400;
+}
+
+export default function SimulationPage() {
+  const mapRef = useRef(null);
+  const wsRef = useRef(null);
+
+  const [sessionId, setActiveSessionId] = useState(() => getSessionId());
+  const [network, setNetwork] = useState(null);
+  const [netLoading, setNetLoading] = useState(true);
+  const [netError, setNetError] = useState('');
+
+  const [telemetry, setTelemetry] = useState(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [simBusy, setSimBusy] = useState(false);
+
+  // Sidebar & layout
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarWidth, setSidebarWidth] = useState(360);
+  const [sidebarTab, setSidebarTab] = useState('controls'); // controls | disruptions | trains | log
+
+  // Map view & selection
+  const [colorMode, setColorMode] = useState('class');
+  const [regionFilter, setRegionFilter] = useState('all');
+  const [showLabels, setShowLabels] = useState(true);
+  const [selectMode, setSelectMode] = useState('auto'); // 'auto' | 'track'
+  const [zoomRel, setZoomRel] = useState(1.0);
+  const [mapSearch, setMapSearch] = useState('');
+
+  const [selectedStation, setSelectedStation] = useState(null);
+  const [selectedTrainId, setSelectedTrainId] = useState(null);
+  const [selectedEdgeInfo, setSelectedEdgeInfo] = useState(null);
+
+  // Controls state
+  const [resetTimeInput, setResetTimeInput] = useState('06:00');
+  const [speedDraft, setSpeedDraft] = useState(null);
+  const [trainSearch, setTrainSearch] = useState('');
+  const [trainStatusFilter, setTrainStatusFilter] = useState('all');
+  const [trainClassFilter, setTrainClassFilter] = useState('all');
+  const [bannerError, setBannerError] = useState('');
+
+  // Load 149-station network geometry once
+  useEffect(() => {
+    let active = true;
+    setNetLoading(true);
+    fetch('/api/network')
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((data) => {
+        if (active) {
+          setNetwork(hydrateGeometry(data));
+          setNetLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setNetError(err.message || 'Failed to load rail network geometry.');
+          setNetLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Connect WebSocket for current Model B session + fallback polling
+  useEffect(() => {
+    let closed = false;
+    let reconnectTimer = null;
+    let pollTimer = null;
+
+    const fetchInitial = () => {
+      apiFetch('/api/sim/telemetry', {}, sessionId)
+        .then((frame) => {
+          if (!closed) setTelemetry(frame);
+        })
+        .catch(() => {});
+    };
+
+    fetchInitial();
+
+    const connectWs = () => {
+      if (closed) return;
+      const ws = new WebSocket(getWebSocketUrl(sessionId));
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        if (!closed) setWsConnected(true);
+      };
+
+      ws.onmessage = (ev) => {
+        if (closed) return;
+        try {
+          const data = JSON.parse(ev.data);
+          if (data && data.kpis) setTelemetry(data);
+        } catch {
+          // ignore pong text frames
+        }
+      };
+
+      ws.onclose = () => {
+        if (closed) return;
+        setWsConnected(false);
+        reconnectTimer = setTimeout(connectWs, 2000);
+      };
+
+      ws.onerror = () => {
+        ws.close();
+      };
+    };
+
+    connectWs();
+
+    pollTimer = setInterval(() => {
+      if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) {
+        fetchInitial();
+      } else {
+        try {
+          wsRef.current.send('ping');
+        } catch {
+          // ignore
+        }
+      }
+    }, 3000);
+
+    return () => {
+      closed = true;
+      clearTimeout(reconnectTimer);
+      clearInterval(pollTimer);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [sessionId]);
+
+  const kpis = telemetry?.kpis || {};
+  const trains = telemetry?.trains || [];
+  const platforms = telemetry?.platforms || [];
+  const disruptions = telemetry?.active_disruptions || [];
+  const recentActions = telemetry?.recent_actions || [];
+  const simStatus = telemetry?.sim_status || 'PAUSED';
+  const activeModel = telemetry?.dispatcher_model || 'hybrid_ai';
+  const activeDay = telemetry?.calendar_day || 'mon';
+  const speedMult = speedDraft !== null ? speedDraft : telemetry?.speed_multiplier ?? 5;
+
+  const selectedTrain = useMemo(
+    () => trains.find((t) => t.train_number === selectedTrainId) || null,
+    [trains, selectedTrainId]
+  );
+
+  const selectedEdgeIds = useMemo(() => {
+    if (!selectedEdgeInfo) return [];
+    const ids = [selectedEdgeInfo.edge_id];
+    if (selectedEdgeInfo.reverse_edge_id) ids.push(selectedEdgeInfo.reverse_edge_id);
+    return ids;
+  }, [selectedEdgeInfo]);
+
+  const sendControl = useCallback(
+    async (payload) => {
+      setBannerError('');
+      setSimBusy(true);
+      try {
+        const res = await apiFetch(
+          '/api/sim/control',
+          { method: 'POST', body: JSON.stringify(payload) },
+          sessionId
+        );
+        if (res.frame) setTelemetry(res.frame);
+      } catch (err) {
+        setBannerError(err.message);
+      } finally {
+        setSimBusy(false);
+      }
+    },
+    [sessionId]
+  );
+
+  const handleModelSwitch = async (modelId) => {
+    setBannerError('');
+    try {
+      await apiFetch(
+        '/api/sim/model',
+        { method: 'POST', body: JSON.stringify({ model: modelId }) },
+        sessionId
+      );
+      const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+      setTelemetry(frame);
+    } catch (err) {
+      setBannerError(err.message);
+    }
+  };
+
+  const handleDaySwitch = async (dayId) => {
+    setBannerError('');
+    setSimBusy(true);
+    try {
+      const res = await apiFetch(
+        '/api/sim/day',
+        {
+          method: 'POST',
+          body: JSON.stringify({ day: dayId, start_time_sec: hhmmToSec(resetTimeInput) }),
+        },
+        sessionId
+      );
+      if (res.frame) setTelemetry(res.frame);
+    } catch (err) {
+      setBannerError(err.message);
+    } finally {
+      setSimBusy(false);
+    }
+  };
+
+  const handleNewSession = async () => {
+    setBannerError('');
+    try {
+      const res = await fetch('/api/sim/sessions/new', { method: 'POST' });
+      const data = await res.json();
+      if (data.session?.session_id) {
+        setSessionId(data.session.session_id);
+        setActiveSessionId(data.session.session_id);
+        setSelectedEdgeInfo(null);
+        setSelectedTrainId(null);
+        setSelectedStation(null);
+      }
+    } catch (err) {
+      setBannerError(err.message || 'Failed creating new session');
+    }
+  };
+
+  const handleSelectTrack = async (lane) => {
+    setSelectedStation(null);
+    setSelectedTrainId(null);
+    try {
+      const detail = await fetch(`/api/network/edge/${encodeURIComponent(lane.edge_id)}`).then((r) =>
+        r.json()
+      );
+      setSelectedEdgeInfo(detail);
+    } catch {
+      setSelectedEdgeInfo({
+        edge_id: lane.edge_id,
+        track_class: lane.track_class,
+        role: lane.role,
+        region_id: lane.region_id,
+        speed_kmh: lane.speed_kmh,
+        length_m: lane.length_m,
+        electrification: lane.electrification,
+        structure: lane.structure,
+      });
+    }
+  };
+
+  const handleApplyDisruption = async (payload) => {
+    const res = await apiFetch(
+      '/api/disruption/track',
+      { method: 'POST', body: JSON.stringify(payload) },
+      sessionId
+    );
+    const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+    setTelemetry(frame);
+    return res;
+  };
+
+  const handleClearDisruption = async (disruptionId) => {
+    setBannerError('');
+    try {
+      await apiFetch(
+        `/api/disruption/clear/${encodeURIComponent(disruptionId)}`,
+        { method: 'DELETE' },
+        sessionId
+      );
+      const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+      setTelemetry(frame);
+    } catch (err) {
+      setBannerError(err.message);
+    }
+  };
+
+  const handleClearAllDisruptions = async () => {
+    setBannerError('');
+    try {
+      await apiFetch('/api/disruption/clear-all', { method: 'POST' }, sessionId);
+      const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+      setTelemetry(frame);
+    } catch (err) {
+      setBannerError(err.message);
+    }
+  };
+
+  const handleTrainIntervene = async (payload) => {
+    const res = await apiFetch(
+      '/api/override/train',
+      { method: 'POST', body: JSON.stringify(payload) },
+      sessionId
+    );
+    const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+    setTelemetry(frame);
+    return res;
+  };
+
+  const jumpPreset = (preset) => {
+    if (preset.id === 'full') {
+      mapRef.current?.resetView();
+      return;
+    }
+    const st = (network?.stations || []).find((s) => s.id === preset.id);
+    if (st) {
+      mapRef.current?.flyTo(st.x, st.y, preset.scale || 0.04);
+      setSelectedStation(st);
+      setSelectedTrainId(null);
+      setSelectedEdgeInfo(null);
+    }
+  };
+
+  // Search suggestions (stations + live trains)
+  const searchMatches = useMemo(() => {
+    const q = mapSearch.trim().toLowerCase();
+    if (!q || !network) return [];
+    const stMatches = (network.stations || [])
+      .filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map((s) => ({ kind: 'station', id: s.id, label: s.name, sub: s.region_id, item: s }));
+    const trMatches = trains
+      .filter(
+        (t) =>
+          t.train_number.toLowerCase().includes(q) ||
+          (t.train_name || '').toLowerCase().includes(q)
+      )
+      .slice(0, 5)
+      .map((t) => ({
+        kind: 'train',
+        id: t.train_number,
+        label: `${t.train_number} (${t.train_name})`,
+        sub: `${t.speed_kmh} km/h • ${t.status}`,
+        item: t,
+      }));
+    return [...trMatches, ...stMatches];
+  }, [mapSearch, network, trains]);
+
+  const filteredTrains = useMemo(() => {
+    const q = trainSearch.trim().toLowerCase();
+    return trains.filter((t) => {
+      if (trainClassFilter !== 'all' && t.service_class !== trainClassFilter) return false;
+      if (trainStatusFilter === 'delayed' && t.delay_sec <= 60) return false;
+      if (trainStatusFilter === 'held' && !t.is_held) return false;
+      if (trainStatusFilter === 'broken' && !t.is_broken_down) return false;
+      if (trainStatusFilter === 'running' && t.status !== 'running') return false;
+      if (
+        q &&
+        !t.train_number.toLowerCase().includes(q) &&
+        !(t.train_name || '').toLowerCase().includes(q) &&
+        !(t.origin_station || '').toLowerCase().includes(q) &&
+        !(t.dest_station || '').toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [trains, trainSearch, trainStatusFilter, trainClassFilter]);
+
+  const startResize = (e) => {
+    const startX = e.clientX;
+    const startW = sidebarWidth;
+    const onMove = (me) => {
+      setSidebarWidth(Math.max(280, Math.min(540, startW + (me.clientX - startX))));
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  const nextDayId = () => {
+    const idx = DAYS.findIndex((d) => d.id === activeDay);
+    return DAYS[(idx + 1) % DAYS.length].id;
+  };
+
+  return (
+    <div className="sim-studio">
+      {/* LEFT WORKBENCH SIDEBAR */}
+      {sidebarOpen && (
+        <aside className="sim-sidebar glass-panel" style={{ width: sidebarWidth }}>
+          <div className="sidebar-top-bar">
+            <div className="session-pill-row">
+              <span className={`ws-dot ${wsConnected ? 'ws-on' : 'ws-off'}`} />
+              <span className="mono session-id-txt" title="Isolated Model B Session ID">
+                {sessionId}
+              </span>
+              <button
+                type="button"
+                className="mini-icon-btn"
+                onClick={handleNewSession}
+                title="Create New Isolated Simulation Session"
+              >
+                <Plus size={13} /> New
+              </button>
+            </div>
+            <button
+              type="button"
+              className="mini-icon-btn"
+              onClick={() => setSidebarOpen(false)}
+              title="Collapse Sidebar"
+            >
+              <ChevronLeft size={15} />
+            </button>
+          </div>
+
+          {/* Clock + Playback */}
+          <div className="clock-card">
+            <div>
+              <div className="clock-time mono">{kpis.time_formatted || '06:00:00'}</div>
+              <div className="clock-sub">
+                {activeDay.toUpperCase()} • Day +{kpis.sim_day_offset || 0} •{' '}
+                <span className={simStatus === 'RUNNING' ? 'txt-emerald' : 'txt-amber'}>
+                  {kpis.auto_paused ? 'AUTO-PAUSED' : simStatus}
+                </span>
+              </div>
+            </div>
+            <div className="playback-btns">
+              {simStatus === 'RUNNING' ? (
+                <button
+                  type="button"
+                  className="btn btn-warning"
+                  onClick={() => sendControl({ action: 'pause' })}
+                  disabled={simBusy}
+                  title="Pause"
+                >
+                  <Pause size={15} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => sendControl({ action: 'play' })}
+                  disabled={simBusy}
+                  title="Play"
+                >
+                  <Play size={15} fill="currentColor" />
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn"
+                onClick={() => sendControl({ action: 'step' })}
+                disabled={simBusy || simStatus === 'RUNNING'}
+                title="Step +2s"
+              >
+                <SkipForward size={15} />
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  sendControl({
+                    action: 'reset',
+                    start_time_sec: hhmmToSec(resetTimeInput),
+                    calendar_day: activeDay,
+                  })
+                }
+                disabled={simBusy}
+                title="Reset Day"
+              >
+                <RotateCcw size={15} />
+              </button>
+            </div>
+          </div>
+
+          {/* Sidebar Tabs */}
+          <div className="sidebar-tabs">
+            {[
+              ['controls', 'Controls'],
+              ['disruptions', `Disruptions (${disruptions.length})`],
+              ['trains', `Trains (${trains.length})`],
+              ['log', 'AI Log'],
+            ].map(([id, lbl]) => (
+              <button
+                key={id}
+                type="button"
+                className={`sb-tab ${sidebarTab === id ? 'sb-tab-active' : ''}`}
+                onClick={() => setSidebarTab(id)}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="sidebar-body">
+            {sidebarTab === 'controls' && (
+              <div className="sb-section">
+                <div className="control-block">
+                  <label>Dispatcher Policy (Hot-Swappable Live)</label>
+                  <select
+                    value={activeModel}
+                    onChange={(e) => handleModelSwitch(e.target.value)}
+                  >
+                    {MODELS.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="control-block-row">
+                  <div className="control-block">
+                    <label>Calendar Day</label>
+                    <select
+                      value={activeDay}
+                      onChange={(e) => handleDaySwitch(e.target.value)}
+                      disabled={simBusy}
+                    >
+                      {DAYS.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="control-block">
+                    <label>Reset Time (HH:MM)</label>
+                    <input
+                      type="time"
+                      value={resetTimeInput}
+                      onChange={(e) => setResetTimeInput(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="control-block">
+                  <div className="speed-head">
+                    <label>Simulation Speed</label>
+                    <span className="mono badge badge-cyan">{Number(speedMult).toFixed(1)}x</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={1}
+                    max={50}
+                    step={1}
+                    value={speedMult}
+                    onChange={(e) => setSpeedDraft(Number(e.target.value))}
+                    onMouseUp={(e) => {
+                      const val = Number(e.target.value);
+                      setSpeedDraft(null);
+                      sendControl({ action: 'set_speed', speed: val });
+                    }}
+                    onTouchEnd={(e) => {
+                      const val = Number(e.target.value);
+                      setSpeedDraft(null);
+                      sendControl({ action: 'set_speed', speed: val });
+                    }}
+                  />
+                </div>
+
+                {/* Live KPIs */}
+                <div className="live-kpis-grid">
+                  <div className="lkpi">
+                    <span>Active / Completed</span>
+                    <strong className="mono">
+                      {kpis.active_trains_count ?? 0} / {kpis.completed_trains_count ?? 0}
+                    </strong>
+                  </div>
+                  <div className="lkpi">
+                    <span>Punctuality (&le;3m)</span>
+                    <strong className="mono" style={{ color: '#34d399' }}>
+                      {(kpis.punctuality_pct ?? 100).toFixed(1)}%
+                    </strong>
+                  </div>
+                  <div className="lkpi">
+                    <span>Mean / Max Delay</span>
+                    <strong className="mono">
+                      {Math.round(kpis.mean_delay_sec ?? 0)}s / {Math.round(kpis.max_delay_sec ?? 0)}s
+                    </strong>
+                  </div>
+                  <div className="lkpi">
+                    <span>AI Actions / Reroutes</span>
+                    <strong className="mono">
+                      {kpis.total_actions_taken ?? 0} / {kpis.reroutes_applied ?? 0}
+                    </strong>
+                  </div>
+                  <div className="lkpi">
+                    <span>Signal Stops</span>
+                    <strong className="mono">{kpis.signal_stops ?? 0}</strong>
+                  </div>
+                  <div className="lkpi">
+                    <span>Collisions / Deadlocks</span>
+                    <strong
+                      className="mono"
+                      style={{
+                        color:
+                          (kpis.collisions ?? 0) + (kpis.deadlocks ?? 0) > 0
+                            ? '#fb7185'
+                            : '#34d399',
+                      }}
+                    >
+                      {kpis.collisions ?? 0} / {kpis.deadlocks ?? 0}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="tip-box">
+                  <Crosshair size={15} />
+                  <span>
+                    Click any track section on the map (or toggle <strong>Disrupt Track</strong>)
+                    to inject closures or speed restrictions for any custom duration.
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {sidebarTab === 'disruptions' && (
+              <div className="sb-section">
+                <div className="sb-section-head">
+                  <span>Active Disruptions & Holds</span>
+                  {disruptions.length > 0 && (
+                    <button
+                      type="button"
+                      className="mini-icon-btn"
+                      onClick={handleClearAllDisruptions}
+                    >
+                      <Trash2 size={12} /> Clear User
+                    </button>
+                  )}
+                </div>
+                {disruptions.length === 0 ? (
+                  <p className="empty-hint">
+                    No active track closures, TSRs, or breakdowns. Click any track section on the
+                    map to inject one.
+                  </p>
+                ) : (
+                  <div className="list-stack">
+                    {disruptions.map((d) => (
+                      <div key={d.id} className="list-item-card">
+                        <div className="item-top">
+                          <span
+                            className={`badge ${
+                              d.severity === 'critical'
+                                ? 'badge-rose'
+                                : d.severity === 'warning'
+                                  ? 'badge-amber'
+                                  : 'badge-cyan'
+                            }`}
+                          >
+                            {d.kind}
+                          </span>
+                          <span className="mono sub-cell">
+                            {d.remaining_sec !== null
+                              ? `${formatDuration(d.remaining_sec)} left`
+                              : 'Indefinite'}
+                          </span>
+                        </div>
+                        <div className="item-title">{d.label}</div>
+                        <div className="item-actions">
+                          <button
+                            type="button"
+                            className="mini-icon-btn"
+                            onClick={() => handleClearDisruption(d.id)}
+                          >
+                            Clear Now
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {sidebarTab === 'trains' && (
+              <div className="sb-section">
+                <input
+                  type="text"
+                  className="sb-input"
+                  placeholder="Filter train #, name, station..."
+                  value={trainSearch}
+                  onChange={(e) => setTrainSearch(e.target.value)}
+                />
+                <div className="control-block-row">
+                  <select
+                    value={trainClassFilter}
+                    onChange={(e) => setTrainClassFilter(e.target.value)}
+                  >
+                    <option value="all">All Classes</option>
+                    <option value="HighSpeed">HighSpeed</option>
+                    <option value="NightExpress">NightExpress</option>
+                    <option value="Regional">Regional</option>
+                    <option value="Commuter">Commuter</option>
+                    <option value="Freight">Freight</option>
+                  </select>
+                  <select
+                    value={trainStatusFilter}
+                    onChange={(e) => setTrainStatusFilter(e.target.value)}
+                  >
+                    <option value="all">All States</option>
+                    <option value="running">Running</option>
+                    <option value="delayed">Delayed &gt; 60s</option>
+                    <option value="held">Held</option>
+                    <option value="broken">Broken Down</option>
+                  </select>
+                </div>
+
+                <div className="list-stack">
+                  {filteredTrains.slice(0, 80).map((t) => (
+                    <button
+                      key={t.train_number}
+                      type="button"
+                      className={`list-item-card clickable-card ${
+                        selectedTrainId === t.train_number ? 'card-selected' : ''
+                      }`}
+                      onClick={() => {
+                        setSelectedTrainId(t.train_number);
+                        setSelectedStation(null);
+                        setSelectedEdgeInfo(null);
+                        mapRef.current?.flyTo(t.x, t.y, 0.05);
+                      }}
+                    >
+                      <div className="item-top">
+                        <strong className="mono">{t.train_number}</strong>
+                        <span className="mono sub-cell">
+                          {t.speed_kmh} km/h • {Math.round(t.delay_sec)}s delay
+                        </span>
+                      </div>
+                      <div className="sub-cell">
+                        {t.origin_station} → {t.dest_station} ({t.status})
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {sidebarTab === 'log' && (
+              <div className="sb-section">
+                <div className="list-stack">
+                  {recentActions.length === 0 ? (
+                    <p className="empty-hint">Dispatcher decisions will appear here live.</p>
+                  ) : (
+                    recentActions.map((ev, idx) => (
+                      <div key={`${ev.timestamp_sec}-${ev.vehicle_id}-${idx}`} className="list-item-card">
+                        <div className="item-top">
+                          <span className="badge badge-cyan">{ev.action_type}</span>
+                          <span className="mono sub-cell">{ev.time_formatted}</span>
+                        </div>
+                        <div className="item-title mono">{ev.vehicle_id}</div>
+                        <div className="sub-cell">{ev.details}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="sidebar-resize-handle" onMouseDown={startResize} />
+        </aside>
+      )}
+
+      {/* RIGHT CANVAS STAGE */}
+      <div className="sim-stage">
+        {!sidebarOpen && (
+          <button
+            type="button"
+            className="expand-sidebar-btn glass-panel"
+            onClick={() => setSidebarOpen(true)}
+            title="Open Workbench Sidebar"
+          >
+            <ChevronRight size={18} />
+          </button>
+        )}
+
+        {/* Top Floating Map Toolbar */}
+        <div className="map-toolbar glass-panel">
+          <div className="map-search-box">
+            <Search size={14} />
+            <input
+              type="text"
+              placeholder="Find station or live train..."
+              value={mapSearch}
+              onChange={(e) => setMapSearch(e.target.value)}
+            />
+            {searchMatches.length > 0 && (
+              <div className="map-search-dropdown glass-panel">
+                {searchMatches.map((m) => (
+                  <button
+                    key={`${m.kind}-${m.id}`}
+                    type="button"
+                    className="map-search-item"
+                    onClick={() => {
+                      setMapSearch('');
+                      if (m.kind === 'station') {
+                        setSelectedStation(m.item);
+                        setSelectedTrainId(null);
+                        setSelectedEdgeInfo(null);
+                        mapRef.current?.flyTo(m.item.x, m.item.y, 0.055);
+                      } else {
+                        setSelectedTrainId(m.item.train_number);
+                        setSelectedStation(null);
+                        setSelectedEdgeInfo(null);
+                        mapRef.current?.flyTo(m.item.x, m.item.y, 0.055);
+                      }
+                    }}
+                  >
+                    <span>{m.label}</span>
+                    <span className="sub-cell mono">{m.sub}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="toolbar-controls">
+            <button
+              type="button"
+              className={`tool-btn ${selectMode === 'track' ? 'tool-btn-active-amber' : ''}`}
+              onClick={() => setSelectMode((m) => (m === 'track' ? 'auto' : 'track'))}
+              title="Prioritize clicking track sections for closures/TSRs"
+            >
+              <AlertOctagon size={13} />
+              <span>{selectMode === 'track' ? 'Disrupt Track: ON' : 'Disrupt Track'}</span>
+            </button>
+
+            <select value={colorMode} onChange={(e) => setColorMode(e.target.value)}>
+              <option value="class">Color: Track Class</option>
+              <option value="electrification">Color: Electrification</option>
+              <option value="structure">Color: Structure</option>
+            </select>
+
+            <select value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)}>
+              <option value="all">All 5 Regions</option>
+              <option value="capital_metro">Capital Metro</option>
+              <option value="west_industrial">West Industrial</option>
+              <option value="north_maritime">North Maritime</option>
+              <option value="alpine_highlands">Alpine Highlands</option>
+              <option value="south_east_delta">South-East Delta</option>
+            </select>
+
+            <button
+              type="button"
+              className={`tool-btn ${showLabels ? 'tool-btn-active' : ''}`}
+              onClick={() => setShowLabels((v) => !v)}
+            >
+              <Tag size={13} /> Labels
+            </button>
+
+            {REGION_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className="tool-btn"
+                onClick={() => jumpPreset(p)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Active Alerts / Error Banner */}
+        {(bannerError || disruptions.length > 0) && (
+          <div className="canvas-alerts-strip">
+            {bannerError && <div className="alert-pill alert-rose">{bannerError}</div>}
+            {disruptions.slice(0, 2).map((d) => (
+              <div key={d.id} className="alert-pill alert-amber">
+                <span>{d.label}</span>
+                {d.remaining_sec !== null && (
+                  <span className="mono">({formatDuration(d.remaining_sec)})</span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Loading Overlay */}
+        {(netLoading || netError) && (
+          <div className="canvas-loading-overlay">
+            <div className="glass-panel loading-box">
+              {netError ? (
+                <>
+                  <AlertOctagon size={28} color="#fb7185" />
+                  <h3>Network Load Failed</h3>
+                  <p>{netError}</p>
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={24} className="spin-icon" color="#00f0ff" />
+                  <h3>Loading 149-Station Rail Network...</h3>
+                  <p>Preparing 12,588 track segments, 1,060 services, and live WebSocket telemetry</p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 60 FPS Full-Network Canvas */}
+        <RailMapCanvas
+          ref={mapRef}
+          network={network}
+          trains={trains}
+          disruptions={disruptions}
+          colorMode={colorMode}
+          regionFilter={regionFilter}
+          showLabels={showLabels}
+          selectMode={selectMode}
+          selectedStationId={selectedStation?.id}
+          selectedTrainId={selectedTrainId}
+          selectedEdgeIds={selectedEdgeIds}
+          onZoomChange={setZoomRel}
+          onSelectStation={(st) => {
+            setSelectedStation(st);
+            setSelectedTrainId(null);
+            setSelectedEdgeInfo(null);
+          }}
+          onSelectTrain={(tr) => {
+            setSelectedTrainId(tr.train_number);
+            setSelectedStation(null);
+            setSelectedEdgeInfo(null);
+          }}
+          onSelectTrack={handleSelectTrack}
+          onClearSelection={() => {
+            setSelectedStation(null);
+            setSelectedTrainId(null);
+            setSelectedEdgeInfo(null);
+          }}
+        />
+
+        {/* Floating Zoom Buttons */}
+        <div className="floating-zoom-tools">
+          <span className="zoom-badge mono">{zoomRel.toFixed(1)}x</span>
+          <button
+            type="button"
+            className="cam-tool-btn"
+            onClick={() => mapRef.current?.zoomIn()}
+            title="Zoom In"
+          >
+            <ZoomIn size={16} />
+          </button>
+          <button
+            type="button"
+            className="cam-tool-btn"
+            onClick={() => mapRef.current?.zoomOut()}
+            title="Zoom Out"
+          >
+            <ZoomOut size={16} />
+          </button>
+          <button
+            type="button"
+            className="cam-tool-btn"
+            onClick={() => mapRef.current?.resetView()}
+            title="Fit Whole Network"
+          >
+            <Maximize2 size={15} />
+          </button>
+        </div>
+
+        {/* Floating Inspector Panels */}
+        {selectedEdgeInfo && (
+          <TrackDisruptionPanel
+            edgeInfo={selectedEdgeInfo}
+            onApplyDisruption={handleApplyDisruption}
+            onClose={() => setSelectedEdgeInfo(null)}
+          />
+        )}
+
+        {selectedTrain && (
+          <TrainInspectorPanel
+            train={selectedTrain}
+            sessionId={sessionId}
+            onIntervene={handleTrainIntervene}
+            onClose={() => setSelectedTrainId(null)}
+          />
+        )}
+
+        {selectedStation && (
+          <StationFocusCard
+            station={selectedStation}
+            day={activeDay}
+            platforms={platforms}
+            trains={trains}
+            onSelectTrain={(tr) => {
+              setSelectedTrainId(tr.train_number);
+              setSelectedStation(null);
+            }}
+            onClose={() => setSelectedStation(null)}
+          />
+        )}
+      </div>
+
+      {/* 24-Hour Operational Cycle Completion Modal */}
+      {telemetry?.day_completed && (
+        <div className="modal-backdrop">
+          <div className="modal-card glass-panel cycle-modal">
+            <div className="badge badge-emerald">
+              <Activity size={12} />
+              <span>24-Hour Cycle Complete</span>
+            </div>
+            <h2>{activeDay.toUpperCase()} Operational Summary</h2>
+            <div className="hud-mini-grid">
+              <div>
+                <span>Punctuality</span>
+                <strong className="mono">{kpis.punctuality_pct}%</strong>
+              </div>
+              <div>
+                <span>Mean Delay</span>
+                <strong className="mono">{Math.round(kpis.mean_delay_sec)}s</strong>
+              </div>
+              <div>
+                <span>Completed Trains</span>
+                <strong className="mono">
+                  {kpis.completed_trains_count} / {kpis.total_trains_count}
+                </strong>
+              </div>
+              <div>
+                <span>Collisions / Deadlocks</span>
+                <strong className="mono">
+                  {kpis.collisions} / {kpis.deadlocks}
+                </strong>
+              </div>
+            </div>
+            <div className="cycle-modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() =>
+                  sendControl({
+                    action: 'reset',
+                    calendar_day: activeDay,
+                    start_time_sec: 21600,
+                  })
+                }
+              >
+                <RotateCcw size={15} /> Replay {activeDay.toUpperCase()} (06:00)
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => handleDaySwitch(nextDayId())}
+              >
+                <Play size={15} /> Advance to {nextDayId().toUpperCase()}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
