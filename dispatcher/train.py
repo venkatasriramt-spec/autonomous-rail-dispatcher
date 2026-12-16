@@ -24,7 +24,6 @@ import torch.nn.functional as F
 from .env import RailDispatchEnv
 from .features import (
     _next_stop_info,
-    _upcoming_block_set,
     _upcoming_single_track_tokens,
     estimate_train_lateness_sec,
 )
@@ -134,13 +133,10 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
         tr for tr in sim.trains.values()
         if tr.status not in ("completed", "waiting_inbound", "broken_down")
     ]
-    block_claimants: Dict[str, List[Any]] = {}
     token_claims: Dict[str, List[Tuple[int, float, Any]]] = {}
     for tr in active:
         if tr.status in ("scheduled", "stabled", "turnaround") and tr.scheduled_departure_sec - sim.time_sec > 180.0:
             continue
-        for bid in _upcoming_block_set(sim, tr, horizon_edges=14):
-            block_claimants.setdefault(bid, []).append(tr)
         for tok in _upcoming_single_track_tokens(sim, tr, horizon_edges=16):
             late = estimate_train_lateness_sec(sim, tr)
             token_claims.setdefault(tok, []).append((tr.priority, -late, tr))
@@ -171,20 +167,9 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
 
             cur_role_b = sim.graph.edges.get(tr.route_edges[tr.edge_idx], {}).get("role", "")
             if not rerouted and cur_role_b not in ("passing_loop", "slow") and opts[ROUTE_PASSING_LOOP].valid and opts[ROUTE_PASSING_LOOP].extra_time_sec <= 240.0:
-                my_blocks = _upcoming_block_set(sim, tr, horizon_edges=10)
-                should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0)
-                if not should_loop and tr.priority >= 3:
-                    for bid in my_blocks:
-                        for other in block_claimants.get(bid, ()):
-                            if (
-                                other.train_id != tr.train_id
-                                and other.priority < tr.priority
-                                and float(other.consist["max_speed_mps"]) > float(tr.consist["max_speed_mps"]) + 5.0
-                            ):
-                                should_loop = True
-                                break
-                        if should_loop:
-                            break
+                should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0) or (
+                    tr.priority >= 3 and cur_obs["ego"][i, 28] > 0.5
+                )
                 if should_loop:
                     r_act = ROUTE_PASSING_LOOP
                     if tr.priority >= 3:
