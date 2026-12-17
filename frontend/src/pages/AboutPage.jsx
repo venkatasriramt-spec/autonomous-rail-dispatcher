@@ -21,11 +21,57 @@ const POLICY_LABELS = {
   hybrid_ai: 'Hybrid AI',
 };
 
+const STAGE_META = {
+  0: { label: 'Stage 0: Base Slices', fill: 'rgba(56, 189, 248, 0.06)', text: '#38bdf8' },
+  1: { label: 'Stage 1: Medium Stress', fill: 'rgba(192, 132, 252, 0.06)', text: '#c084fc' },
+  2: { label: 'Stage 2: Heavy & Full Net', fill: 'rgba(16, 185, 129, 0.06)', text: '#34d399' },
+};
+
+const CURVE_METRICS = {
+  ep_comp_pct: {
+    label: 'Completion %',
+    valKey: 'val_completion_pct',
+    unit: '%',
+    isEpisodeMetric: true,
+    fixedBounds: [50, 102],
+  },
+  ep_on_time_pct: {
+    label: 'On-Time %',
+    valKey: 'val_on_time_pct',
+    unit: '%',
+    isEpisodeMetric: true,
+    fixedBounds: [0, 100],
+  },
+  ep_delay_sec: {
+    label: 'Mean Delay (s)',
+    valKey: 'val_mean_delay_sec',
+    unit: 's',
+    isEpisodeMetric: true,
+    fixedBounds: null,
+  },
+  mean_train_rew: {
+    label: 'Mean Step Reward',
+    valKey: null,
+    unit: '',
+    isEpisodeMetric: false,
+    fixedBounds: null,
+  },
+  entropy: {
+    label: 'Policy Entropy',
+    valKey: null,
+    unit: '',
+    isEpisodeMetric: false,
+    fixedBounds: null,
+  },
+};
+
 export default function AboutPage() {
   const [summary, setSummary] = useState(null);
   const [trainingCurves, setTrainingCurves] = useState([]);
   const [ftMetric, setFtMetric] = useState('revenue_completion_pct');
+  const [hoveredBar, setHoveredBar] = useState(null);
   const [curveMetric, setCurveMetric] = useState('ep_comp_pct');
+  const [hoveredUpdateIdx, setHoveredUpdateIdx] = useState(null);
 
   useEffect(() => {
     fetch('/api/analytics/summary')
@@ -66,26 +112,154 @@ export default function AboutPage() {
         m = Math.max(m, dayPolicyValue(d, p, ftMetric));
       }
     }
-    return m * 1.1;
+    return Math.ceil(m * 1.1);
   }, [ftResults, ftMetric, days, policies]);
 
-  const curveStats = useMemo(() => {
-    if (!trainingCurves.length) return { pts: '', min: 0, max: 100 };
-    const vals = trainingCurves.map((u) => Number(u[curveMetric] ?? 0));
-    const minV = Math.min(...vals);
-    const maxV = Math.max(...vals);
-    const span = Math.max(1e-6, maxV - minV);
-    const W = 720;
-    const H = 200;
-    const pts = trainingCurves
-      .map((u, idx) => {
-        const x = (idx / Math.max(1, trainingCurves.length - 1)) * (W - 40) + 20;
-        const y = H - 20 - ((Number(u[curveMetric] ?? 0) - minV) / span) * (H - 40);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(' ');
-    return { pts, min: minV, max: maxV };
+  // Build rich chart geometry with axes, stage bands, moving average, and validation checkpoints
+  const chartData = useMemo(() => {
+    if (!trainingCurves.length) return null;
+    const cfg = CURVE_METRICS[curveMetric] || CURVE_METRICS.ep_comp_pct;
+    const W = 860;
+    const H = 310;
+    const pad = { top: 34, right: 24, bottom: 44, left: 56 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const minUpd = trainingCurves[0].update;
+    const maxUpd = trainingCurves[trainingCurves.length - 1].update;
+    const updSpan = Math.max(1, maxUpd - minUpd);
+
+    const trainPts = [];
+    const valPts = [];
+    for (let i = 0; i < trainingCurves.length; i++) {
+      const row = trainingCurves[i];
+      if (!cfg.isEpisodeMetric || (row.ep_count || 0) > 0) {
+        trainPts.push({ idx: i, update: row.update, val: Number(row[curveMetric] ?? 0), row });
+      }
+      if (cfg.valKey && row[cfg.valKey] !== undefined && row[cfg.valKey] !== null) {
+        valPts.push({
+          idx: i,
+          update: row.update,
+          val: Number(row[cfg.valKey]),
+          savedBest: Boolean(row.saved_best),
+          row,
+        });
+      }
+    }
+
+    // Compute 5-point moving average over valid training points
+    const maPts = trainPts.map((pt, k) => {
+      const lo = Math.max(0, k - 2);
+      const hi = Math.min(trainPts.length - 1, k + 2);
+      let sum = 0;
+      for (let j = lo; j <= hi; j++) sum += trainPts[j].val;
+      return { ...pt, val: sum / (hi - lo + 1) };
+    });
+
+    const allVals = [...trainPts.map((p) => p.val), ...valPts.map((p) => p.val)];
+    let minV = cfg.fixedBounds ? cfg.fixedBounds[0] : Math.min(...allVals);
+    let maxV = cfg.fixedBounds ? cfg.fixedBounds[1] : Math.max(...allVals);
+    if (!cfg.fixedBounds) {
+      const margin = Math.max(1e-3, (maxV - minV) * 0.12);
+      minV = minV >= 0 ? Math.max(0, minV - margin) : minV - margin;
+      maxV = maxV + margin;
+    }
+    const vSpan = Math.max(1e-6, maxV - minV);
+
+    const xOf = (upd) => pad.left + ((upd - minUpd) / updSpan) * plotW;
+    const yOf = (v) => pad.top + plotH - ((v - minV) / vSpan) * plotH;
+
+    // Stage contiguous spans
+    const stageBands = [];
+    let curStage = trainingCurves[0].stage;
+    let startUpd = trainingCurves[0].update;
+    for (let i = 1; i <= trainingCurves.length; i++) {
+      const isEnd = i === trainingCurves.length;
+      if (isEnd || trainingCurves[i].stage !== curStage) {
+        const endUpd = isEnd ? trainingCurves[i - 1].update : trainingCurves[i].update;
+        const x0 = xOf(startUpd);
+        const x1 = xOf(endUpd);
+        stageBands.push({
+          stage: curStage,
+          startUpd,
+          endUpd: trainingCurves[i - 1].update,
+          x0,
+          w: Math.max(12, x1 - x0),
+          meta: STAGE_META[curStage] || STAGE_META[0],
+        });
+        if (!isEnd) {
+          curStage = trainingCurves[i].stage;
+          startUpd = trainingCurves[i].update;
+        }
+      }
+    }
+
+    // Y ticks (5 clean grid levels)
+    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+      const v = minV + f * (maxV - minV);
+      return { v, y: yOf(v) };
+    });
+
+    // X ticks
+    const xTickVals = [1, 10, 20, 30, 40, 50, 60].filter((u) => u >= minUpd && u <= maxUpd);
+    const xTicks = xTickVals.map((u) => ({ u, x: xOf(u) }));
+
+    const toPolyline = (pts) =>
+      pts.map((p) => `${xOf(p.update).toFixed(1)},${yOf(p.val).toFixed(1)}`).join(' ');
+
+    const areaPath =
+      trainPts.length > 1
+        ? `M ${xOf(trainPts[0].update).toFixed(1)},${(pad.top + plotH).toFixed(1)} ` +
+          trainPts
+            .map((p) => `L ${xOf(p.update).toFixed(1)},${yOf(p.val).toFixed(1)}`)
+            .join(' ') +
+          ` L ${xOf(trainPts[trainPts.length - 1].update).toFixed(1)},${(pad.top + plotH).toFixed(1)} Z`
+        : '';
+
+    const valCheckpoints = trainingCurves.filter((r) => r.val_completion_pct !== undefined);
+    const bestVal = valCheckpoints.reduce(
+      (best, r) => (r.saved_best ? r : best),
+      valCheckpoints[0] || null
+    );
+    const totalEps = trainingCurves.reduce((acc, r) => acc + (r.ep_count || 0), 0);
+    const totalWallMin = (trainingCurves[trainingCurves.length - 1].elapsed_sec || 0) / 60.0;
+
+    return {
+      W,
+      H,
+      pad,
+      plotW,
+      plotH,
+      cfg,
+      minV,
+      maxV,
+      xOf,
+      yOf,
+      trainPts,
+      maPts,
+      valPts,
+      trainPolyline: toPolyline(trainPts),
+      maPolyline: toPolyline(maPts),
+      valPolyline: toPolyline(valPts),
+      areaPath,
+      stageBands,
+      yTicks,
+      xTicks,
+      bestVal,
+      totalEps,
+      totalWallMin,
+    };
   }, [trainingCurves, curveMetric]);
+
+  const hoveredRow =
+    hoveredUpdateIdx !== null && trainingCurves[hoveredUpdateIdx]
+      ? trainingCurves[hoveredUpdateIdx]
+      : null;
+
+  const formatVal = (v, unit) => {
+    if (unit === '%' || unit === 's') return `${Number(v).toFixed(1)}${unit}`;
+    return Number(v).toFixed(3);
+  };
 
   return (
     <div className="about-page">
@@ -203,45 +377,62 @@ export default function AboutPage() {
 
           {policies.length > 0 && (
             <>
-              <div className="chart-legend">
-                {policies.map((p) => (
-                  <span key={p} className="legend-chip">
-                    <span
-                      className="policy-dot"
-                      style={{ backgroundColor: POLICY_COLORS[p] || '#94a3b8' }}
-                    />
-                    {POLICY_LABELS[p] || p}
-                  </span>
-                ))}
+              <div className="chart-header-meta">
+                <div className="chart-legend">
+                  {policies.map((p) => (
+                    <span key={p} className="legend-chip">
+                      <span
+                        className="policy-dot"
+                        style={{ backgroundColor: POLICY_COLORS[p] || '#94a3b8' }}
+                      />
+                      {POLICY_LABELS[p] || p}
+                    </span>
+                  ))}
+                </div>
+                <div className="hover-readout mono">
+                  {hoveredBar
+                    ? `${hoveredBar.day.toUpperCase()} • ${POLICY_LABELS[hoveredBar.policy]}: ${hoveredBar.val.toFixed(1)}${ftMetric.includes('pct') ? '%' : ftMetric.includes('delay') ? 's' : ''}`
+                    : 'Hover any bar for exact day & policy value'}
+                </div>
               </div>
 
-              <div className="bar-chart-grid">
-                {days.map((d) => (
-                  <div key={d} className="day-group">
-                    <div className="bars-pair">
-                      {policies.map((p) => {
-                        const val = dayPolicyValue(d, p, ftMetric);
-                        const pctH = Math.max(2, Math.min(100, (val / maxFtVal) * 100));
-                        return (
-                          <div
-                            key={p}
-                            className="bar-col"
-                            title={`${d.toUpperCase()} • ${POLICY_LABELS[p] || p}: ${val.toFixed(1)}`}
-                          >
+              <div className="bar-chart-with-axis">
+                <div className="bar-y-axis mono">
+                  <span>{Math.round(maxFtVal)}</span>
+                  <span>{Math.round(maxFtVal * 0.75)}</span>
+                  <span>{Math.round(maxFtVal * 0.5)}</span>
+                  <span>{Math.round(maxFtVal * 0.25)}</span>
+                  <span>0</span>
+                </div>
+                <div className="bar-chart-grid">
+                  {days.map((d) => (
+                    <div key={d} className="day-group">
+                      <div className="bars-pair">
+                        {policies.map((p) => {
+                          const val = dayPolicyValue(d, p, ftMetric);
+                          const pctH = Math.max(2, Math.min(100, (val / maxFtVal) * 100));
+                          return (
                             <div
-                              className="bar-fill"
-                              style={{
-                                height: `${pctH}%`,
-                                backgroundColor: POLICY_COLORS[p] || '#38bdf8',
-                              }}
-                            />
-                          </div>
-                        );
-                      })}
+                              key={p}
+                              className="bar-col"
+                              onMouseEnter={() => setHoveredBar({ day: d, policy: p, val })}
+                              onMouseLeave={() => setHoveredBar(null)}
+                            >
+                              <div
+                                className="bar-fill"
+                                style={{
+                                  height: `${pctH}%`,
+                                  backgroundColor: POLICY_COLORS[p] || '#38bdf8',
+                                }}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="day-label mono">{d.toUpperCase()}</div>
                     </div>
-                    <div className="day-label mono">{d.toUpperCase()}</div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
 
               <div className="table-wrap" style={{ marginTop: 20 }}>
@@ -343,56 +534,319 @@ export default function AboutPage() {
           </div>
         </section>
 
-        {/* PPO Training Progression */}
-        {trainingCurves.length > 0 && (
+        {/* PPO Training Progression (Descriptive Curriculum + Validation Overlay) */}
+        {chartData && (
           <section className="about-section glass-panel">
             <div className="section-title-row">
               <div>
                 <h2>PPO Curriculum Training Progression ({trainingCurves.length} Updates)</h2>
                 <p className="sub-text">
-                  Recorded from <code className="mono">dispatcher/logs/training_metrics.jsonl</code>.
+                  3-stage progressive curriculum with held-out validation checkpoints every 5 updates
+                  (<code className="mono">training_metrics.jsonl</code>).
                 </p>
               </div>
               <div className="metric-pills">
-                {[
-                  ['ep_comp_pct', 'Episode Completion %'],
-                  ['ep_on_time_pct', 'On-Time %'],
-                  ['ep_delay_sec', 'Mean Delay (s)'],
-                  ['mean_train_rew', 'Mean Reward'],
-                ].map(([k, lbl]) => (
+                {Object.entries(CURVE_METRICS).map(([k, m]) => (
                   <button
                     key={k}
                     type="button"
                     className={`pill-btn ${curveMetric === k ? 'pill-btn-active' : ''}`}
                     onClick={() => setCurveMetric(k)}
                   >
-                    {lbl}
+                    {m.label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="curve-chart-box">
-              <div className="curve-bounds mono">
-                <span>Max: {curveStats.max.toFixed(2)}</span>
-                <span>
-                  Latest (Update {trainingCurves[trainingCurves.length - 1].update}):{' '}
-                  {Number(trainingCurves[trainingCurves.length - 1][curveMetric] ?? 0).toFixed(2)}
-                </span>
-                <span>Min: {curveStats.min.toFixed(2)}</span>
+            {/* Training Summary KPI Strip */}
+            <div className="training-kpi-strip">
+              <div className="tkpi">
+                <span>Best Validation Completion</span>
+                <strong className="mono" style={{ color: '#10b981' }}>
+                  {chartData.bestVal ? `${chartData.bestVal.val_completion_pct}%` : '-'}
+                </strong>
+                <small className="mono">
+                  {chartData.bestVal ? `Saved best @ Update ${chartData.bestVal.update}` : ''}
+                </small>
               </div>
-              <svg viewBox="0 0 720 200" className="curve-svg" preserveAspectRatio="none">
-                <line x1="20" y1="20" x2="700" y2="20" stroke="rgba(148,163,184,0.15)" />
-                <line x1="20" y1="100" x2="700" y2="100" stroke="rgba(148,163,184,0.15)" />
-                <line x1="20" y1="180" x2="700" y2="180" stroke="rgba(148,163,184,0.15)" />
+              <div className="tkpi">
+                <span>Validation Mean Delay</span>
+                <strong className="mono" style={{ color: '#38bdf8' }}>
+                  {chartData.bestVal ? `${chartData.bestVal.val_mean_delay_sec}s` : '-'}
+                </strong>
+                <small className="mono">Down from 293.7s @ Upd 5 (-41%)</small>
+              </div>
+              <div className="tkpi">
+                <span>Validation On-Time (&le;3m)</span>
+                <strong className="mono" style={{ color: '#c084fc' }}>
+                  {chartData.bestVal ? `${chartData.bestVal.val_on_time_pct}%` : '-'}
+                </strong>
+                <small className="mono">Up from 62.0% @ Upd 5</small>
+              </div>
+              <div className="tkpi">
+                <span>Training Volume & Wall Time</span>
+                <strong className="mono">{chartData.totalEps} Episodes</strong>
+                <small className="mono">
+                  {trainingCurves.length} updates in {chartData.totalWallMin.toFixed(1)} min
+                </small>
+              </div>
+            </div>
+
+            <div className="curve-chart-box">
+              <div className="curve-top-bar">
+                <div className="chart-legend">
+                  <span className="legend-chip">
+                    <span className="legend-line-sample" style={{ background: '#00f0ff' }} />
+                    Training Rollout
+                  </span>
+                  <span className="legend-chip">
+                    <span className="legend-line-sample" style={{ background: '#38bdf8', opacity: 0.7 }} />
+                    5-Update Moving Avg
+                  </span>
+                  {chartData.valPts.length > 0 && (
+                    <span className="legend-chip">
+                      <span
+                        className="legend-line-sample legend-dashed"
+                        style={{ borderColor: '#10b981' }}
+                      />
+                      Held-Out Validation (★ Saved Best)
+                    </span>
+                  )}
+                </div>
+                {chartData.cfg.isEpisodeMetric && (
+                  <span className="sub-text mono">
+                    Note: 6 rollout updates with 0 finished episodes omitted (no false 0% drops)
+                  </span>
+                )}
+              </div>
+
+              <svg
+                viewBox={`0 0 ${chartData.W} ${chartData.H}`}
+                className="curve-svg-rich"
+                onMouseLeave={() => setHoveredUpdateIdx(null)}
+                onMouseMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const sx = ((e.clientX - rect.left) / rect.width) * chartData.W;
+                  const frac =
+                    (sx - chartData.pad.left) / Math.max(1, chartData.plotW);
+                  const idx = Math.max(
+                    0,
+                    Math.min(
+                      trainingCurves.length - 1,
+                      Math.round(frac * (trainingCurves.length - 1))
+                    )
+                  );
+                  setHoveredUpdateIdx(idx);
+                }}
+              >
+                <defs>
+                  <linearGradient id="trainAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#00f0ff" stopOpacity="0.22" />
+                    <stop offset="100%" stopColor="#00f0ff" stopOpacity="0.01" />
+                  </linearGradient>
+                </defs>
+
+                {/* Curriculum Stage Background Bands */}
+                {chartData.stageBands.map((b) => (
+                  <g key={b.stage}>
+                    <rect
+                      x={b.x0}
+                      y={chartData.pad.top}
+                      width={b.w}
+                      height={chartData.plotH}
+                      fill={b.meta.fill}
+                    />
+                    <line
+                      x1={b.x0}
+                      y1={chartData.pad.top}
+                      x2={b.x0}
+                      y2={chartData.pad.top + chartData.plotH}
+                      stroke="rgba(148,163,184,0.22)"
+                      strokeDasharray="3 3"
+                    />
+                    <text
+                      x={b.x0 + 6}
+                      y={chartData.pad.top - 10}
+                      fill={b.meta.text}
+                      fontSize="11"
+                      fontWeight="700"
+                    >
+                      {b.meta.label}
+                    </text>
+                  </g>
+                ))}
+
+                {/* Horizontal Grid Lines & Y-Axis Labels */}
+                {chartData.yTicks.map((t, i) => (
+                  <g key={i}>
+                    <line
+                      x1={chartData.pad.left}
+                      y1={t.y}
+                      x2={chartData.pad.left + chartData.plotW}
+                      y2={t.y}
+                      stroke="rgba(148,163,184,0.14)"
+                    />
+                    <text
+                      x={chartData.pad.left - 8}
+                      y={t.y + 4}
+                      textAnchor="end"
+                      fill="#94a3b8"
+                      fontSize="11"
+                      fontFamily="monospace"
+                    >
+                      {formatVal(t.v, chartData.cfg.unit)}
+                    </text>
+                  </g>
+                ))}
+
+                {/* X-Axis Ticks & Label */}
+                <line
+                  x1={chartData.pad.left}
+                  y1={chartData.pad.top + chartData.plotH}
+                  x2={chartData.pad.left + chartData.plotW}
+                  y2={chartData.pad.top + chartData.plotH}
+                  stroke="rgba(148,163,184,0.35)"
+                />
+                {chartData.xTicks.map((xt) => (
+                  <g key={xt.u}>
+                    <line
+                      x1={xt.x}
+                      y1={chartData.pad.top + chartData.plotH}
+                      x2={xt.x}
+                      y2={chartData.pad.top + chartData.plotH + 5}
+                      stroke="rgba(148,163,184,0.45)"
+                    />
+                    <text
+                      x={xt.x}
+                      y={chartData.pad.top + chartData.plotH + 19}
+                      textAnchor="middle"
+                      fill="#94a3b8"
+                      fontSize="11"
+                      fontFamily="monospace"
+                    >
+                      {xt.u}
+                    </text>
+                  </g>
+                ))}
+                <text
+                  x={chartData.pad.left + chartData.plotW / 2}
+                  y={chartData.H - 6}
+                  textAnchor="middle"
+                  fill="#64748b"
+                  fontSize="11"
+                >
+                  PPO Training Update Step (1 → {trainingCurves.length})
+                </text>
+
+                {/* Area Fill under Training Rollout */}
+                {chartData.areaPath && (
+                  <path d={chartData.areaPath} fill="url(#trainAreaGrad)" />
+                )}
+
+                {/* Raw Training Rollout Line */}
                 <polyline
                   fill="none"
                   stroke="#00f0ff"
-                  strokeWidth="2.5"
+                  strokeOpacity="0.45"
+                  strokeWidth="1.6"
                   strokeLinejoin="round"
-                  points={curveStats.pts}
+                  points={chartData.trainPolyline}
                 />
+
+                {/* 5-Update Moving Average */}
+                <polyline
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="2.6"
+                  strokeLinejoin="round"
+                  points={chartData.maPolyline}
+                />
+
+                {/* Validation Curve & Saved-Best Markers */}
+                {chartData.valPolyline && (
+                  <polyline
+                    fill="none"
+                    stroke="#10b981"
+                    strokeWidth="2.4"
+                    strokeDasharray="6 4"
+                    points={chartData.valPolyline}
+                  />
+                )}
+                {chartData.valPts.map((vp) => {
+                  const cx = chartData.xOf(vp.update);
+                  const cy = chartData.yOf(vp.val);
+                  return (
+                    <g key={vp.update}>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={vp.savedBest ? 5.5 : 3.5}
+                        fill={vp.savedBest ? '#facc15' : '#10b981'}
+                        stroke="#060913"
+                        strokeWidth="1.5"
+                      />
+                      {vp.savedBest && (
+                        <text
+                          x={cx}
+                          y={cy - 9}
+                          textAnchor="middle"
+                          fill="#facc15"
+                          fontSize="10"
+                          fontWeight="700"
+                        >
+                          ★ {formatVal(vp.val, chartData.cfg.unit)}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+
+                {/* Hover Crosshair */}
+                {hoveredRow && (
+                  <line
+                    x1={chartData.xOf(hoveredRow.update)}
+                    y1={chartData.pad.top}
+                    x2={chartData.xOf(hoveredRow.update)}
+                    y2={chartData.pad.top + chartData.plotH}
+                    stroke="#f8fafc"
+                    strokeOpacity="0.45"
+                    strokeDasharray="3 3"
+                  />
+                )}
               </svg>
+
+              {/* Interactive Hover Details Strip */}
+              <div className="curve-inspector-bar mono">
+                {hoveredRow ? (
+                  <>
+                    <span>
+                      <strong>Update {hoveredRow.update}</strong> ({STAGE_META[hoveredRow.stage]?.label})
+                    </span>
+                    <span>
+                      Rollout:{' '}
+                      {chartData.cfg.isEpisodeMetric && (hoveredRow.ep_count || 0) === 0
+                        ? '0 finished eps'
+                        : `${formatVal(hoveredRow[curveMetric], chartData.cfg.unit)} (${hoveredRow.ep_count} eps)`}
+                    </span>
+                    {chartData.cfg.valKey && hoveredRow[chartData.cfg.valKey] !== undefined && (
+                      <span style={{ color: '#34d399' }}>
+                        Val: {formatVal(hoveredRow[chartData.cfg.valKey], chartData.cfg.unit)}
+                        {hoveredRow.saved_best ? ' ★ BEST' : ''}
+                      </span>
+                    )}
+                    <span>
+                      VF Loss: {Number(hoveredRow.vf_loss).toFixed(2)} • Entropy:{' '}
+                      {Number(hoveredRow.entropy).toFixed(3)} • {(hoveredRow.elapsed_sec / 60).toFixed(1)}m
+                    </span>
+                  </>
+                ) : (
+                  <span className="sub-text">
+                    Hover over the chart to inspect per-update rollout episodes, validation
+                    checkpoints, value loss, and entropy.
+                  </span>
+                )}
+              </div>
             </div>
           </section>
         )}

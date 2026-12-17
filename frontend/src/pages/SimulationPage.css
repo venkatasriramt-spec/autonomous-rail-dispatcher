@@ -201,6 +201,29 @@
   gap: 8px;
 }
 
+.pure-timetable-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 7px;
+  background: rgba(6, 9, 19, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  cursor: pointer;
+}
+
+.pure-timetable-toggle input {
+  margin-top: 2px;
+  accent-color: var(--accent-cyan);
+}
+
+.pure-timetable-toggle strong {
+  display: block;
+  font-size: 12px;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
 .speed-head {
   display: flex;
   justify-content: space-between;

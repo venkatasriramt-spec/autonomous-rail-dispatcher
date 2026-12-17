@@ -26,13 +26,13 @@ import TrainInspectorPanel from '../components/sim/TrainInspectorPanel';
 import './SimulationPage.css';
 
 const DAYS = [
-  { id: 'mon', label: 'Mon (Nominal)' },
-  { id: 'tue', label: 'Tue (Light)' },
-  { id: 'wed', label: 'Wed (Medium)' },
-  { id: 'thu', label: 'Thu (Stress)' },
-  { id: 'fri', label: 'Fri (Heavy)' },
-  { id: 'sat', label: 'Sat (Weekend)' },
-  { id: 'sun', label: 'Sun (EngWorks)' },
+  { id: 'mon', label: 'Monday', benchmarkLabel: 'Mon (Nominal)' },
+  { id: 'tue', label: 'Tuesday', benchmarkLabel: 'Tue (Light)' },
+  { id: 'wed', label: 'Wednesday', benchmarkLabel: 'Wed (Medium)' },
+  { id: 'thu', label: 'Thursday', benchmarkLabel: 'Thu (Stress)' },
+  { id: 'fri', label: 'Friday', benchmarkLabel: 'Fri (Heavy)' },
+  { id: 'sat', label: 'Saturday', benchmarkLabel: 'Sat (Weekend)' },
+  { id: 'sun', label: 'Sunday', benchmarkLabel: 'Sun (EngWorks)' },
 ];
 
 const MODELS = [
@@ -218,6 +218,7 @@ export default function SimulationPage() {
   const simStatus = telemetry?.sim_status || 'PAUSED';
   const activeModel = telemetry?.dispatcher_model || 'hybrid_ai';
   const activeDay = telemetry?.calendar_day || 'mon';
+  const pureTimetable = telemetry?.pure_timetable ?? true;
   const speedMult = speedDraft !== null ? speedDraft : telemetry?.speed_multiplier ?? 5;
 
   const selectedTrain = useMemo(
@@ -267,7 +268,7 @@ export default function SimulationPage() {
     }
   };
 
-  const handleDaySwitch = async (dayId) => {
+  const handleDaySwitch = async (dayId, overridePure = pureTimetable) => {
     setBannerError('');
     setSimBusy(true);
     try {
@@ -275,7 +276,11 @@ export default function SimulationPage() {
         '/api/sim/day',
         {
           method: 'POST',
-          body: JSON.stringify({ day: dayId, start_time_sec: hhmmToSec(resetTimeInput) }),
+          body: JSON.stringify({
+            day: dayId,
+            start_time_sec: hhmmToSec(resetTimeInput),
+            pure_timetable: overridePure,
+          }),
         },
         sessionId
       );
@@ -589,7 +594,7 @@ export default function SimulationPage() {
                     >
                       {DAYS.map((d) => (
                         <option key={d.id} value={d.id}>
-                          {d.label}
+                          {pureTimetable ? d.label : d.benchmarkLabel}
                         </option>
                       ))}
                     </select>
@@ -603,6 +608,23 @@ export default function SimulationPage() {
                     />
                   </div>
                 </div>
+
+                <label className="pure-timetable-toggle">
+                  <input
+                    type="checkbox"
+                    checked={pureTimetable}
+                    disabled={simBusy}
+                    onChange={(e) => handleDaySwitch(activeDay, e.target.checked)}
+                  />
+                  <div>
+                    <strong>Pure Timetable (No Auto-Disruptions)</strong>
+                    <span className="sub-cell">
+                      {pureTimetable
+                        ? 'Nominal schedule only — zero unprompted outages or delays'
+                        : 'Benchmark mode — day-specific auto-outages & breakdowns active'}
+                    </span>
+                  </div>
+                </label>
 
                 <div className="control-block">
                   <div className="speed-head">

@@ -122,6 +122,7 @@ class TelemetryFrame(BaseModel):
     sim_status: SimulationState
     dispatcher_model: str
     calendar_day: str
+    pure_timetable: bool = True
     speed_multiplier: float
     start_time_sec: float
     day_completed: bool = False
@@ -135,6 +136,7 @@ class SimulationControlRequest(BaseModel):
     start_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
     calendar_day: Optional[str] = None
     model: Optional[str] = None
+    pure_timetable: Optional[bool] = None
 
 
 class ModelSwitchRequest(BaseModel):
@@ -144,6 +146,7 @@ class ModelSwitchRequest(BaseModel):
 class DaySwitchRequest(BaseModel):
     day: str
     start_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
+    pure_timetable: Optional[bool] = None
 
 
 class TrackDisruptionRequest(BaseModel):

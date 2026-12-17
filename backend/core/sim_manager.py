@@ -25,6 +25,7 @@ from dispatcher.sim_adapter import (
 from backend.config import (
     DEFAULT_DAY,
     DEFAULT_MODEL,
+    DEFAULT_PURE_TIMETABLE,
     DEFAULT_START_SEC,
     DISPATCH_INTERVAL_SEC,
     SIM_DT_SEC,
@@ -86,6 +87,7 @@ class SimulationManager:
         self.event_loop: Optional[asyncio.AbstractEventLoop] = None
 
         self.day: str = DEFAULT_DAY
+        self.pure_timetable: bool = DEFAULT_PURE_TIMETABLE
         self.start_time_sec: float = DEFAULT_START_SEC
         self.speed_multiplier: float = 5.0
         self.state: SimulationState = SimulationState.STOPPED
@@ -142,17 +144,24 @@ class SimulationManager:
         day: str,
         start_time_sec: float,
         model: str,
+        pure_timetable: Optional[bool] = None,
     ) -> None:
         norm_day = day.strip().lower()[:3]
         if norm_day not in VALID_DAYS:
             raise ValueError(f"Invalid calendar day '{day}'. Expected one of {', '.join(VALID_DAYS)}")
 
         self.day = norm_day
+        if pure_timetable is not None:
+            self.pure_timetable = bool(pure_timetable)
         self.start_time_sec = max(0.0, min(86399.0, float(start_time_sec)))
         self.bridge.switch_model(model)
 
         bank = network_repo.get_bank()
-        spec = bank.build_full_timetable_day(day_name=self.day, dt_sec=SIM_DT_SEC)
+        spec = bank.build_full_timetable_day(
+            day_name=self.day,
+            severity="none" if self.pure_timetable else None,
+            dt_sec=SIM_DT_SEC,
+        )
 
         # Always shallow-clone net["edges"] so session disruptions never mutate shared base_net
         net_copy = dict(spec.net_dict)
@@ -186,19 +195,21 @@ class SimulationManager:
         self._last_dispatch_sec = -1e9
 
         # Register any procedural engineering outages/TSRs on Tue-Sun in active disruptions
-        rep = net_copy.get("perturbation_report") or {}
-        for eid in rep.get("closed_edges", []) or []:
-            ed = sim.graph.edges.get(eid)
-            if ed is not None:
-                self._orig_edge_state.setdefault(eid, (True, float(ed.get("max_speed_mps", 27.78))))
-        if rep.get("closed_edges"):
+        closed_eids = [
+            eid for eid, ed in sim.graph.edges.items()
+            if ed.get("operational_status") == "closed_maintenance"
+        ]
+        for eid in closed_eids:
+            ed = sim.graph.edges[eid]
+            self._orig_edge_state.setdefault(eid, (True, float(ed.get("max_speed_mps", 27.78))))
+        if closed_eids:
             did = "sys_closures"
             self._disruptions[did] = _DisruptionRecord(
                 id=did,
                 kind="track_closure",
-                target_id=str(rep["closed_edges"][0]),
-                affected_edge_ids=list(rep["closed_edges"]),
-                label=f"Scheduled Maintenance Closures ({len(rep['closed_edges'])} edges)",
+                target_id=closed_eids[0],
+                affected_edge_ids=closed_eids,
+                label=f"Scheduled Maintenance Closures ({len(closed_eids)} edges)",
                 severity="warning",
                 speed_cap_kmh=None,
                 started_at_sec=0.0,
@@ -206,18 +217,22 @@ class SimulationManager:
                 include_reverse=False,
                 is_system=True,
             )
-        for eid, cap_mps in (rep.get("tsr_edges") or {}).items():
-            ed = sim.graph.edges.get(eid)
-            if ed is not None:
-                self._orig_edge_state.setdefault(eid, (bool(ed.get("active", True)), float(ed.get("max_speed_mps", 27.78))))
-        if rep.get("tsr_edges"):
+
+        tsr_eids = [
+            eid for eid, ed in sim.graph.edges.items()
+            if ed.get("operational_status") == "tsr_restricted"
+        ]
+        for eid in tsr_eids:
+            ed = sim.graph.edges[eid]
+            self._orig_edge_state.setdefault(eid, (bool(ed.get("active", True)), float(ed.get("max_speed_mps", 27.78))))
+        if tsr_eids:
             did = "sys_tsrs"
             self._disruptions[did] = _DisruptionRecord(
                 id=did,
                 kind="tsr",
-                target_id=str(next(iter(rep["tsr_edges"].keys()))),
-                affected_edge_ids=list(rep["tsr_edges"].keys()),
-                label=f"Scheduled Speed Restrictions ({len(rep['tsr_edges'])} edges)",
+                target_id=tsr_eids[0],
+                affected_edge_ids=tsr_eids,
+                label=f"Scheduled Speed Restrictions ({len(tsr_eids)} edges)",
                 severity="info",
                 speed_cap_kmh=None,
                 started_at_sec=0.0,
@@ -358,12 +373,15 @@ class SimulationManager:
         model: Optional[str] = None,
         speed: Optional[float] = None,
         start_time_sec: Optional[float] = None,
+        pure_timetable: Optional[bool] = None,
     ) -> None:
         with self._lock:
             if speed is not None:
                 self.speed_multiplier = max(0.5, min(100.0, float(speed)))
-            need_reset = (day is not None and day.strip().lower()[:3] != self.day) or (
-                start_time_sec is not None and abs(float(start_time_sec) - self.start_time_sec) > 1.0
+            need_reset = (
+                (day is not None and day.strip().lower()[:3] != self.day)
+                or (start_time_sec is not None and abs(float(start_time_sec) - self.start_time_sec) > 1.0)
+                or (pure_timetable is not None and bool(pure_timetable) != self.pure_timetable)
             )
             if model is not None:
                 self.bridge.switch_model(model)
@@ -373,6 +391,7 @@ class SimulationManager:
                     day=day or self.day,
                     start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
                     model=model or self.bridge.active_model_name,
+                    pure_timetable=pure_timetable,
                 )
 
     def play(self) -> None:
@@ -435,6 +454,7 @@ class SimulationManager:
         day: Optional[str] = None,
         start_time_sec: Optional[float] = None,
         model: Optional[str] = None,
+        pure_timetable: Optional[bool] = None,
     ) -> TelemetryFrame:
         with self._lock:
             self._stop_worker_locked()
@@ -442,6 +462,7 @@ class SimulationManager:
                 day=day or self.day,
                 start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
                 model=model or self.bridge.active_model_name,
+                pure_timetable=pure_timetable,
             )
             frame = self._build_telemetry_frame_locked()
         self._broadcast_frame(frame)
@@ -933,6 +954,7 @@ class SimulationManager:
             sim_status=self.state,
             dispatcher_model=self.bridge.active_model_name,
             calendar_day=self.day,
+            pure_timetable=self.pure_timetable,
             speed_multiplier=self.speed_multiplier,
             start_time_sec=self.start_time_sec,
             day_completed=self._day_completed,

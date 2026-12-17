@@ -28,6 +28,7 @@ def get_sim_status(session: UserSession = Depends(get_session_dep)) -> Dict[str,
         "sim_status": mgr.state.value,
         "dispatcher_model": mgr.bridge.active_model_name,
         "calendar_day": mgr.day,
+        "pure_timetable": mgr.pure_timetable,
         "speed_multiplier": mgr.speed_multiplier,
         "start_time_sec": mgr.start_time_sec,
         "sim_time_sec": round(mgr.sim_time_sec, 1),
@@ -65,6 +66,7 @@ async def control_simulation(
                 day=req.calendar_day,
                 start_time_sec=req.start_time_sec,
                 model=req.model,
+                pure_timetable=req.pure_timetable,
             )
             return {"ok": True, "session_id": session.session_id, "sim_status": mgr.state.value, "frame": frame.model_dump()}
         elif req.action in ("set_speed", "speed"):
@@ -106,6 +108,7 @@ async def switch_day(
             session.sim_manager.reset,
             day=req.day,
             start_time_sec=req.start_time_sec,
+            pure_timetable=req.pure_timetable,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

@@ -101,12 +101,35 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     s2 = client.post("/api/sim/sessions/new").json()["session"]["session_id"]
     assert s1 != s2
 
-    # Initialize session 1 on Tuesday at 06:00 and switch model mid-session
+    # Initialize session 1 at 06:00 (default pure_timetable=True -> 0 auto-disruptions)
     r_tel1 = client.get(f"/api/sim/telemetry?sessionId={s1}")
     assert r_tel1.status_code == 200
     frame1 = r_tel1.json()
     assert frame1["kpis"]["sim_time_sec"] >= 21600.0
     assert frame1["kpis"]["active_trains_count"] > 0
+    assert frame1["pure_timetable"] is True
+    assert frame1["active_disruptions"] == []
+
+    # Switching to Friday with pure_timetable=True also yields 0 auto-disruptions
+    r_fri_pure = client.post(
+        f"/api/sim/day?sessionId={s1}",
+        json={"day": "fri", "pure_timetable": True},
+    )
+    assert r_fri_pure.status_code == 200
+    assert r_fri_pure.json()["frame"]["pure_timetable"] is True
+    assert r_fri_pure.json()["frame"]["active_disruptions"] == []
+
+    # Switching to Friday with pure_timetable=False enables benchmark outages/TSRs
+    r_fri_bm = client.post(
+        f"/api/sim/day?sessionId={s1}",
+        json={"day": "fri", "pure_timetable": False},
+    )
+    assert r_fri_bm.status_code == 200
+    assert r_fri_bm.json()["frame"]["pure_timetable"] is False
+    assert len(r_fri_bm.json()["frame"]["active_disruptions"]) > 0
+
+    # Restore Monday nominal for subsequent tests
+    client.post(f"/api/sim/day?sessionId={s1}", json={"day": "mon", "pure_timetable": True})
 
     for m in ("static", "fifo", "priority_greedy", "smart_lookahead", "ai_entity_ppo", "hybrid_ai"):
         r_m = client.post(f"/api/sim/model?sessionId={s1}", json={"model": m})
