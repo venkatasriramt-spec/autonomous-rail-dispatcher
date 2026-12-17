@@ -49,11 +49,17 @@ def test_health_and_network(client: TestClient):
 
 
 def test_timetable_and_analytics(client: TestClient):
+    r_flt = client.get("/api/timetable/filters")
+    assert r_flt.status_code == 200
+    assert len(r_flt.json()["corridors"]) > 0
+    assert len(r_flt.json()["service_classes"]) > 0
+
     r_svcs = client.get("/api/timetable/services?page=1&page_size=25")
     assert r_svcs.status_code == 200
     svcs = r_svcs.json()
     assert svcs["count"] == 1060
     assert len(svcs["services"]) == 25
+    assert "corridors" not in svcs
 
     r_wknd = client.get("/api/timetable/services?day=sat&page=1&page_size=25")
     assert r_wknd.status_code == 200
@@ -65,9 +71,17 @@ def test_timetable_and_analytics(client: TestClient):
     assert r_det.status_code == 200
     assert r_det.json()["train_number"] == first_tn
 
-    r_rakes = client.get("/api/timetable/rakes")
+    r_rakes = client.get("/api/timetable/rakes?page=1&page_size=25")
     assert r_rakes.status_code == 200
-    assert r_rakes.json()["count"] == 122
+    rakes_json = r_rakes.json()
+    assert rakes_json["count"] == 122
+    assert len(rakes_json["rakes"]) == 25
+    assert "services" not in rakes_json["rakes"][0]
+
+    first_rake = rakes_json["rakes"][0]["rake_id"]
+    r_rk_svcs = client.get(f"/api/timetable/rakes/{first_rake}/services")
+    assert r_rk_svcs.status_code == 200
+    assert r_rk_svcs.json()["count"] > 0
 
     r_rs = client.get("/api/timetable/rolling-stock")
     assert r_rs.status_code == 200

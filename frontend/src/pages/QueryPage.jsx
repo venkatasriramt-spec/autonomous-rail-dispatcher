@@ -30,6 +30,7 @@ export default function QueryPage() {
   const [svcType, setSvcType] = useState('all');
   const [svcCorridor, setSvcCorridor] = useState('all');
   const [svcSearch, setSvcSearch] = useState('');
+  const [debouncedSvcSearch, setDebouncedSvcSearch] = useState('');
   const [svcSort, setSvcSort] = useState({ key: 'departure_sec', dir: 'asc' });
   const [svcPage, setSvcPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
@@ -49,13 +50,43 @@ export default function QueryPage() {
   const [rakes, setRakes] = useState([]);
   const [rakesTotal, setRakesTotal] = useState(0);
   const [rakeSearch, setRakeSearch] = useState('');
+  const [debouncedRakeSearch, setDebouncedRakeSearch] = useState('');
   const [rakeTypeFilter, setRakeTypeFilter] = useState('all');
   const [rakePage, setRakePage] = useState(1);
   const [expandedRake, setExpandedRake] = useState(null);
+  const [rakeServicesCache, setRakeServicesCache] = useState({});
+  const [loadingRakeId, setLoadingRakeId] = useState(null);
 
   // Rolling stock state (lazy loaded only when needed)
   const [rollingStock, setRollingStock] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  // Debounce search inputs (250ms) to avoid SQLite queries on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSvcSearch(svcSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [svcSearch]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedRakeSearch(rakeSearch.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [rakeSearch]);
+
+  // Fetch filter dropdown metadata once when Services tab is active
+  useEffect(() => {
+    if (activeTab !== 'services' || corridors.length > 0) return;
+    fetch('/api/timetable/filters')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.corridors) setCorridors(d.corridors);
+        if (d.service_classes) setServiceClasses(d.service_classes);
+      })
+      .catch(() => {});
+  }, [activeTab, corridors.length]);
 
   // Lazy load stations only when Station tab is opened
   useEffect(() => {
@@ -95,7 +126,7 @@ export default function QueryPage() {
     if (svcClass !== 'all') params.set('service_class', svcClass);
     if (svcType !== 'all') params.set('service_type', svcType);
     if (svcCorridor !== 'all') params.set('corridor', svcCorridor);
-    if (svcSearch.trim()) params.set('search', svcSearch.trim());
+    if (debouncedSvcSearch) params.set('search', debouncedSvcSearch);
 
     fetch(`/api/timetable/services?${params.toString()}`)
       .then((r) => r.json())
@@ -103,8 +134,6 @@ export default function QueryPage() {
         if (!active) return;
         setServices(d.services || []);
         setSvcTotal(Number(d.count || 0));
-        if (d.corridors) setCorridors(d.corridors);
-        if (d.service_classes) setServiceClasses(d.service_classes);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -112,23 +141,35 @@ export default function QueryPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, svcDay, svcClass, svcType, svcCorridor, svcSearch, svcSort, svcPage, pageSize]);
+  }, [
+    activeTab,
+    svcDay,
+    svcClass,
+    svcType,
+    svcCorridor,
+    debouncedSvcSearch,
+    svcSort,
+    svcPage,
+    pageSize,
+  ]);
 
   // Server-side paginated query for Station Schedule Board
   useEffect(() => {
     if (activeTab !== 'station' || !selectedStationId) return;
     let active = true;
     setLoading(true);
+    const needStationMeta = stationInfo?.id !== selectedStationId;
     const params = new URLSearchParams({
       day: stationDay,
       page: String(boardPage),
       page_size: String(pageSize || 25),
+      include_station: needStationMeta ? 'true' : 'false',
     });
     fetch(`/api/timetable/station/${encodeURIComponent(selectedStationId)}?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => {
         if (!active) return;
-        setStationInfo(d.station || null);
+        if (d.station) setStationInfo(d.station);
         setStationBoard(d.movements || []);
         setBoardTotal(Number(d.count || 0));
       })
@@ -138,9 +179,9 @@ export default function QueryPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, selectedStationId, stationDay, boardPage, pageSize]);
+  }, [activeTab, selectedStationId, stationDay, boardPage, pageSize, stationInfo?.id]);
 
-  // Server-side paginated query for Physical Rakes
+  // Server-side paginated query for Physical Rakes (legs loaded lazily on expand)
   useEffect(() => {
     if (activeTab !== 'rakes') return;
     let active = true;
@@ -150,7 +191,7 @@ export default function QueryPage() {
       page_size: String(pageSize || 25),
     });
     if (rakeTypeFilter !== 'all') params.set('rolling_stock_type', rakeTypeFilter);
-    if (rakeSearch.trim()) params.set('search', rakeSearch.trim());
+    if (debouncedRakeSearch) params.set('search', debouncedRakeSearch);
     fetch(`/api/timetable/rakes?${params.toString()}`)
       .then((r) => r.json())
       .then((d) => {
@@ -164,7 +205,26 @@ export default function QueryPage() {
     return () => {
       active = false;
     };
-  }, [activeTab, rakeTypeFilter, rakeSearch, rakePage, pageSize]);
+  }, [activeTab, rakeTypeFilter, debouncedRakeSearch, rakePage, pageSize]);
+
+  const toggleRakeExpand = (rakeId) => {
+    if (expandedRake === rakeId) {
+      setExpandedRake(null);
+      return;
+    }
+    setExpandedRake(rakeId);
+    if (rakeServicesCache[rakeId]) return;
+    setLoadingRakeId(rakeId);
+    fetch(`/api/timetable/rakes/${encodeURIComponent(rakeId)}/services`)
+      .then((r) => r.json())
+      .then((d) => {
+        setRakeServicesCache((prev) => ({ ...prev, [rakeId]: d.services || [] }));
+      })
+      .catch(() => {})
+      .finally(() => {
+        setLoadingRakeId((cur) => (cur === rakeId ? null : cur));
+      });
+  };
 
   const toggleSort = (key) => {
     setSvcPage(1);
@@ -550,9 +610,7 @@ export default function QueryPage() {
                   <React.Fragment key={rk.rake_id}>
                     <tr
                       className="clickable-row"
-                      onClick={() =>
-                        setExpandedRake(expandedRake === rk.rake_id ? null : rk.rake_id)
-                      }
+                      onClick={() => toggleRakeExpand(rk.rake_id)}
                     >
                       <td className="mono strong-cell">{rk.rake_id}</td>
                       <td>{rk.rolling_stock_name || rk.rolling_stock_type}</td>
@@ -567,22 +625,26 @@ export default function QueryPage() {
                     {expandedRake === rk.rake_id && (
                       <tr className="expanded-row">
                         <td colSpan={7}>
-                          <div className="rake-chain">
-                            {(rk.services || []).map((leg) => (
-                              <button
-                                key={leg.train_number}
-                                type="button"
-                                className="rake-leg-chip"
-                                onClick={() => openServiceDetail(leg.train_number)}
-                              >
-                                <span className="mono">{leg.train_number}</span>
-                                <span>
-                                  {leg.origin_station}→{leg.dest_station}
-                                </span>
-                                <span className="sub-cell">{leg.departure_time}</span>
-                              </button>
-                            ))}
-                          </div>
+                          {loadingRakeId === rk.rake_id && !rakeServicesCache[rk.rake_id] ? (
+                            <span className="sub-cell">Loading chained service legs...</span>
+                          ) : (
+                            <div className="rake-chain">
+                              {(rakeServicesCache[rk.rake_id] || []).map((leg) => (
+                                <button
+                                  key={leg.train_number}
+                                  type="button"
+                                  className="rake-leg-chip"
+                                  onClick={() => openServiceDetail(leg.train_number)}
+                                >
+                                  <span className="mono">{leg.train_number}</span>
+                                  <span>
+                                    {leg.origin_station}→{leg.dest_station}
+                                  </span>
+                                  <span className="sub-cell">{leg.departure_time}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}

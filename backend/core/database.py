@@ -1,9 +1,10 @@
 """
 backend/core/database.py
-Read-only SQLite query engine for trains/data/trains.db with true server-side
-pagination, filtering, and sorting (so the UI never loads 1,060 rows upfront).
+Read-only SQLite query engine for trains/data/trains.db with server-side
+pagination, cached filter metadata, and on-demand rake service-leg loading.
 """
 
+from functools import lru_cache
 import json
 import sqlite3
 from typing import Any, Dict, List, Optional, Tuple
@@ -17,6 +18,7 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+@lru_cache(maxsize=1)
 def get_rolling_stock() -> List[Dict[str, Any]]:
     with _connect() as conn:
         rows = conn.execute(
@@ -42,11 +44,35 @@ def get_rolling_stock() -> List[Dict[str, Any]]:
     return out
 
 
+def get_rake_services(rake_id: str) -> Optional[List[Dict[str, Any]]]:
+    with _connect() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM physical_rakes WHERE rake_id = ?",
+            (rake_id,),
+        ).fetchone()
+        if exists is None:
+            return None
+        rows = conn.execute(
+            """
+            SELECT train_number, train_name, service_type, service_class,
+                   origin_station, dest_station, departure_time,
+                   departure_day_offset, departure_sec, arrival_time,
+                   arrival_day_offset, total_distance_km
+            FROM train_services
+            WHERE assigned_rake = ?
+            ORDER BY departure_day_offset ASC, departure_sec ASC
+            """,
+            (rake_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def get_rakes(
     rolling_stock_type: Optional[str] = None,
     search: Optional[str] = None,
     page: int = 1,
     page_size: int = 25,
+    include_services: bool = False,
 ) -> Tuple[List[Dict[str, Any]], int]:
     where = " WHERE 1=1 "
     params: List[Any] = []
@@ -80,7 +106,7 @@ def get_rakes(
             q_params.extend([page_size, offset])
 
         rakes = [dict(r) for r in conn.execute(sql, q_params).fetchall()]
-        if rakes:
+        if include_services and rakes:
             rake_ids = [rk["rake_id"] for rk in rakes]
             placeholders = ",".join("?" for _ in rake_ids)
             svc_rows = conn.execute(
@@ -255,6 +281,7 @@ def get_station_board(
     return [dict(r) for r in rows], total
 
 
+@lru_cache(maxsize=1)
 def get_distinct_corridors() -> List[str]:
     with _connect() as conn:
         rows = conn.execute(
@@ -263,6 +290,7 @@ def get_distinct_corridors() -> List[str]:
     return [r[0] for r in rows]
 
 
+@lru_cache(maxsize=1)
 def get_distinct_service_classes() -> List[str]:
     with _connect() as conn:
         rows = conn.execute(
