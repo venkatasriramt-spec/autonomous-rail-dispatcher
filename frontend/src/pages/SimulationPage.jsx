@@ -81,6 +81,48 @@ function secToHhmm(sec) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+const HOURS_24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
+
+/** Locale-independent 24-hour HH:MM selector (never renders AM/PM). */
+function Time24Picker({ value, onChange, disabled, ariaLabelPrefix }) {
+  const [rawH, rawM] = String(value || '00:00').split(':');
+  const hh = HOURS_24.includes(rawH) ? rawH : '00';
+  const mm = MINUTES_60.includes(rawM) ? rawM : '00';
+
+  return (
+    <div className="time-24-picker">
+      <select
+        className="mono"
+        aria-label={`${ariaLabelPrefix} Hour (24h)`}
+        value={hh}
+        onChange={(e) => onChange(`${e.target.value}:${mm}`)}
+        disabled={disabled}
+      >
+        {HOURS_24.map((h) => (
+          <option key={h} value={h}>
+            {h}
+          </option>
+        ))}
+      </select>
+      <span className="time-24-sep mono">:</span>
+      <select
+        className="mono"
+        aria-label={`${ariaLabelPrefix} Minute`}
+        value={mm}
+        onChange={(e) => onChange(`${hh}:${e.target.value}`)}
+        disabled={disabled}
+      >
+        {MINUTES_60.map((m) => (
+          <option key={m} value={m}>
+            {m}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function computeWindowPreview(startDay, startTime, endDay, endTime) {
   const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const si = order.indexOf(startDay);
@@ -671,12 +713,12 @@ export default function SimulationPage() {
                       </select>
                     </div>
                     <div className="control-block">
-                      <label>Start Time</label>
-                      <input
-                        type="time"
+                      <label>Start Time (24h)</label>
+                      <Time24Picker
                         value={startTimeInput}
-                        onChange={(e) => setStartTimeInput(e.target.value)}
+                        onChange={setStartTimeInput}
                         disabled={simBusy}
+                        ariaLabelPrefix="Start Time"
                       />
                     </div>
                   </div>
@@ -697,12 +739,12 @@ export default function SimulationPage() {
                       </select>
                     </div>
                     <div className="control-block">
-                      <label>End Time</label>
-                      <input
-                        type="time"
+                      <label>End Time (24h)</label>
+                      <Time24Picker
                         value={endTimeInput}
-                        onChange={(e) => setEndTimeInput(e.target.value)}
+                        onChange={setEndTimeInput}
                         disabled={simBusy}
+                        ariaLabelPrefix="End Time"
                       />
                     </div>
                   </div>
