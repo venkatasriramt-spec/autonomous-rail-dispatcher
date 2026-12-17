@@ -74,6 +74,30 @@ function hhmmToSec(hhmm) {
   return ((Number.isFinite(h) ? h : 6) * 3600 + (Number.isFinite(m) ? m : 0) * 60) % 86400;
 }
 
+function secToHhmm(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0)) % 86400;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function computeWindowPreview(startDay, startTime, endDay, endTime) {
+  const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const si = order.indexOf(startDay);
+  const ei = order.indexOf(endDay);
+  const st = hhmmToSec(startTime);
+  const et = hhmmToSec(endTime);
+  let span = 0;
+  if (ei > si) span = ei - si;
+  else if (ei < si) span = 7 - si + ei;
+  else span = et > st ? 0 : 7;
+  const totalSec = span * 86400 + et - st;
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.round((totalSec % 3600) / 60);
+  const wraps = ei < si || (ei === si && et <= st);
+  return { hrs, mins, wraps, span };
+}
+
 export default function SimulationPage() {
   const mapRef = useRef(null);
   const wsRef = useRef(null);
@@ -105,13 +129,30 @@ export default function SimulationPage() {
   const [selectedTrainId, setSelectedTrainId] = useState(null);
   const [selectedEdgeInfo, setSelectedEdgeInfo] = useState(null);
 
-  // Controls state
-  const [resetTimeInput, setResetTimeInput] = useState('06:00');
+  // Controls state (multi-day window: Start Day/Time -> End Day/Time)
+  const [startDayInput, setStartDayInput] = useState('mon');
+  const [startTimeInput, setStartTimeInput] = useState('06:00');
+  const [endDayInput, setEndDayInput] = useState('tue');
+  const [endTimeInput, setEndTimeInput] = useState('06:00');
   const [speedDraft, setSpeedDraft] = useState(null);
   const [trainSearch, setTrainSearch] = useState('');
   const [trainStatusFilter, setTrainStatusFilter] = useState('all');
   const [trainClassFilter, setTrainClassFilter] = useState('all');
   const [bannerError, setBannerError] = useState('');
+
+  // Sync window pickers on session load or server reset
+  useEffect(() => {
+    if (!telemetry) return;
+    if (telemetry.start_day) setStartDayInput(telemetry.start_day);
+    if (telemetry.end_day) setEndDayInput(telemetry.end_day);
+    if (telemetry.start_time_sec !== undefined) setStartTimeInput(secToHhmm(telemetry.start_time_sec));
+    if (telemetry.end_time_sec !== undefined) setEndTimeInput(secToHhmm(telemetry.end_time_sec));
+  }, [
+    telemetry?.start_day,
+    telemetry?.end_day,
+    telemetry?.start_time_sec,
+    telemetry?.end_time_sec,
+  ]);
 
   // Load 149-station network geometry once
   useEffect(() => {
@@ -217,9 +258,15 @@ export default function SimulationPage() {
   const recentActions = telemetry?.recent_actions || [];
   const simStatus = telemetry?.sim_status || 'PAUSED';
   const activeModel = telemetry?.dispatcher_model || 'hybrid_ai';
-  const activeDay = telemetry?.calendar_day || 'mon';
+  const activeDay = telemetry?.start_day || telemetry?.calendar_day || 'mon';
+  const activeEndDay = telemetry?.end_day || 'tue';
+  const currentDayName = telemetry?.current_day_name || kpis.current_day_name || activeDay;
   const pureTimetable = telemetry?.pure_timetable ?? true;
   const speedMult = speedDraft !== null ? speedDraft : telemetry?.speed_multiplier ?? 5;
+  const windowPreview = useMemo(
+    () => computeWindowPreview(startDayInput, startTimeInput, endDayInput, endTimeInput),
+    [startDayInput, startTimeInput, endDayInput, endTimeInput]
+  );
 
   const selectedTrain = useMemo(
     () => trains.find((t) => t.train_number === selectedTrainId) || null,
@@ -268,7 +315,13 @@ export default function SimulationPage() {
     }
   };
 
-  const handleDaySwitch = async (dayId, overridePure = pureTimetable) => {
+  const handleApplyWindow = async (
+    sDay = startDayInput,
+    sTime = startTimeInput,
+    eDay = endDayInput,
+    eTime = endTimeInput,
+    overridePure = pureTimetable
+  ) => {
     setBannerError('');
     setSimBusy(true);
     try {
@@ -277,8 +330,10 @@ export default function SimulationPage() {
         {
           method: 'POST',
           body: JSON.stringify({
-            day: dayId,
-            start_time_sec: hhmmToSec(resetTimeInput),
+            start_day: sDay,
+            start_time_sec: hhmmToSec(sTime),
+            end_day: eDay,
+            end_time_sec: hhmmToSec(eTime),
             pure_timetable: overridePure,
           }),
         },
@@ -491,9 +546,14 @@ export default function SimulationPage() {
           {/* Clock + Playback */}
           <div className="clock-card">
             <div>
-              <div className="clock-time mono">{kpis.time_formatted || '06:00:00'}</div>
+              <div className="clock-time mono">
+                <span className="clock-day-badge">{currentDayName.toUpperCase()}</span>{' '}
+                {kpis.time_formatted || '06:00:00'}
+              </div>
               <div className="clock-sub">
-                {activeDay.toUpperCase()} • Day +{kpis.sim_day_offset || 0} •{' '}
+                Window {activeDay.toUpperCase()} {secToHhmm(telemetry?.start_time_sec ?? 21600)} →{' '}
+                {activeEndDay.toUpperCase()} {secToHhmm(telemetry?.end_time_sec ?? 21600)} •{' '}
+                <span className="mono">{kpis.window_progress_pct ?? 0}%</span> •{' '}
                 <span className={simStatus === 'RUNNING' ? 'txt-emerald' : 'txt-amber'}>
                   {kpis.auto_paused ? 'AUTO-PAUSED' : simStatus}
                 </span>
@@ -536,12 +596,14 @@ export default function SimulationPage() {
                 onClick={() =>
                   sendControl({
                     action: 'reset',
-                    start_time_sec: hhmmToSec(resetTimeInput),
-                    calendar_day: activeDay,
+                    start_day: activeDay,
+                    start_time_sec: hhmmToSec(startTimeInput),
+                    end_day: activeEndDay,
+                    end_time_sec: hhmmToSec(endTimeInput),
                   })
                 }
                 disabled={simBusy}
-                title="Reset Day"
+                title="Reset Window"
               >
                 <RotateCcw size={15} />
               </button>
@@ -584,29 +646,76 @@ export default function SimulationPage() {
                   </select>
                 </div>
 
-                <div className="control-block-row">
-                  <div className="control-block">
-                    <label>Calendar Day</label>
-                    <select
-                      value={activeDay}
-                      onChange={(e) => handleDaySwitch(e.target.value)}
-                      disabled={simBusy}
-                    >
-                      {DAYS.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {pureTimetable ? d.label : d.benchmarkLabel}
-                        </option>
-                      ))}
-                    </select>
+                <div className="window-picker-card">
+                  <div className="window-picker-head">
+                    <span>Simulation Schedule Window</span>
+                    <span className="mono badge badge-cyan">
+                      {windowPreview.hrs}h {String(windowPreview.mins).padStart(2, '0')}m
+                      {windowPreview.wraps ? ' • wraps' : ''}
+                    </span>
                   </div>
-                  <div className="control-block">
-                    <label>Reset Time (HH:MM)</label>
-                    <input
-                      type="time"
-                      value={resetTimeInput}
-                      onChange={(e) => setResetTimeInput(e.target.value)}
-                    />
+
+                  <div className="control-block-row">
+                    <div className="control-block">
+                      <label>Start Day</label>
+                      <select
+                        value={startDayInput}
+                        onChange={(e) => setStartDayInput(e.target.value)}
+                        disabled={simBusy}
+                      >
+                        {DAYS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {pureTimetable ? d.label : d.benchmarkLabel}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="control-block">
+                      <label>Start Time</label>
+                      <input
+                        type="time"
+                        value={startTimeInput}
+                        onChange={(e) => setStartTimeInput(e.target.value)}
+                        disabled={simBusy}
+                      />
+                    </div>
                   </div>
+
+                  <div className="control-block-row">
+                    <div className="control-block">
+                      <label>End Day</label>
+                      <select
+                        value={endDayInput}
+                        onChange={(e) => setEndDayInput(e.target.value)}
+                        disabled={simBusy}
+                      >
+                        {DAYS.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="control-block">
+                      <label>End Time</label>
+                      <input
+                        type="time"
+                        value={endTimeInput}
+                        onChange={(e) => setEndTimeInput(e.target.value)}
+                        disabled={simBusy}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary full-w"
+                    disabled={simBusy}
+                    onClick={() => handleApplyWindow()}
+                  >
+                    <RotateCcw size={13} />
+                    <span>{simBusy ? 'Preparing Window...' : 'Apply Schedule Window'}</span>
+                  </button>
                 </div>
 
                 <label className="pure-timetable-toggle">
@@ -614,7 +723,15 @@ export default function SimulationPage() {
                     type="checkbox"
                     checked={pureTimetable}
                     disabled={simBusy}
-                    onChange={(e) => handleDaySwitch(activeDay, e.target.checked)}
+                    onChange={(e) =>
+                      handleApplyWindow(
+                        activeDay,
+                        startTimeInput,
+                        activeEndDay,
+                        endTimeInput,
+                        e.target.checked
+                      )
+                    }
                   />
                   <div>
                     <strong>Pure Timetable (No Auto-Disruptions)</strong>
@@ -1099,26 +1216,31 @@ export default function SimulationPage() {
         )}
       </div>
 
-      {/* 24-Hour Operational Cycle Completion Modal */}
+      {/* Simulation Window Completion Modal */}
       {telemetry?.day_completed && (
         <div className="modal-backdrop">
           <div className="modal-card glass-panel cycle-modal">
             <div className="badge badge-emerald">
               <Activity size={12} />
-              <span>24-Hour Cycle Complete</span>
+              <span>Simulation Window Complete</span>
             </div>
-            <h2>{activeDay.toUpperCase()} Operational Summary</h2>
+            <h2>
+              {activeDay.toUpperCase()} {secToHhmm(telemetry?.start_time_sec ?? 21600)} →{' '}
+              {activeEndDay.toUpperCase()} {secToHhmm(telemetry?.end_time_sec ?? 21600)}
+            </h2>
             <div className="hud-mini-grid">
               <div>
-                <span>Punctuality</span>
+                <span>Punctuality (&le;3m)</span>
                 <strong className="mono">{kpis.punctuality_pct}%</strong>
               </div>
               <div>
-                <span>Mean Delay</span>
-                <strong className="mono">{Math.round(kpis.mean_delay_sec)}s</strong>
+                <span>Mean / Max Delay</span>
+                <strong className="mono">
+                  {Math.round(kpis.mean_delay_sec)}s / {Math.round(kpis.max_delay_sec)}s
+                </strong>
               </div>
               <div>
-                <span>Completed Trains</span>
+                <span>Completed Services</span>
                 <strong className="mono">
                   {kpis.completed_trains_count} / {kpis.total_trains_count}
                 </strong>
@@ -1133,23 +1255,19 @@ export default function SimulationPage() {
             <div className="cycle-modal-actions">
               <button
                 type="button"
-                className="btn"
-                onClick={() =>
-                  sendControl({
-                    action: 'reset',
-                    calendar_day: activeDay,
-                    start_time_sec: 21600,
-                  })
-                }
+                className="btn btn-primary"
+                onClick={() => handleApplyWindow()}
               >
-                <RotateCcw size={15} /> Replay {activeDay.toUpperCase()} (06:00)
+                <RotateCcw size={15} /> Replay Window
               </button>
               <button
                 type="button"
-                className="btn btn-primary"
-                onClick={() => handleDaySwitch(nextDayId())}
+                className="btn"
+                onClick={() =>
+                  handleApplyWindow(nextDayId(), startTimeInput, nextDayId(), endTimeInput)
+                }
               >
-                <Play size={15} /> Advance to {nextDayId().toUpperCase()}
+                <Play size={15} /> Next 7-Day Shift
               </button>
             </div>
           </div>

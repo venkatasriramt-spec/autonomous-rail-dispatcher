@@ -834,7 +834,7 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
               ctx.font = isSel ? 'bold 11px monospace' : '10px monospace';
               ctx.fillStyle = tr.is_broken_down ? '#fda4af' : tr.is_held ? '#fde68a' : '#f8fafc';
               ctx.textAlign = 'left';
-              ctx.fillText(tr.train_number, sx + 10, sy + 3);
+              ctx.fillText(tr.commercial_number || tr.train_number, sx + 10, sy + 3);
             }
           }
         }

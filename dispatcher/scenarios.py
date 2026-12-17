@@ -356,3 +356,138 @@ class ScenarioBank:
             scheduled_breakdowns=breakdowns,
             perturbation_seed=eff_seed if eff_sev != "none" else None,
         )
+
+    def build_multi_day_window(
+        self,
+        start_day: str = "mon",
+        start_time_sec: float = 21600.0,
+        end_day: str = "tue",
+        end_time_sec: float = 21600.0,
+        pure_timetable: bool = True,
+        seed: Optional[int] = None,
+        dt_sec: float = 2.0,
+    ) -> Tuple[EpisodeSpec, float, float, int]:
+        """
+        Builds a continuous multi-day schedule spanning [start_day start_time_sec, end_day end_time_sec],
+        supporting week wrap-around (e.g., Sat 18:00 -> Mon 10:00) and chaining all 122 physical rakes
+        cleanly across consecutive days.
+        Returns (EpisodeSpec, window_start_sec, window_end_sec, day_span).
+        """
+        days_order = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+        s_key = start_day.strip().lower()[:3]
+        e_key = end_day.strip().lower()[:3]
+        if s_key not in days_order or e_key not in days_order:
+            raise ValueError(f"Expected start_day/end_day in {days_order}; got {start_day} -> {end_day}")
+
+        s_idx = days_order.index(s_key)
+        e_idx = days_order.index(e_key)
+        s_time = max(0.0, min(86399.0, float(start_time_sec)))
+        e_time = max(0.0, min(86399.0, float(end_time_sec)))
+
+        if e_idx > s_idx:
+            day_span = e_idx - s_idx
+        elif e_idx < s_idx:
+            day_span = (7 - s_idx) + e_idx
+        else:
+            day_span = 0 if e_time > s_time else 7
+
+        window_start_sec = s_time
+        window_end_sec = day_span * 86400.0 + e_time
+
+        day_defaults: Dict[str, Tuple[str, int, float, int]] = {
+            "mon": ("none", 1001, 0.0, 0),
+            "tue": ("light", 1002, 0.10, 3),
+            "wed": ("medium", 1003, 0.15, 5),
+            "thu": ("medium", 1004, 0.15, 5),
+            "fri": ("heavy", 1005, 0.20, 7),
+            "sat": ("light", 1006, 0.10, 3),
+            "sun": ("medium", 1007, 0.15, 4),
+        }
+        def_sev, def_seed, delay_prob, n_bd = day_defaults[s_key]
+        eff_sev = "none" if pure_timetable else def_sev
+        eff_seed = int(seed if seed is not None else def_seed)
+
+        tt, rakes = self.get_master_timetable()
+        svc_by_num = {s["train_number"]: s for s in tt}
+
+        tiled_services: List[Dict[str, Any]] = []
+        tiled_rakes: List[Dict[str, Any]] = []
+
+        for rk in rakes:
+            cycle_days = int(rk.get("cycle_days", 1))
+            stride = 2 if cycle_days >= 3 else 1
+            base_chain = [svc_by_num[tn] for tn in rk["service_numbers"] if tn in svc_by_num]
+            if not base_chain:
+                continue
+
+            rk_service_nums: List[str] = []
+            for d in range(0, day_span + 1, stride):
+                wd_idx = (s_idx + d) % 7
+                is_weekend = wd_idx >= 5
+                day_legs = [
+                    s for s in base_chain
+                    if not (is_weekend and "Mon-Fri" in s.get("service_days", []))
+                ]
+                if not day_legs:
+                    continue
+
+                first_dep = (int(day_legs[0].get("departure_day_offset", 0)) + d) * 86400.0 + float(
+                    day_legs[0]["departure_sec"]
+                )
+                if first_dep > window_end_sec + 60.0:
+                    continue
+
+                for s in day_legs:
+                    orig_tn = str(s["train_number"])
+                    new_tn = f"D{d}_{orig_tn}"
+                    s_copy = dict(s)
+                    s_copy["train_number"] = new_tn
+                    s_copy["commercial_number"] = orig_tn
+                    s_copy["departure_day_offset"] = int(s.get("departure_day_offset", 0)) + d
+                    s_copy["arrival_day_offset"] = int(s.get("arrival_day_offset", 0)) + d
+                    s_copy["stops"] = [
+                        {
+                            **st,
+                            "arrival_day_offset": int(st.get("arrival_day_offset", 0)) + d,
+                            "departure_day_offset": int(st.get("departure_day_offset", 0)) + d,
+                        }
+                        for st in s.get("stops", [])
+                    ]
+                    tiled_services.append(s_copy)
+                    rk_service_nums.append(new_tn)
+
+            if rk_service_nums:
+                rk_copy = dict(rk)
+                rk_copy["service_numbers"] = rk_service_nums
+                tiled_rakes.append(rk_copy)
+
+        pnet = self.get_perturbed_network("full", seed=eff_seed, severity=eff_sev)
+        initial_delays: Dict[str, float] = {}
+        breakdowns: List[Tuple[float, str, float]] = []
+        if eff_sev != "none" and tiled_services:
+            rng = random.Random(eff_seed + 3137)
+            rev_svcs = [s for s in tiled_services if s.get("service_type") == "revenue"]
+            for s in rev_svcs:
+                if rng.random() < delay_prob:
+                    initial_delays[s["train_number"]] = round(rng.uniform(60.0, 360.0), 1)
+            for s in rng.sample(rev_svcs, min(n_bd * max(1, day_span), len(rev_svcs))):
+                dep = s["departure_day_offset"] * 86400.0 + s["departure_sec"]
+                if dep <= window_end_sec:
+                    breakdowns.append((dep + rng.uniform(180.0, 600.0), s["train_number"], rng.uniform(180.0, 420.0)))
+
+        spec = EpisodeSpec(
+            name=f"{s_key}_{e_key}_{eff_sev}",
+            net_dict=pnet,
+            rolling_stock=self.rolling_stock,
+            services=tiled_services,
+            rakes=tiled_rakes,
+            chain_rakes=True,
+            start_sec=0.0,
+            horizon_sec=max(window_end_sec + 7200.0, 60.0 * 3600.0),
+            dt_sec=dt_sec,
+            deadlock_timeout_sec=1800.0,
+            initial_delays=initial_delays,
+            scheduled_breakdowns=breakdowns,
+            perturbation_seed=eff_seed if eff_sev != "none" else None,
+        )
+        return spec, window_start_sec, window_end_sec, day_span

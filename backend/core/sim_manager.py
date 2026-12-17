@@ -24,6 +24,8 @@ from dispatcher.sim_adapter import (
 )
 from backend.config import (
     DEFAULT_DAY,
+    DEFAULT_END_DAY,
+    DEFAULT_END_SEC,
     DEFAULT_MODEL,
     DEFAULT_PURE_TIMETABLE,
     DEFAULT_START_SEC,
@@ -87,8 +89,12 @@ class SimulationManager:
         self.event_loop: Optional[asyncio.AbstractEventLoop] = None
 
         self.day: str = DEFAULT_DAY
+        self.end_day: str = DEFAULT_END_DAY
         self.pure_timetable: bool = DEFAULT_PURE_TIMETABLE
         self.start_time_sec: float = DEFAULT_START_SEC
+        self.end_time_sec: float = DEFAULT_END_SEC
+        self.window_end_sec: float = 86400.0 + DEFAULT_END_SEC
+        self.day_span: int = 1
         self.speed_multiplier: float = 5.0
         self.state: SimulationState = SimulationState.STOPPED
         self.auto_paused: bool = False
@@ -145,35 +151,47 @@ class SimulationManager:
         start_time_sec: float,
         model: str,
         pure_timetable: Optional[bool] = None,
+        end_day: Optional[str] = None,
+        end_time_sec: Optional[float] = None,
     ) -> None:
         norm_day = day.strip().lower()[:3]
         if norm_day not in VALID_DAYS:
-            raise ValueError(f"Invalid calendar day '{day}'. Expected one of {', '.join(VALID_DAYS)}")
+            raise ValueError(f"Invalid start day '{day}'. Expected one of {', '.join(VALID_DAYS)}")
+        norm_end_day = (end_day or self.end_day).strip().lower()[:3]
+        if norm_end_day not in VALID_DAYS:
+            raise ValueError(f"Invalid end day '{norm_end_day}'. Expected one of {', '.join(VALID_DAYS)}")
 
         self.day = norm_day
+        self.end_day = norm_end_day
         if pure_timetable is not None:
             self.pure_timetable = bool(pure_timetable)
         self.start_time_sec = max(0.0, min(86399.0, float(start_time_sec)))
+        self.end_time_sec = max(0.0, min(86399.0, float(end_time_sec if end_time_sec is not None else self.end_time_sec)))
         self.bridge.switch_model(model)
 
         bank = network_repo.get_bank()
-        spec = bank.build_full_timetable_day(
-            day_name=self.day,
-            severity="none" if self.pure_timetable else None,
+        spec, win_start, win_end, day_span = bank.build_multi_day_window(
+            start_day=self.day,
+            start_time_sec=self.start_time_sec,
+            end_day=self.end_day,
+            end_time_sec=self.end_time_sec,
+            pure_timetable=self.pure_timetable,
             dt_sec=SIM_DT_SEC,
         )
+        self.start_time_sec = win_start
+        self.window_end_sec = win_end
+        self.day_span = day_span
 
         # Always shallow-clone net["edges"] so session disruptions never mutate shared base_net
         net_copy = dict(spec.net_dict)
         net_copy["edges"] = {eid: dict(e) for eid, e in spec.net_dict["edges"].items()}
 
-        horizon = max(self.start_time_sec + 86400.0 + 7200.0, 60.0 * 3600.0)
         sim = DispatchableRailSimulator(
             net_dict=net_copy,
             rolling_stock=spec.rolling_stock,
             services=spec.services,
             start_sec=0.0,
-            horizon_sec=horizon,
+            horizon_sec=spec.horizon_sec,
             dt_sec=SIM_DT_SEC,
             deadlock_timeout_sec=spec.deadlock_timeout_sec,
             rakes=spec.rakes,
@@ -241,16 +259,17 @@ class SimulationManager:
                 is_system=True,
             )
 
-        # Fast-forward silently from 00:00 to start_time_sec (e.g. 06:00) using WARMUP_DT_SEC.
-        # Use lightweight SmartLookahead during silent pre-dawn warm-up when a neural policy is
-        # active so session resets stay under ~5s, then run the selected policy live from start_time_sec.
+        # Fast-forward silently from 00:00 to start_time_sec using WARMUP_DT_SEC.
+        # Use StaticBaseline on pure timetable (zero outages -> fast warm-up) or SmartLookahead
+        # when outages are enabled, then run the selected policy live from start_time_sec.
         if self.start_time_sec > 0.0:
             from backend.core.dispatcher_bridge import get_policy_instance
-            warmup_policy = (
-                get_policy_instance("smart_lookahead")
-                if self.bridge.active_model_name in ("hybrid_ai", "ai_entity_ppo")
-                else None
-            )
+            if self.pure_timetable:
+                warmup_policy = get_policy_instance("static")
+            elif self.bridge.active_model_name in ("hybrid_ai", "ai_entity_ppo"):
+                warmup_policy = get_policy_instance("smart_lookahead")
+            else:
+                warmup_policy = None
             while sim.time_sec < self.start_time_sec - 1e-6:
                 dt_step = min(WARMUP_DT_SEC, self.start_time_sec - sim.time_sec)
                 self._process_scheduled_breakdowns_locked()
@@ -267,7 +286,11 @@ class SimulationManager:
         self.state = SimulationState.PAUSED
         self.auto_paused = False
         self._was_running_before_autopause = False
-        self._record_action("SYSTEM", "INIT", f"Initialized {self.day.upper()} network at {_format_sim_time(sim.time_sec)} ({self.bridge.active_model_name})")
+        self._record_action(
+            "SYSTEM",
+            "INIT",
+            f"Initialized window {self.day.upper()} {_format_sim_time(self.start_time_sec)} -> {self.end_day.upper()} {_format_sim_time(self.end_time_sec)} ({self.bridge.active_model_name})",
+        )
 
     def _process_scheduled_breakdowns_locked(self) -> None:
         if self.sim is None:
@@ -374,13 +397,17 @@ class SimulationManager:
         speed: Optional[float] = None,
         start_time_sec: Optional[float] = None,
         pure_timetable: Optional[bool] = None,
+        end_day: Optional[str] = None,
+        end_time_sec: Optional[float] = None,
     ) -> None:
         with self._lock:
             if speed is not None:
                 self.speed_multiplier = max(0.5, min(100.0, float(speed)))
             need_reset = (
                 (day is not None and day.strip().lower()[:3] != self.day)
+                or (end_day is not None and end_day.strip().lower()[:3] != self.end_day)
                 or (start_time_sec is not None and abs(float(start_time_sec) - self.start_time_sec) > 1.0)
+                or (end_time_sec is not None and abs(float(end_time_sec) - self.end_time_sec) > 1.0)
                 or (pure_timetable is not None and bool(pure_timetable) != self.pure_timetable)
             )
             if model is not None:
@@ -392,6 +419,8 @@ class SimulationManager:
                     start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
                     model=model or self.bridge.active_model_name,
                     pure_timetable=pure_timetable,
+                    end_day=end_day,
+                    end_time_sec=end_time_sec,
                 )
 
     def play(self) -> None:
@@ -455,6 +484,8 @@ class SimulationManager:
         start_time_sec: Optional[float] = None,
         model: Optional[str] = None,
         pure_timetable: Optional[bool] = None,
+        end_day: Optional[str] = None,
+        end_time_sec: Optional[float] = None,
     ) -> TelemetryFrame:
         with self._lock:
             self._stop_worker_locked()
@@ -463,6 +494,8 @@ class SimulationManager:
                 start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
                 model=model or self.bridge.active_model_name,
                 pure_timetable=pure_timetable,
+                end_day=end_day,
+                end_time_sec=end_time_sec,
             )
             frame = self._build_telemetry_frame_locked()
         self._broadcast_frame(frame)
@@ -490,8 +523,7 @@ class SimulationManager:
 
         self.sim.step(SIM_DT_SEC)
 
-        cycle_end = self.start_time_sec + 86400.0
-        if self.sim.time_sec >= cycle_end:
+        if self.sim.time_sec >= self.window_end_sec:
             self._day_completed = True
             self._daily_summary = self.sim.summary()
             self.state = SimulationState.PAUSED
@@ -827,6 +859,7 @@ class SimulationManager:
                     id=tr.train_id,
                     rake_id=tr.assigned_rake,
                     train_number=tr.train_id,
+                    commercial_number=meta["commercial_number"],
                     train_name=meta["train_name"],
                     service_class=tr.service_class,
                     service_type=tr.service_type,
@@ -916,10 +949,19 @@ class SimulationManager:
         )
         disruptions_list = [self._to_active_disruption(r, now) for r in self._disruptions.values()]
 
+        day_off = int(now // 86400)
+        cur_day_name = VALID_DAYS[(VALID_DAYS.index(self.day) + day_off) % 7]
+        win_prog = (
+            100.0
+            * max(0.0, min(1.0, (now - self.start_time_sec) / max(1.0, self.window_end_sec - self.start_time_sec)))
+        )
+
         kpis = FleetKPIs(
             sim_time_sec=round(now, 1),
             time_formatted=_format_sim_time(now),
-            sim_day_offset=int(now // 86400),
+            current_day_name=cur_day_name,
+            sim_day_offset=day_off,
+            window_progress_pct=round(win_prog, 1),
             active_trains_count=len(trains_out),
             running_count=running_cnt,
             dwelling_count=dwelling_cnt,
@@ -954,6 +996,11 @@ class SimulationManager:
             sim_status=self.state,
             dispatcher_model=self.bridge.active_model_name,
             calendar_day=self.day,
+            start_day=self.day,
+            end_day=self.end_day,
+            end_time_sec=self.end_time_sec,
+            window_end_sec=self.window_end_sec,
+            current_day_name=cur_day_name,
             pure_timetable=self.pure_timetable,
             speed_multiplier=self.speed_multiplier,
             start_time_sec=self.start_time_sec,

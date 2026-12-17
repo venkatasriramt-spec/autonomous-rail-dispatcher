@@ -69,10 +69,10 @@ export default function TrainInspectorPanel({
             <span>{train.service_class}</span>
           </div>
           <h3>
-            {train.train_number} — {train.train_name}
+            {train.commercial_number || train.train_number} — {train.train_name}
           </h3>
           <div className="sub-cell mono">
-            Rake {train.rake_id} • {train.origin_station} → {train.dest_station}
+            ID {train.id} • Rake {train.rake_id} • {train.origin_station} → {train.dest_station}
           </div>
         </div>
         <button type="button" className="hud-close-btn" onClick={onClose} aria-label="Close train panel">

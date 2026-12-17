@@ -6,12 +6,15 @@ Provides O(log segments) 2D coordinate + heading interpolation for any (edge_id,
 
 import json
 import math
+import re
 import threading
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 from dispatcher.scenarios import ScenarioBank
 from backend.config import GEOMETRY_PATH
+
+_DAY_PREFIX_RE = re.compile(r"^D\d+_")
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,12 @@ class NetworkRepository:
     def get_service_meta(self, train_number: str) -> Dict[str, str]:
         if not self._service_meta:
             self.get_bank()
-        return self._service_meta.get(train_number, {"train_name": train_number, "corridor": "", "service_type": "revenue"})
+        base_tn = _DAY_PREFIX_RE.sub("", str(train_number))
+        meta = self._service_meta.get(
+            base_tn,
+            {"train_name": base_tn, "corridor": "", "service_type": "revenue"},
+        )
+        return {**meta, "commercial_number": base_tn}
 
     def get_station(self, station_id: str) -> Optional[Dict[str, Any]]:
         if not self._stations_by_id:

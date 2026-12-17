@@ -131,6 +131,44 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     # Restore Monday nominal for subsequent tests
     client.post(f"/api/sim/day?sessionId={s1}", json={"day": "mon", "pure_timetable": True})
 
+    # Multi-day window (Mon 13:00 -> Wed 23:00 = 58h, window_end_sec = 2*86400 + 23*3600)
+    r_win = client.post(
+        f"/api/sim/day?sessionId={s1}",
+        json={
+            "start_day": "mon",
+            "start_time_sec": 13 * 3600.0,
+            "end_day": "wed",
+            "end_time_sec": 23 * 3600.0,
+            "pure_timetable": True,
+        },
+    )
+    assert r_win.status_code == 200
+    w_frame = r_win.json()["frame"]
+    assert w_frame["start_day"] == "mon"
+    assert w_frame["end_day"] == "wed"
+    assert w_frame["start_time_sec"] == 13 * 3600.0
+    assert w_frame["window_end_sec"] == 2 * 86400.0 + 23 * 3600.0
+    assert w_frame["current_day_name"] == "mon"
+    assert w_frame["kpis"]["total_trains_count"] > 3000
+    assert w_frame["trains"][0]["commercial_number"] != ""
+
+    # Week wrap-around window (Sat 18:00 -> Mon 10:00)
+    r_wrap = client.post(
+        f"/api/sim/day?sessionId={s1}",
+        json={
+            "start_day": "sat",
+            "start_time_sec": 18 * 3600.0,
+            "end_day": "mon",
+            "end_time_sec": 10 * 3600.0,
+            "pure_timetable": True,
+        },
+    )
+    assert r_wrap.status_code == 200
+    wrap_frame = r_wrap.json()["frame"]
+    assert wrap_frame["start_day"] == "sat"
+    assert wrap_frame["end_day"] == "mon"
+    assert wrap_frame["window_end_sec"] == 2 * 86400.0 + 10 * 3600.0
+
     for m in ("static", "fifo", "priority_greedy", "smart_lookahead", "ai_entity_ppo", "hybrid_ai"):
         r_m = client.post(f"/api/sim/model?sessionId={s1}", json={"model": m})
         assert r_m.status_code == 200

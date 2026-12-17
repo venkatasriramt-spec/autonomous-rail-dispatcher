@@ -28,6 +28,10 @@ def get_sim_status(session: UserSession = Depends(get_session_dep)) -> Dict[str,
         "sim_status": mgr.state.value,
         "dispatcher_model": mgr.bridge.active_model_name,
         "calendar_day": mgr.day,
+        "start_day": mgr.day,
+        "end_day": mgr.end_day,
+        "end_time_sec": mgr.end_time_sec,
+        "window_end_sec": mgr.window_end_sec,
         "pure_timetable": mgr.pure_timetable,
         "speed_multiplier": mgr.speed_multiplier,
         "start_time_sec": mgr.start_time_sec,
@@ -63,10 +67,12 @@ async def control_simulation(
         elif req.action == "reset":
             frame = await asyncio.to_thread(
                 mgr.reset,
-                day=req.calendar_day,
+                day=req.start_day or req.calendar_day,
                 start_time_sec=req.start_time_sec,
                 model=req.model,
                 pure_timetable=req.pure_timetable,
+                end_day=req.end_day,
+                end_time_sec=req.end_time_sec,
             )
             return {"ok": True, "session_id": session.session_id, "sim_status": mgr.state.value, "frame": frame.model_dump()}
         elif req.action in ("set_speed", "speed"):
@@ -106,9 +112,11 @@ async def switch_day(
     try:
         frame = await asyncio.to_thread(
             session.sim_manager.reset,
-            day=req.day,
+            day=req.start_day or req.day,
             start_time_sec=req.start_time_sec,
             pure_timetable=req.pure_timetable,
+            end_day=req.end_day,
+            end_time_sec=req.end_time_sec,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -116,6 +124,8 @@ async def switch_day(
         "ok": True,
         "session_id": session.session_id,
         "calendar_day": session.sim_manager.day,
+        "start_day": session.sim_manager.day,
+        "end_day": session.sim_manager.end_day,
         "frame": frame.model_dump(),
     }
 

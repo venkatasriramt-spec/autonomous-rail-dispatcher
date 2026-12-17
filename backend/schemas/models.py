@@ -18,6 +18,7 @@ class TrainTelemetry(BaseModel):
     id: str
     rake_id: str = ""
     train_number: str
+    commercial_number: str = ""
     train_name: str = ""
     service_class: str
     service_type: str = "revenue"
@@ -87,7 +88,9 @@ class DispatcherActionEvent(BaseModel):
 class FleetKPIs(BaseModel):
     sim_time_sec: float
     time_formatted: str
+    current_day_name: str = "mon"
     sim_day_offset: int = 0
+    window_progress_pct: float = 0.0
     active_trains_count: int = 0
     running_count: int = 0
     dwelling_count: int = 0
@@ -122,6 +125,11 @@ class TelemetryFrame(BaseModel):
     sim_status: SimulationState
     dispatcher_model: str
     calendar_day: str
+    start_day: str = "mon"
+    end_day: str = "tue"
+    end_time_sec: float = 21600.0
+    window_end_sec: float = 108000.0
+    current_day_name: str = "mon"
     pure_timetable: bool = True
     speed_multiplier: float
     start_time_sec: float
@@ -135,6 +143,9 @@ class SimulationControlRequest(BaseModel):
     speed: Optional[float] = Field(None, ge=0.5, le=100.0)
     start_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
     calendar_day: Optional[str] = None
+    start_day: Optional[str] = None
+    end_day: Optional[str] = None
+    end_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
     model: Optional[str] = None
     pure_timetable: Optional[bool] = None
 
@@ -144,8 +155,11 @@ class ModelSwitchRequest(BaseModel):
 
 
 class DaySwitchRequest(BaseModel):
-    day: str
+    day: Optional[str] = None
+    start_day: Optional[str] = None
     start_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
+    end_day: Optional[str] = None
+    end_time_sec: Optional[float] = Field(None, ge=0.0, lt=86400.0)
     pure_timetable: Optional[bool] = None
 
 
