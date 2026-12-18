@@ -88,7 +88,7 @@ class DispatcherActionEvent(BaseModel):
 class FleetKPIs(BaseModel):
     sim_time_sec: float
     time_formatted: str
-    current_day_name: str = "mon"
+    current_day_name: str = ""
     sim_day_offset: int = 0
     window_progress_pct: float = 0.0
     active_trains_count: int = 0
@@ -100,7 +100,7 @@ class FleetKPIs(BaseModel):
     total_trains_count: int = 0
     mean_delay_sec: float = 0.0
     max_delay_sec: float = 0.0
-    punctuality_pct: float = 100.0
+    punctuality_pct: float = 0.0
     signal_stops: int = 0
     total_wait_sec: float = 0.0
     total_actions_taken: int = 0
@@ -124,12 +124,12 @@ class TelemetryFrame(BaseModel):
     recent_actions: List[DispatcherActionEvent] = Field(default_factory=list)
     sim_status: SimulationState
     dispatcher_model: str
-    calendar_day: str
-    start_day: str = "mon"
-    end_day: str = "tue"
-    end_time_sec: float = 21600.0
-    window_end_sec: float = 108000.0
-    current_day_name: str = "mon"
+    calendar_day: str = ""
+    start_day: str = ""
+    end_day: str = ""
+    end_time_sec: float = 0.0
+    window_end_sec: float = 0.0
+    current_day_name: str = ""
     pure_timetable: bool = True
     speed_multiplier: float
     start_time_sec: float

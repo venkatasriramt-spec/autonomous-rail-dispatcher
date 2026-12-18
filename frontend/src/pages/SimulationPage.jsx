@@ -8,17 +8,26 @@ import {
   Maximize2,
   Pause,
   Play,
-  Plus,
   RefreshCw,
   RotateCcw,
   Search,
   SkipForward,
   Tag,
   Trash2,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { apiFetch, formatDuration, getSessionId, getWebSocketUrl, setSessionId } from '../api';
+import {
+  apiFetch,
+  clearSessionId,
+  closeSession,
+  formatDuration,
+  getSessionId,
+  getWebSocketUrl,
+  hasExplicitUrlSession,
+  setSessionId,
+} from '../api';
 import RailMapCanvas from '../components/sim/RailMapCanvas';
 import StationFocusCard from '../components/sim/StationFocusCard';
 import TrackDisruptionPanel from '../components/sim/TrackDisruptionPanel';
@@ -44,13 +53,36 @@ const MODELS = [
   { id: 'static', label: 'Static Nominal (Baseline)' },
 ];
 
-const REGION_PRESETS = [
-  { id: 'full', label: 'Full Map' },
-  { id: 'Capital_Central_EW', label: 'Capital Hub', scale: 0.25 },
-  { id: 'Altdorf_Junction', label: 'Alpine Pass', scale: 0.22 },
-  { id: 'West_Metropolis', label: 'West Metro', scale: 0.22 },
-  { id: 'East_Border_Terminal', label: '25kV Border', scale: 0.25 },
-];
+const MAP_LEGENDS = {
+  class: {
+    title: 'Track Class',
+    items: [
+      { label: 'High-Speed (15kV)', color: '#00f0ff' },
+      { label: 'High-Speed (25kV)', color: '#c084fc' },
+      { label: 'Regional / Fast', color: '#4ade80' },
+      { label: 'Commuter / Ring', color: '#e879f9' },
+      { label: 'Freight', color: '#fb923c' },
+      { label: 'Station Platform', color: '#facc15' },
+    ],
+  },
+  electrification: {
+    title: 'Electrification',
+    items: [
+      { label: '15 kV AC', color: '#00f0ff' },
+      { label: '25 kV AC', color: '#c084fc' },
+      { label: 'Dual 15/25 kV', color: '#22d3ee' },
+      { label: 'Diesel / Non-Elec', color: '#f59e0b' },
+    ],
+  },
+  structure: {
+    title: 'Structure',
+    items: [
+      { label: 'Surface (At-Grade)', color: '#38bdf8' },
+      { label: 'Bridge / Viaduct', color: '#facc15' },
+      { label: 'Tunnel (Dashed)', color: '#f43f5e', dashed: true },
+    ],
+  },
+};
 
 function hydrateGeometry(raw) {
   const lanes = (raw.lanes || []).map((lane) => {
@@ -70,8 +102,8 @@ function hydrateGeometry(raw) {
 }
 
 function hhmmToSec(hhmm) {
-  const [h, m] = (hhmm || '06:00').split(':').map(Number);
-  return ((Number.isFinite(h) ? h : 6) * 3600 + (Number.isFinite(m) ? m : 0) * 60) % 86400;
+  const [h, m] = (hhmm || '00:00').split(':').map(Number);
+  return ((Number.isFinite(h) ? h : 0) * 3600 + (Number.isFinite(m) ? m : 0) * 60) % 86400;
 }
 
 function secToHhmm(sec) {
@@ -127,6 +159,9 @@ function computeWindowPreview(startDay, startTime, endDay, endTime) {
   const order = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const si = order.indexOf(startDay);
   const ei = order.indexOf(endDay);
+  if (si < 0 || ei < 0) {
+    return { hrs: null, mins: null, wraps: false, span: 0 };
+  }
   const st = hhmmToSec(startTime);
   const et = hhmmToSec(endTime);
   let span = 0;
@@ -163,7 +198,7 @@ export default function SimulationPage() {
   const [regionFilter, setRegionFilter] = useState('all');
   const [levelFilter, setLevelFilter] = useState('all');
   const [showLabels, setShowLabels] = useState(true);
-  const [selectMode, setSelectMode] = useState('auto'); // 'auto' | 'track'
+  const [legendOpen, setLegendOpen] = useState(true);
   const [zoomRel, setZoomRel] = useState(1.0);
   const [mapSearch, setMapSearch] = useState('');
 
@@ -172,21 +207,56 @@ export default function SimulationPage() {
   const [selectedEdgeInfo, setSelectedEdgeInfo] = useState(null);
 
   // Controls state (multi-day window: Start Day/Time -> End Day/Time)
-  const [startDayInput, setStartDayInput] = useState('mon');
-  const [startTimeInput, setStartTimeInput] = useState('06:00');
-  const [endDayInput, setEndDayInput] = useState('tue');
-  const [endTimeInput, setEndTimeInput] = useState('06:00');
+  const [startDayInput, setStartDayInput] = useState('');
+  const [startTimeInput, setStartTimeInput] = useState('00:00');
+  const [endDayInput, setEndDayInput] = useState('');
+  const [endTimeInput, setEndTimeInput] = useState('00:00');
   const [speedDraft, setSpeedDraft] = useState(null);
   const [trainSearch, setTrainSearch] = useState('');
   const [trainStatusFilter, setTrainStatusFilter] = useState('all');
   const [trainClassFilter, setTrainClassFilter] = useState('all');
   const [bannerError, setBannerError] = useState('');
+  const [summaryDismissed, setSummaryDismissed] = useState(false);
+
+  // Re-arm completion modal whenever a fresh or reset simulation window runs
+  useEffect(() => {
+    if (!telemetry?.day_completed) {
+      setSummaryDismissed(false);
+    }
+  }, [telemetry?.day_completed]);
+
+  const completedRef = useRef(false);
+  useEffect(() => {
+    completedRef.current = Boolean(telemetry?.day_completed);
+  }, [telemetry?.day_completed]);
+
+  // Clean up transient session on browser close/reload, or when leaving after a finished run
+  useEffect(() => {
+    if (hasExplicitUrlSession()) return undefined;
+    const onPageHide = () => {
+      try {
+        navigator.sendBeacon(`/api/sim/sessions/${encodeURIComponent(sessionId)}/close`);
+      } catch {
+        // ignore beacon errors
+      }
+      clearSessionId(sessionId);
+    };
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      if (completedRef.current) {
+        completedRef.current = false;
+        closeSession(sessionId);
+        clearSessionId(sessionId);
+      }
+    };
+  }, [sessionId]);
 
   // Sync window pickers on session load or server reset
   useEffect(() => {
     if (!telemetry) return;
-    if (telemetry.start_day) setStartDayInput(telemetry.start_day);
-    if (telemetry.end_day) setEndDayInput(telemetry.end_day);
+    setStartDayInput(telemetry.start_day || '');
+    setEndDayInput(telemetry.end_day || '');
     if (telemetry.start_time_sec !== undefined) setStartTimeInput(secToHhmm(telemetry.start_time_sec));
     if (telemetry.end_time_sec !== undefined) setEndTimeInput(secToHhmm(telemetry.end_time_sec));
   }, [
@@ -298,10 +368,10 @@ export default function SimulationPage() {
   const platforms = telemetry?.platforms || [];
   const disruptions = telemetry?.active_disruptions || [];
   const recentActions = telemetry?.recent_actions || [];
-  const simStatus = telemetry?.sim_status || 'PAUSED';
-  const activeModel = telemetry?.dispatcher_model || 'hybrid_ai';
-  const activeDay = telemetry?.start_day || telemetry?.calendar_day || 'mon';
-  const activeEndDay = telemetry?.end_day || 'tue';
+  const simStatus = telemetry?.sim_status || 'STOPPED';
+  const activeModel = telemetry?.dispatcher_model ?? '';
+  const activeDay = telemetry?.start_day || telemetry?.calendar_day || '';
+  const activeEndDay = telemetry?.end_day || '';
   const currentDayName = telemetry?.current_day_name || kpis.current_day_name || activeDay;
   const pureTimetable = telemetry?.pure_timetable ?? true;
   const speedMult = speedDraft !== null ? speedDraft : telemetry?.speed_multiplier ?? 5;
@@ -325,8 +395,39 @@ export default function SimulationPage() {
   const sendControl = useCallback(
     async (payload) => {
       setBannerError('');
+      if (payload.action === 'play' || payload.action === 'step') {
+        if (!activeModel) {
+          setBannerError('Please select a Dispatcher Policy before starting the simulation.');
+          return;
+        }
+        if ((!activeDay || !activeEndDay) && (!startDayInput || !endDayInput)) {
+          setBannerError('Please choose Start Day and End Day before starting the simulation.');
+          return;
+        }
+      }
       setSimBusy(true);
       try {
+        if (
+          (payload.action === 'play' || payload.action === 'step') &&
+          (!activeDay || !activeEndDay) &&
+          startDayInput &&
+          endDayInput
+        ) {
+          await apiFetch(
+            '/api/sim/day',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                start_day: startDayInput,
+                start_time_sec: hhmmToSec(startTimeInput),
+                end_day: endDayInput,
+                end_time_sec: hhmmToSec(endTimeInput),
+                pure_timetable: pureTimetable,
+              }),
+            },
+            sessionId
+          );
+        }
         const res = await apiFetch(
           '/api/sim/control',
           { method: 'POST', body: JSON.stringify(payload) },
@@ -339,7 +440,17 @@ export default function SimulationPage() {
         setSimBusy(false);
       }
     },
-    [sessionId]
+    [
+      sessionId,
+      activeModel,
+      activeDay,
+      activeEndDay,
+      startDayInput,
+      startTimeInput,
+      endDayInput,
+      endTimeInput,
+      pureTimetable,
+    ]
   );
 
   const handleModelSwitch = async (modelId) => {
@@ -362,9 +473,14 @@ export default function SimulationPage() {
     sTime = startTimeInput,
     eDay = endDayInput,
     eTime = endTimeInput,
-    overridePure = pureTimetable
+    overridePure = pureTimetable,
+    allowUnsetDays = false
   ) => {
     setBannerError('');
+    if (!allowUnsetDays && (!sDay || !eDay)) {
+      setBannerError('Please choose both Start Day and End Day first.');
+      return;
+    }
     setSimBusy(true);
     try {
       const res = await apiFetch(
@@ -372,9 +488,9 @@ export default function SimulationPage() {
         {
           method: 'POST',
           body: JSON.stringify({
-            start_day: sDay,
+            start_day: sDay || undefined,
             start_time_sec: hhmmToSec(sTime),
-            end_day: eDay,
+            end_day: eDay || undefined,
             end_time_sec: hhmmToSec(eTime),
             pure_timetable: overridePure,
           }),
@@ -389,21 +505,40 @@ export default function SimulationPage() {
     }
   };
 
+  const resetLocalSessionState = (newSid) => {
+    completedRef.current = false;
+    setSessionId(newSid);
+    setActiveSessionId(newSid);
+    setTelemetry(null);
+    setStartDayInput('');
+    setEndDayInput('');
+    setStartTimeInput('00:00');
+    setEndTimeInput('00:00');
+    setSelectedEdgeInfo(null);
+    setSelectedTrainId(null);
+    setSelectedStation(null);
+    setSummaryDismissed(false);
+    setBannerError('');
+  };
+
   const handleNewSession = async () => {
     setBannerError('');
+    const prevSid = sessionId;
     try {
+      await closeSession(prevSid);
       const res = await fetch('/api/sim/sessions/new', { method: 'POST' });
       const data = await res.json();
       if (data.session?.session_id) {
-        setSessionId(data.session.session_id);
-        setActiveSessionId(data.session.session_id);
-        setSelectedEdgeInfo(null);
-        setSelectedTrainId(null);
-        setSelectedStation(null);
+        resetLocalSessionState(data.session.session_id);
       }
     } catch (err) {
       setBannerError(err.message || 'Failed creating new session');
     }
+  };
+
+  const handleEndRunCleanup = async () => {
+    setSummaryDismissed(true);
+    await handleNewSession();
   };
 
   const handleSelectTrack = async (lane) => {
@@ -476,17 +611,36 @@ export default function SimulationPage() {
     return res;
   };
 
-  const jumpPreset = (preset) => {
-    if (preset.id === 'full') {
+  const handleRegionChange = (nextRegion) => {
+    setRegionFilter(nextRegion);
+    if (nextRegion === 'all') {
       mapRef.current?.resetView();
       return;
     }
-    const st = (network?.stations || []).find((s) => s.id === preset.id);
-    if (st) {
-      mapRef.current?.flyTo(st.x, st.y, preset.scale || 0.04);
-      setSelectedStation(st);
-      setSelectedTrainId(null);
-      setSelectedEdgeInfo(null);
+    if (!network) return;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const st of network.stations || []) {
+      if (st.region_id === nextRegion) {
+        if (st.x < x0) x0 = st.x;
+        if (st.x > x1) x1 = st.x;
+        if (st.y < y0) y0 = st.y;
+        if (st.y > y1) y1 = st.y;
+      }
+    }
+    for (const lane of network.lanes || []) {
+      if (lane.region_id === nextRegion && lane._bbox) {
+        const [bx0, by0, bx1, by1] = lane._bbox;
+        if (bx0 < x0) x0 = bx0;
+        if (by0 < y0) y0 = by0;
+        if (bx1 > x1) x1 = bx1;
+        if (by1 > y1) y1 = by1;
+      }
+    }
+    if (Number.isFinite(x0)) {
+      mapRef.current?.fitBounds(x0, y0, x1, y1);
     }
   };
 
@@ -550,11 +704,6 @@ export default function SimulationPage() {
     window.addEventListener('mouseup', onUp);
   };
 
-  const nextDayId = () => {
-    const idx = DAYS.findIndex((d) => d.id === activeDay);
-    return DAYS[(idx + 1) % DAYS.length].id;
-  };
-
   return (
     <div className="sim-studio">
       {/* LEFT WORKBENCH SIDEBAR */}
@@ -563,17 +712,9 @@ export default function SimulationPage() {
           <div className="sidebar-top-bar">
             <div className="session-pill-row">
               <span className={`ws-dot ${wsConnected ? 'ws-on' : 'ws-off'}`} />
-              <span className="mono session-id-txt" title="Isolated Model B Session ID">
-                {sessionId}
+              <span className="session-id-txt">
+                {wsConnected ? 'Live Workbench' : 'Connecting...'}
               </span>
-              <button
-                type="button"
-                className="mini-icon-btn"
-                onClick={handleNewSession}
-                title="Create New Isolated Simulation Session"
-              >
-                <Plus size={13} /> New
-              </button>
             </div>
             <button
               type="button"
@@ -589,12 +730,13 @@ export default function SimulationPage() {
           <div className="clock-card">
             <div>
               <div className="clock-time mono">
-                <span className="clock-day-badge">{currentDayName.toUpperCase()}</span>{' '}
-                {kpis.time_formatted || '06:00:00'}
+                <span className="clock-day-badge">{currentDayName ? currentDayName.toUpperCase() : '--'}</span>{' '}
+                {kpis.time_formatted || '00:00:00'}
               </div>
               <div className="clock-sub">
-                Window {activeDay.toUpperCase()} {secToHhmm(telemetry?.start_time_sec ?? 21600)} →{' '}
-                {activeEndDay.toUpperCase()} {secToHhmm(telemetry?.end_time_sec ?? 21600)} •{' '}
+                {activeDay && activeEndDay
+                  ? `Window ${activeDay.toUpperCase()} ${secToHhmm(telemetry?.start_time_sec ?? 0)} → ${activeEndDay.toUpperCase()} ${secToHhmm(telemetry?.end_time_sec ?? 0)} • `
+                  : 'No window selected • '}
                 <span className="mono">{kpis.window_progress_pct ?? 0}%</span> •{' '}
                 <span className={simStatus === 'RUNNING' ? 'txt-emerald' : 'txt-amber'}>
                   {kpis.auto_paused ? 'AUTO-PAUSED' : simStatus}
@@ -638,13 +780,13 @@ export default function SimulationPage() {
                 onClick={() =>
                   sendControl({
                     action: 'reset',
-                    start_day: activeDay,
+                    start_day: activeDay || startDayInput,
                     start_time_sec: hhmmToSec(startTimeInput),
-                    end_day: activeEndDay,
+                    end_day: activeEndDay || endDayInput,
                     end_time_sec: hhmmToSec(endTimeInput),
                   })
                 }
-                disabled={simBusy}
+                disabled={simBusy || !activeModel || (!activeDay && !startDayInput)}
                 title="Reset Window"
               >
                 <RotateCcw size={15} />
@@ -680,189 +822,211 @@ export default function SimulationPage() {
                     value={activeModel}
                     onChange={(e) => handleModelSwitch(e.target.value)}
                   >
+                    <option value="" disabled>
+                      -- Select Dispatcher Policy --
+                    </option>
                     {MODELS.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.label}
                       </option>
                     ))}
                   </select>
+                  {!activeModel && (
+                    <span className="sub-cell" style={{ color: '#fbbf24' }}>
+                      Choose a policy above to configure and run the simulation.
+                    </span>
+                  )}
                 </div>
 
-                <div className="window-picker-card">
-                  <div className="window-picker-head">
-                    <span>Simulation Schedule Window</span>
-                    <span className="mono badge badge-cyan">
-                      {windowPreview.hrs}h {String(windowPreview.mins).padStart(2, '0')}m
-                      {windowPreview.wraps ? ' • wraps' : ''}
-                    </span>
-                  </div>
+                {Boolean(activeModel) && (
+                  <>
+                    <div className="window-picker-card">
+                      <div className="window-picker-head">
+                        <span>Simulation Schedule Window</span>
+                        <span className="mono badge badge-cyan">
+                          {windowPreview.hrs === null
+                            ? 'Select days'
+                            : `${windowPreview.hrs}h ${String(windowPreview.mins).padStart(2, '0')}m${
+                                windowPreview.wraps ? ' • wraps' : ''
+                              }`}
+                        </span>
+                      </div>
 
-                  <div className="control-block-row">
-                    <div className="control-block">
-                      <label>Start Day</label>
-                      <select
-                        value={startDayInput}
-                        onChange={(e) => setStartDayInput(e.target.value)}
+                      <div className="control-block-row">
+                        <div className="control-block">
+                          <label>Start Day</label>
+                          <select
+                            value={startDayInput}
+                            onChange={(e) => setStartDayInput(e.target.value)}
+                            disabled={simBusy}
+                          >
+                            <option value="" disabled>
+                              -- Choose Day --
+                            </option>
+                            {DAYS.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {pureTimetable ? d.label : d.benchmarkLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="control-block">
+                          <label>Start Time (24h)</label>
+                          <Time24Picker
+                            value={startTimeInput}
+                            onChange={setStartTimeInput}
+                            disabled={simBusy}
+                            ariaLabelPrefix="Start Time"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="control-block-row">
+                        <div className="control-block">
+                          <label>End Day</label>
+                          <select
+                            value={endDayInput}
+                            onChange={(e) => setEndDayInput(e.target.value)}
+                            disabled={simBusy}
+                          >
+                            <option value="" disabled>
+                              -- Choose Day --
+                            </option>
+                            {DAYS.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="control-block">
+                          <label>End Time (24h)</label>
+                          <Time24Picker
+                            value={endTimeInput}
+                            onChange={setEndTimeInput}
+                            disabled={simBusy}
+                            ariaLabelPrefix="End Time"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-primary full-w"
                         disabled={simBusy}
+                        onClick={() => handleApplyWindow()}
                       >
-                        {DAYS.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {pureTimetable ? d.label : d.benchmarkLabel}
-                          </option>
-                        ))}
-                      </select>
+                        <RotateCcw size={13} />
+                        <span>{simBusy ? 'Preparing Window...' : 'Apply Schedule Window'}</span>
+                      </button>
                     </div>
-                    <div className="control-block">
-                      <label>Start Time (24h)</label>
-                      <Time24Picker
-                        value={startTimeInput}
-                        onChange={setStartTimeInput}
+
+                    <label className="pure-timetable-toggle">
+                      <input
+                        type="checkbox"
+                        checked={pureTimetable}
                         disabled={simBusy}
-                        ariaLabelPrefix="Start Time"
+                        onChange={(e) =>
+                          handleApplyWindow(
+                            startDayInput || activeDay,
+                            startTimeInput,
+                            endDayInput || activeEndDay,
+                            endTimeInput,
+                            e.target.checked,
+                            true
+                          )
+                        }
+                      />
+                      <div>
+                        <strong>Pure Timetable (No Auto-Disruptions)</strong>
+                        <span className="sub-cell">
+                          {pureTimetable
+                            ? 'Nominal schedule only — zero unprompted outages or delays'
+                            : 'Benchmark mode — day-specific auto-outages & breakdowns active'}
+                        </span>
+                      </div>
+                    </label>
+
+                    <div className="control-block">
+                      <div className="speed-head">
+                        <label>Simulation Speed</label>
+                        <span className="mono badge badge-cyan">{Number(speedMult).toFixed(1)}x</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={50}
+                        step={1}
+                        value={speedMult}
+                        onChange={(e) => setSpeedDraft(Number(e.target.value))}
+                        onMouseUp={(e) => {
+                          const val = Number(e.target.value);
+                          setSpeedDraft(null);
+                          sendControl({ action: 'set_speed', speed: val });
+                        }}
+                        onTouchEnd={(e) => {
+                          const val = Number(e.target.value);
+                          setSpeedDraft(null);
+                          sendControl({ action: 'set_speed', speed: val });
+                        }}
                       />
                     </div>
-                  </div>
 
-                  <div className="control-block-row">
-                    <div className="control-block">
-                      <label>End Day</label>
-                      <select
-                        value={endDayInput}
-                        onChange={(e) => setEndDayInput(e.target.value)}
-                        disabled={simBusy}
-                      >
-                        {DAYS.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.label}
-                          </option>
-                        ))}
-                      </select>
+                    {/* Live KPIs */}
+                    <div className="live-kpis-grid">
+                      <div className="lkpi">
+                        <span>Active / Completed</span>
+                        <strong className="mono">
+                          {kpis.active_trains_count ?? 0} / {kpis.completed_trains_count ?? 0}
+                        </strong>
+                      </div>
+                      <div className="lkpi">
+                        <span>Punctuality (&le;3m)</span>
+                        <strong className="mono" style={{ color: '#34d399' }}>
+                          {(kpis.punctuality_pct ?? 0).toFixed(1)}%
+                        </strong>
+                      </div>
+                      <div className="lkpi">
+                        <span>Mean / Max Delay</span>
+                        <strong className="mono">
+                          {Math.round(kpis.mean_delay_sec ?? 0)}s / {Math.round(kpis.max_delay_sec ?? 0)}s
+                        </strong>
+                      </div>
+                      <div className="lkpi">
+                        <span>AI Actions / Reroutes</span>
+                        <strong className="mono">
+                          {kpis.total_actions_taken ?? 0} / {kpis.reroutes_applied ?? 0}
+                        </strong>
+                      </div>
+                      <div className="lkpi">
+                        <span>Signal Stops</span>
+                        <strong className="mono">{kpis.signal_stops ?? 0}</strong>
+                      </div>
+                      <div className="lkpi">
+                        <span>Collisions / Deadlocks</span>
+                        <strong
+                          className="mono"
+                          style={{
+                            color:
+                              (kpis.collisions ?? 0) + (kpis.deadlocks ?? 0) > 0
+                                ? '#fb7185'
+                                : '#34d399',
+                          }}
+                        >
+                          {kpis.collisions ?? 0} / {kpis.deadlocks ?? 0}
+                        </strong>
+                      </div>
                     </div>
-                    <div className="control-block">
-                      <label>End Time (24h)</label>
-                      <Time24Picker
-                        value={endTimeInput}
-                        onChange={setEndTimeInput}
-                        disabled={simBusy}
-                        ariaLabelPrefix="End Time"
-                      />
+
+                    <div className="tip-box">
+                      <Crosshair size={15} />
+                      <span>
+                        Click any track section on the map to inject closures or speed restrictions
+                        for any custom duration.
+                      </span>
                     </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    className="btn btn-primary full-w"
-                    disabled={simBusy}
-                    onClick={() => handleApplyWindow()}
-                  >
-                    <RotateCcw size={13} />
-                    <span>{simBusy ? 'Preparing Window...' : 'Apply Schedule Window'}</span>
-                  </button>
-                </div>
-
-                <label className="pure-timetable-toggle">
-                  <input
-                    type="checkbox"
-                    checked={pureTimetable}
-                    disabled={simBusy}
-                    onChange={(e) =>
-                      handleApplyWindow(
-                        activeDay,
-                        startTimeInput,
-                        activeEndDay,
-                        endTimeInput,
-                        e.target.checked
-                      )
-                    }
-                  />
-                  <div>
-                    <strong>Pure Timetable (No Auto-Disruptions)</strong>
-                    <span className="sub-cell">
-                      {pureTimetable
-                        ? 'Nominal schedule only — zero unprompted outages or delays'
-                        : 'Benchmark mode — day-specific auto-outages & breakdowns active'}
-                    </span>
-                  </div>
-                </label>
-
-                <div className="control-block">
-                  <div className="speed-head">
-                    <label>Simulation Speed</label>
-                    <span className="mono badge badge-cyan">{Number(speedMult).toFixed(1)}x</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={50}
-                    step={1}
-                    value={speedMult}
-                    onChange={(e) => setSpeedDraft(Number(e.target.value))}
-                    onMouseUp={(e) => {
-                      const val = Number(e.target.value);
-                      setSpeedDraft(null);
-                      sendControl({ action: 'set_speed', speed: val });
-                    }}
-                    onTouchEnd={(e) => {
-                      const val = Number(e.target.value);
-                      setSpeedDraft(null);
-                      sendControl({ action: 'set_speed', speed: val });
-                    }}
-                  />
-                </div>
-
-                {/* Live KPIs */}
-                <div className="live-kpis-grid">
-                  <div className="lkpi">
-                    <span>Active / Completed</span>
-                    <strong className="mono">
-                      {kpis.active_trains_count ?? 0} / {kpis.completed_trains_count ?? 0}
-                    </strong>
-                  </div>
-                  <div className="lkpi">
-                    <span>Punctuality (&le;3m)</span>
-                    <strong className="mono" style={{ color: '#34d399' }}>
-                      {(kpis.punctuality_pct ?? 100).toFixed(1)}%
-                    </strong>
-                  </div>
-                  <div className="lkpi">
-                    <span>Mean / Max Delay</span>
-                    <strong className="mono">
-                      {Math.round(kpis.mean_delay_sec ?? 0)}s / {Math.round(kpis.max_delay_sec ?? 0)}s
-                    </strong>
-                  </div>
-                  <div className="lkpi">
-                    <span>AI Actions / Reroutes</span>
-                    <strong className="mono">
-                      {kpis.total_actions_taken ?? 0} / {kpis.reroutes_applied ?? 0}
-                    </strong>
-                  </div>
-                  <div className="lkpi">
-                    <span>Signal Stops</span>
-                    <strong className="mono">{kpis.signal_stops ?? 0}</strong>
-                  </div>
-                  <div className="lkpi">
-                    <span>Collisions / Deadlocks</span>
-                    <strong
-                      className="mono"
-                      style={{
-                        color:
-                          (kpis.collisions ?? 0) + (kpis.deadlocks ?? 0) > 0
-                            ? '#fb7185'
-                            : '#34d399',
-                      }}
-                    >
-                      {kpis.collisions ?? 0} / {kpis.deadlocks ?? 0}
-                    </strong>
-                  </div>
-                </div>
-
-                <div className="tip-box">
-                  <Crosshair size={15} />
-                  <span>
-                    Click any track section on the map (or toggle <strong>Disrupt Track</strong>)
-                    to inject closures or speed restrictions for any custom duration.
-                  </span>
-                </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -1067,23 +1231,13 @@ export default function SimulationPage() {
           </div>
 
           <div className="toolbar-controls">
-            <button
-              type="button"
-              className={`tool-btn ${selectMode === 'track' ? 'tool-btn-active-amber' : ''}`}
-              onClick={() => setSelectMode((m) => (m === 'track' ? 'auto' : 'track'))}
-              title="Prioritize clicking track sections for closures/TSRs"
-            >
-              <AlertOctagon size={13} />
-              <span>{selectMode === 'track' ? 'Disrupt Track: ON' : 'Disrupt Track'}</span>
-            </button>
-
             <select value={colorMode} onChange={(e) => setColorMode(e.target.value)}>
               <option value="class">Color: Track Class</option>
               <option value="electrification">Color: Electrification</option>
               <option value="structure">Color: Structure</option>
             </select>
 
-            <select value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)}>
+            <select value={regionFilter} onChange={(e) => handleRegionChange(e.target.value)}>
               <option value="all">All 5 Regions</option>
               <option value="capital_metro">Capital Metro</option>
               <option value="west_industrial">West Industrial</option>
@@ -1094,8 +1248,9 @@ export default function SimulationPage() {
 
             <select value={levelFilter} onChange={(e) => setLevelFilter(e.target.value)}>
               <option value="all">All Track Levels</option>
-              <option value="lower">Lower Level (z &le; 15m)</option>
-              <option value="upper">Upper Viaduct (z &gt; 15m)</option>
+              <option value="at_grade">Surface (At-Grade)</option>
+              <option value="bridge">Bridges &amp; Upper Viaducts</option>
+              <option value="tunnel">Tunnels &amp; Lower Halls</option>
             </select>
 
             <button
@@ -1106,16 +1261,17 @@ export default function SimulationPage() {
               <Tag size={13} /> Labels
             </button>
 
-            {REGION_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="tool-btn"
-                onClick={() => jumpPreset(p)}
-              >
-                {p.label}
-              </button>
-            ))}
+            <button
+              type="button"
+              className="tool-btn"
+              onClick={() => {
+                setRegionFilter('all');
+                setLevelFilter('all');
+                mapRef.current?.resetView();
+              }}
+            >
+              Full Map
+            </button>
           </div>
         </div>
 
@@ -1165,7 +1321,6 @@ export default function SimulationPage() {
           regionFilter={regionFilter}
           levelFilter={levelFilter}
           showLabels={showLabels}
-          selectMode={selectMode}
           selectedStationId={selectedStation?.id}
           selectedTrainId={selectedTrainId}
           selectedEdgeIds={selectedEdgeIds}
@@ -1187,6 +1342,53 @@ export default function SimulationPage() {
             setSelectedEdgeInfo(null);
           }}
         />
+
+        {/* Floating Color Legend */}
+        {legendOpen ? (
+          <div className="map-legend-card glass-panel">
+            <div className="legend-head">
+              <span>Legend: {MAP_LEGENDS[colorMode].title}</span>
+              <button
+                type="button"
+                className="hud-close-btn"
+                onClick={() => setLegendOpen(false)}
+                title="Hide Legend"
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="legend-items">
+              {MAP_LEGENDS[colorMode].items.map((it) => (
+                <div key={it.label} className="legend-item">
+                  <span
+                    className={`legend-swatch ${it.dashed ? 'legend-swatch-dashed' : ''}`}
+                    style={{
+                      background: it.dashed ? 'transparent' : it.color,
+                      borderColor: it.color,
+                    }}
+                  />
+                  <span>{it.label}</span>
+                </div>
+              ))}
+              <div className="legend-item">
+                <span className="legend-swatch" style={{ background: '#f43f5e' }} />
+                <span>Closure / Breakdown</span>
+              </div>
+              <div className="legend-item">
+                <span className="legend-swatch legend-swatch-dashed" style={{ borderColor: '#f59e0b' }} />
+                <span>Speed Restriction / Hold</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="map-legend-toggle glass-panel"
+            onClick={() => setLegendOpen(true)}
+          >
+            <Tag size={12} /> Legend
+          </button>
+        )}
 
         {/* Floating Zoom Buttons */}
         <div className="floating-zoom-tools">
@@ -1259,7 +1461,7 @@ export default function SimulationPage() {
       </div>
 
       {/* Simulation Window Completion Modal */}
-      {telemetry?.day_completed && (
+      {telemetry?.day_completed && !summaryDismissed && (
         <div className="modal-backdrop">
           <div className="modal-card glass-panel cycle-modal">
             <div className="badge badge-emerald">
@@ -1267,8 +1469,8 @@ export default function SimulationPage() {
               <span>Simulation Window Complete</span>
             </div>
             <h2>
-              {activeDay.toUpperCase()} {secToHhmm(telemetry?.start_time_sec ?? 21600)} →{' '}
-              {activeEndDay.toUpperCase()} {secToHhmm(telemetry?.end_time_sec ?? 21600)}
+              {activeDay.toUpperCase()} {secToHhmm(telemetry?.start_time_sec ?? 0)} →{' '}
+              {activeEndDay.toUpperCase()} {secToHhmm(telemetry?.end_time_sec ?? 0)}
             </h2>
             <div className="hud-mini-grid">
               <div>
@@ -1305,11 +1507,9 @@ export default function SimulationPage() {
               <button
                 type="button"
                 className="btn"
-                onClick={() =>
-                  handleApplyWindow(nextDayId(), startTimeInput, nextDayId(), endTimeInput)
-                }
+                onClick={handleEndRunCleanup}
               >
-                <Play size={15} /> Next 7-Day Shift
+                <X size={15} /> Close
               </button>
             </div>
           </div>

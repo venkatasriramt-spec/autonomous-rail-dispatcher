@@ -1,27 +1,60 @@
 /* Shared session & API utilities for Model B isolated sessions */
 
-const SESSION_KEY = 'ard_session_id';
+const LEGACY_SESSION_KEY = 'ard_session_id';
+
+// Clear any legacy persisted session IDs so fresh page opens always start clean
+try {
+  localStorage.removeItem(LEGACY_SESSION_KEY);
+} catch {
+  // ignore storage errors
+}
+
+let _activeSessionId = null;
+
+export function hasExplicitUrlSession() {
+  const params = new URLSearchParams(window.location.search);
+  return Boolean(params.get('sessionId')?.trim());
+}
 
 export function getSessionId() {
   const params = new URLSearchParams(window.location.search);
   const urlSid = params.get('sessionId');
   if (urlSid && urlSid.trim()) {
-    localStorage.setItem(SESSION_KEY, urlSid.trim());
-    return urlSid.trim();
+    _activeSessionId = urlSid.trim();
+    return _activeSessionId;
   }
-  let stored = localStorage.getItem(SESSION_KEY);
-  if (!stored) {
-    stored = `room_${Math.random().toString(36).slice(2, 10)}`;
-    localStorage.setItem(SESSION_KEY, stored);
+  if (!_activeSessionId) {
+    _activeSessionId = `room_${Math.random().toString(36).slice(2, 10)}`;
   }
-  return stored;
+  return _activeSessionId;
 }
 
 export function setSessionId(sid) {
-  localStorage.setItem(SESSION_KEY, sid);
+  _activeSessionId = sid || null;
   const url = new URL(window.location.href);
-  url.searchParams.set('sessionId', sid);
-  window.history.replaceState({}, '', url.toString());
+  if (url.searchParams.has('sessionId')) {
+    if (sid) {
+      url.searchParams.set('sessionId', sid);
+    } else {
+      url.searchParams.delete('sessionId');
+    }
+    window.history.replaceState({}, '', url.toString());
+  }
+}
+
+export function clearSessionId(expectedSid = null) {
+  if (!expectedSid || _activeSessionId === expectedSid) {
+    _activeSessionId = null;
+  }
+}
+
+export async function closeSession(sid) {
+  if (!sid || sid === 'default') return;
+  try {
+    await fetch(`/api/sim/sessions/${encodeURIComponent(sid)}`, { method: 'DELETE' });
+  } catch {
+    // ignore cleanup errors
+  }
 }
 
 export async function apiFetch(path, options = {}, sessionId = null) {

@@ -37,6 +37,42 @@ const TRAIN_CLASS_COLORS = {
   Freight: '#fb923c',
 };
 
+const TURM_LOWER_STATIONS = [
+  'Capital_Central_EW',
+  'Ringbahn_1',
+  'Ringbahn_5',
+  'Ringbahn_9',
+  'Ringbahn_13',
+];
+const TURM_UPPER_STATIONS = [
+  'Capital_Central_NS',
+  'Ostkreuz_Radial',
+  'Nordkreuz_Radial',
+  'Westkreuz_Radial',
+  'Südkreuz_Radial',
+];
+const TURM_LOWER_SET = new Set(TURM_LOWER_STATIONS);
+const TURM_UPPER_SET = new Set(TURM_UPPER_STATIONS);
+
+function hasPrefix(edgeId, prefixes) {
+  for (let i = 0; i < prefixes.length; i++) {
+    if (edgeId.startsWith(`${prefixes[i]}_`)) return true;
+  }
+  return false;
+}
+
+function matchesLevelFilter(lane, levelFilter) {
+  if (levelFilter === 'all') return true;
+  if (levelFilter === 'at_grade') return lane.structure === 'at_grade';
+  if (levelFilter === 'bridge') {
+    return lane.structure === 'bridge' || hasPrefix(lane.edge_id, TURM_UPPER_STATIONS);
+  }
+  if (levelFilter === 'tunnel') {
+    return lane.structure === 'tunnel' || hasPrefix(lane.edge_id, TURM_LOWER_STATIONS);
+  }
+  return true;
+}
+
 function laneColor(lane, mode) {
   if (mode === 'electrification') return ELEC_COLORS[lane.electrification] || '#94a3b8';
   if (mode === 'structure') return STRUCT_COLORS[lane.structure] || '#38bdf8';
@@ -104,7 +140,6 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     regionFilter,
     levelFilter = 'all',
     showLabels,
-    selectMode,
     selectedStationId,
     selectedTrainId,
     selectedEdgeIds,
@@ -123,6 +158,7 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
   const animTokenRef = useRef(0);
   const dragRef = useRef({ active: false, didDrag: false, sx: 0, sy: 0, lx: 0, ly: 0 });
   const hoverRef = useRef({ world: null, lane: null });
+  const edgeRegionMapRef = useRef(new Map());
   const [scaleBar, setScaleBar] = useState({ px: 90, label: '20 km' });
   const [hoverText, setHoverText] = useState('');
 
@@ -134,7 +170,6 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     regionFilter,
     levelFilter,
     showLabels,
-    selectMode,
     selectedStationId,
     selectedTrainId,
     selectedEdgeIds,
@@ -147,7 +182,6 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     regionFilter,
     levelFilter,
     showLabels,
-    selectMode,
     selectedStationId,
     selectedTrainId,
     selectedEdgeIds,
@@ -185,18 +219,11 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     syncZoomCallbacks(scale);
   };
 
-  const flyTo = (wx, wy, targetScale = 0.65) => {
-    const container = containerRef.current;
-    if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const w = rect.width;
-    const h = rect.height;
+  const animateToTransform = (targetScale, x1, y1) => {
     const token = ++animTokenRef.current;
     const s0 = transformRef.current.scale;
     const x0 = transformRef.current.offsetX;
     const y0 = transformRef.current.offsetY;
-    const x1 = w / 2 - wx * targetScale;
-    const y1 = h / 2 + wy * targetScale;
     const t0 = performance.now();
     const dur = 440;
 
@@ -216,6 +243,33 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     requestAnimationFrame(step);
   };
 
+  const flyTo = (wx, wy, targetScale = 0.65) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const w = rect.width;
+    const h = rect.height;
+    animateToTransform(targetScale, w / 2 - wx * targetScale, h / 2 + wy * targetScale);
+  };
+
+  const fitBounds = (minX, minY, maxX, maxY) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const w = Math.max(200, rect.width);
+    const h = Math.max(200, rect.height);
+    const dataW = Math.max(1, maxX - minX);
+    const dataH = Math.max(1, maxY - minY);
+    const topPad = 88;
+    const pad = 44;
+    const viewW = Math.max(60, w - pad * 2);
+    const viewH = Math.max(60, h - topPad - pad);
+    const targetScale = Math.min(14.0, Math.min(viewW / dataW, viewH / dataH));
+    const x1 = pad + (viewW - dataW * targetScale) / 2 - minX * targetScale;
+    const y1 = topPad + (viewH - dataH * targetScale) / 2 + maxY * targetScale;
+    animateToTransform(targetScale, x1, y1);
+  };
+
   const zoomAt = (sx, sy, factor) => {
     animTokenRef.current += 1;
     const tr = transformRef.current;
@@ -232,6 +286,7 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
   useImperativeHandle(ref, () => ({
     resetView,
     flyTo,
+    fitBounds,
     zoomIn: () => {
       const rect = containerRef.current?.getBoundingClientRect();
       if (rect) zoomAt(rect.width / 2, rect.height / 2, 1.6);
@@ -253,7 +308,14 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
   }));
 
   useEffect(() => {
-    if (network) resetView();
+    if (network) {
+      const m = new Map();
+      for (const lane of network.lanes || []) {
+        m.set(lane.edge_id, lane.region_id);
+      }
+      edgeRegionMapRef.current = m;
+      resetView();
+    }
   }, [network]);
 
   useEffect(() => {
@@ -362,13 +424,6 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
             const [bx0, by0, bx1, by1] = lane._bbox;
             if (bx1 < minX || bx0 > maxX || by1 < minY || by0 > maxY) continue;
 
-            // Optional grade-separated level filter (useful at Turmbahnhof hubs like Capital Central)
-            if (st.levelFilter !== 'all') {
-              const z0 = lane.coordinates[0]?.[2] ?? 0;
-              if (st.levelFilter === 'lower' && z0 > 15) continue;
-              if (st.levelFilter === 'upper' && z0 <= 15) continue;
-            }
-
             if (selEdges.has(lane.edge_id)) selPaths.push(lane.coordinates);
             if (hovEdgeId && lane.edge_id === hovEdgeId) hovPaths.push(lane.coordinates);
             if (closedEdges.has(lane.edge_id)) {
@@ -379,7 +434,10 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
               tsrPaths.push(lane.coordinates);
               continue;
             }
-            if (st.regionFilter !== 'all' && lane.region_id !== st.regionFilter) {
+            if (
+              (st.regionFilter !== 'all' && lane.region_id !== st.regionFilter) ||
+              !matchesLevelFilter(lane, st.levelFilter)
+            ) {
               dimPaths.push(lane.coordinates);
               continue;
             }
@@ -715,8 +773,8 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
           for (let i = 0; i < stations.length; i++) {
             const stn = stations[i];
             if (stn.x < minX || stn.x > maxX || stn.y < minY || stn.y > maxY) continue;
-            if (st.levelFilter === 'lower' && stn.z > 15) continue;
-            if (st.levelFilter === 'upper' && stn.z <= 15) continue;
+            if (st.levelFilter === 'bridge' && TURM_LOWER_SET.has(stn.id)) continue;
+            if (st.levelFilter === 'tunnel' && TURM_UPPER_SET.has(stn.id)) continue;
 
             const dimmed = st.regionFilter !== 'all' && stn.region_id !== st.regionFilter;
             const sx = toSX(stn.x);
@@ -775,9 +833,14 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
 
           // 6. Live Trains (physical-length consist rendering at track zoom!)
           const trainsList = st.trains || [];
+          const regionMap = edgeRegionMapRef.current;
           for (let i = 0; i < trainsList.length; i++) {
             const tr = trainsList[i];
             if (tr.x < minX || tr.x > maxX || tr.y < minY || tr.y > maxY) continue;
+            const trDimmed =
+              st.regionFilter !== 'all' &&
+              regionMap.get(tr.edge_id) &&
+              regionMap.get(tr.edge_id) !== st.regionFilter;
             const sx = toSX(tr.x);
             const sy = toSY(tr.y);
             const isSel = st.selectedTrainId === tr.train_number;
@@ -786,6 +849,8 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
               : tr.is_held
                 ? '#f59e0b'
                 : TRAIN_CLASS_COLORS[tr.service_class] || '#38bdf8';
+
+            if (trDimmed) ctx.globalAlpha = 0.22;
 
             if (isSel) {
               ctx.beginPath();
@@ -830,12 +895,13 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
             }
             ctx.restore();
 
-            if (st.showLabels && (isSel || tr.is_broken_down || relZoom > 2.6)) {
+            if (st.showLabels && !trDimmed && (isSel || tr.is_broken_down || relZoom > 2.6)) {
               ctx.font = isSel ? 'bold 11px monospace' : '10px monospace';
               ctx.fillStyle = tr.is_broken_down ? '#fda4af' : tr.is_held ? '#fde68a' : '#f8fafc';
               ctx.textAlign = 'left';
               ctx.fillText(tr.commercial_number || tr.train_number, sx + 10, sy + 3);
             }
+            if (trDimmed) ctx.globalAlpha = 1.0;
           }
         }
 
@@ -858,11 +924,8 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     const lanes = st.network.lanes || [];
     for (let i = 0; i < lanes.length; i++) {
       const lane = lanes[i];
-      if (st.levelFilter !== 'all') {
-        const z0 = lane.coordinates[0]?.[2] ?? 0;
-        if (st.levelFilter === 'lower' && z0 > 15) continue;
-        if (st.levelFilter === 'upper' && z0 <= 15) continue;
-      }
+      if (!matchesLevelFilter(lane, st.levelFilter)) continue;
+      if (st.regionFilter !== 'all' && lane.region_id !== st.regionFilter) continue;
       const [bx0, by0, bx1, by1] = lane._bbox;
       if (wx < bx0 - tolW || wx > bx1 + tolW || wy < by0 - tolW || wy > by1 + tolW) continue;
       const coords = lane.coordinates;
@@ -957,13 +1020,6 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     const wx = (sx - offsetX) / scale;
     const wy = -(sy - offsetY) / scale;
 
-    if (st.selectMode === 'track') {
-      const lane = findNearestLane(wx, wy, scale);
-      if (lane && onSelectTrack) onSelectTrack(lane);
-      else if (onClearSelection) onClearSelection();
-      return;
-    }
-
     const trainTol = 14 / scale;
     let bestTrain = null;
     let minTrD = trainTol;
@@ -1006,7 +1062,7 @@ const RailMapCanvas = React.forwardRef(function RailMapCanvas(
     <div ref={containerRef} className="rail-canvas-container">
       <canvas
         ref={canvasRef}
-        className={`rail-canvas ${selectMode === 'track' ? 'rail-canvas-crosshair' : ''}`}
+        className="rail-canvas"
         tabIndex={0}
         onWheel={handleWheel}
         onDoubleClick={handleDoubleClick}

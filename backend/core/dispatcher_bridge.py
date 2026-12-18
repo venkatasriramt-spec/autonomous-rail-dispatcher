@@ -32,8 +32,8 @@ _SHARED_POLICIES: Dict[str, BaseDispatcherPolicy] = {}
 
 
 def resolve_model_name(name: Optional[str]) -> str:
-    if not name:
-        return DEFAULT_MODEL
+    if not name or not name.strip():
+        raise ValueError(f"Dispatcher model must be specified. Valid models: {', '.join(VALID_MODELS)}")
     key = name.strip().lower()
     if key in MODEL_ALIASES:
         return MODEL_ALIASES[key]
@@ -69,9 +69,13 @@ def get_policy_instance(model_name: str) -> BaseDispatcherPolicy:
 class DispatcherBridge:
     """Per-session dispatcher controller supporting hot-swapping & action logging."""
 
-    def __init__(self, initial_model: str = DEFAULT_MODEL) -> None:
-        self.active_model_name: str = resolve_model_name(initial_model)
-        self.policy: BaseDispatcherPolicy = get_policy_instance(self.active_model_name)
+    def __init__(self, initial_model: Optional[str] = DEFAULT_MODEL) -> None:
+        if initial_model and initial_model.strip():
+            self.active_model_name: str = resolve_model_name(initial_model)
+            self.policy: Optional[BaseDispatcherPolicy] = get_policy_instance(self.active_model_name)
+        else:
+            self.active_model_name = ""
+            self.policy = None
         self._dispatch_lock = threading.Lock()
 
     def switch_model(self, model_name: str) -> str:
@@ -132,7 +136,8 @@ class DispatcherBridge:
     def step_dispatch(self, sim: DispatchableRailSimulator, route_gen: CandidateRouteGenerator) -> None:
         with self._dispatch_lock:
             pol = self.policy
-        pol.act(sim, route_gen)
+        if pol is not None:
+            pol.act(sim, route_gen)
 
     @staticmethod
     def list_models() -> Dict[str, Dict[str, str]]:

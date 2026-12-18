@@ -148,3 +148,12 @@ def delete_session(session_id: str) -> Dict[str, Any]:
     if not session_manager.delete(session_id):
         raise HTTPException(status_code=404, detail=f"Session '{session_id}' not found.")
     return {"ok": True, "deleted": session_id}
+
+
+@router.post("/sessions/{session_id}/close")
+def close_session_beacon(session_id: str) -> Dict[str, Any]:
+    """Safe idempotent cleanup endpoint usable by navigator.sendBeacon on tab close/reload."""
+    if session_id == "default":
+        return {"ok": True, "closed": False}
+    closed = session_manager.delete(session_id)
+    return {"ok": True, "closed": closed}

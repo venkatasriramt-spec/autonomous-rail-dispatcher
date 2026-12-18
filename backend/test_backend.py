@@ -101,14 +101,31 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     s2 = client.post("/api/sim/sessions/new").json()["session"]["session_id"]
     assert s1 != s2
 
-    # Initialize session 1 at 06:00 (default pure_timetable=True -> 0 auto-disruptions)
+    # Fresh session 1 starts idle: all KPIs zero, no dispatcher selected, AI log empty
     r_tel1 = client.get(f"/api/sim/telemetry?sessionId={s1}")
     assert r_tel1.status_code == 200
     frame1 = r_tel1.json()
-    assert frame1["kpis"]["sim_time_sec"] >= 21600.0
-    assert frame1["kpis"]["active_trains_count"] > 0
+    assert frame1["sim_status"] == "STOPPED"
+    assert frame1["dispatcher_model"] == ""
+    assert frame1["start_day"] == ""
+    assert frame1["end_day"] == ""
+    assert frame1["start_time_sec"] == 0.0
+    assert frame1["end_time_sec"] == 0.0
+    assert frame1["recent_actions"] == []
+    assert frame1["kpis"]["sim_time_sec"] == 0.0
+    assert frame1["kpis"]["active_trains_count"] == 0
+    assert frame1["kpis"]["completed_trains_count"] == 0
+    assert frame1["kpis"]["punctuality_pct"] == 0.0
+    assert frame1["kpis"]["mean_delay_sec"] == 0.0
+    assert frame1["kpis"]["max_delay_sec"] == 0.0
+    assert frame1["kpis"]["signal_stops"] == 0
+    assert frame1["kpis"]["total_actions_taken"] == 0
     assert frame1["pure_timetable"] is True
     assert frame1["active_disruptions"] == []
+
+    # Starting without choosing a dispatcher model should fail with 400
+    r_no_pol = client.post(f"/api/sim/control?sessionId={s1}", json={"action": "play"})
+    assert r_no_pol.status_code == 400
 
     # Switching to Friday with pure_timetable=True also yields 0 auto-disruptions
     r_fri_pure = client.post(
@@ -174,14 +191,21 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
         assert r_m.status_code == 200
         assert r_m.json()["dispatcher_model"] == m
 
-    # Verify session 2 remained on default hybrid_ai
+    # Verify session 2 remained on unselected default ("")
     r_st2 = client.get(f"/api/sim/status?sessionId={s2}")
     assert r_st2.status_code == 200
-    assert r_st2.json()["dispatcher_model"] == "hybrid_ai"
+    assert r_st2.json()["dispatcher_model"] == ""
+
+    # Step session 1 on Monday nominal to populate active trains for disruption/override tests
+    client.post(f"/api/sim/day?sessionId={s1}", json={"day": "mon", "pure_timetable": True})
+    r_init_step = client.post(f"/api/sim/control?sessionId={s1}", json={"action": "step"})
+    assert r_init_step.status_code == 200
+    started_frame = r_init_step.json()["frame"]
+    assert started_frame["kpis"]["active_trains_count"] > 0
 
     # Find an unoccupied mainline edge and apply a short 2-second TSR & closure
     net = client.get("/api/network").json()
-    occupied_edges = {t["edge_id"] for t in frame1["trains"]}
+    occupied_edges = {t["edge_id"] for t in started_frame["trains"]}
     free_lane = next(
         l for l in net["lanes"]
         if l["role"] in ("mainline", "fast") and l["edge_id"] not in occupied_edges
@@ -213,7 +237,7 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     assert tsr_id not in active_ids_s1
 
     # Manual train intervention (hold + release_hold)
-    active_tid = frame1["trains"][0]["train_number"]
+    active_tid = started_frame["trains"][0]["train_number"]
     r_hold = client.post(
         f"/api/override/train?sessionId={s1}",
         json={"train_id": active_tid, "action": "hold", "duration_sec": 60.0},
@@ -225,9 +249,12 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     )
     assert r_rel.status_code == 200
 
-    # Clean up temporary sessions
+    # Clean up temporary sessions (both DELETE and POST /close beacon endpoint)
     assert client.delete(f"/api/sim/sessions/{s1}").status_code == 200
-    assert client.delete(f"/api/sim/sessions/{s2}").status_code == 200
+    r_close = client.post(f"/api/sim/sessions/{s2}/close")
+    assert r_close.status_code == 200
+    assert r_close.json()["closed"] is True
+    assert client.post(f"/api/sim/sessions/{s2}/close").json()["closed"] is False
 
 
 def test_websocket_telemetry(client: TestClient):
@@ -235,7 +262,7 @@ def test_websocket_telemetry(client: TestClient):
         frame = ws.receive_json()
         assert "kpis" in frame
         assert "trains" in frame
-        assert frame["calendar_day"] == "mon"
+        assert frame["calendar_day"] == ""
         ws.send_text("ping")
         assert ws.receive_text() == "pong"
     client.delete("/api/sim/sessions/ws_test")

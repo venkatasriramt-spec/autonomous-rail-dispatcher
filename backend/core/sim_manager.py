@@ -93,8 +93,8 @@ class SimulationManager:
         self.pure_timetable: bool = DEFAULT_PURE_TIMETABLE
         self.start_time_sec: float = DEFAULT_START_SEC
         self.end_time_sec: float = DEFAULT_END_SEC
-        self.window_end_sec: float = 86400.0 + DEFAULT_END_SEC
-        self.day_span: int = 1
+        self.window_end_sec: float = DEFAULT_END_SEC
+        self.day_span: int = 0
         self.speed_multiplier: float = 5.0
         self.state: SimulationState = SimulationState.STOPPED
         self.auto_paused: bool = False
@@ -107,6 +107,16 @@ class SimulationManager:
         self._last_dispatch_sec: float = -1e9
         self._day_completed: bool = False
         self._daily_summary: Optional[Dict[str, Any]] = None
+        self._window_started: bool = False
+        self._warmup_completed_ids: Set[str] = set()
+        self._warmup_signal_stops: int = 0
+        self._warmup_wait_sec: float = 0.0
+        self._warmup_reroutes: int = 0
+        self._warmup_holds: int = 0
+        self._warmup_speed_advisories: int = 0
+        self._warmup_overtakes: int = 0
+        self._warmup_collisions: int = 0
+        self._warmup_deadlocks: int = 0
 
         # Track original edge physics before disruptions so overlapping disruptions restore cleanly
         self._orig_edge_state: Dict[str, Tuple[bool, float]] = {}
@@ -139,25 +149,28 @@ class SimulationManager:
     def ensure_initialized(self) -> None:
         with self._lock:
             if self.sim is None:
+                if not self.day:
+                    raise ValueError("Please choose Start Day and End Day before starting the simulation.")
                 self._init_simulation_locked(
                     day=self.day,
                     start_time_sec=self.start_time_sec,
-                    model=self.bridge.active_model_name,
+                    model=self.bridge.active_model_name or None,
                 )
 
     def _init_simulation_locked(
         self,
         day: str,
         start_time_sec: float,
-        model: str,
+        model: Optional[str],
         pure_timetable: Optional[bool] = None,
         end_day: Optional[str] = None,
         end_time_sec: Optional[float] = None,
     ) -> None:
-        norm_day = day.strip().lower()[:3]
+        norm_day = (day or "").strip().lower()[:3]
         if norm_day not in VALID_DAYS:
             raise ValueError(f"Invalid start day '{day}'. Expected one of {', '.join(VALID_DAYS)}")
-        norm_end_day = (end_day or self.end_day).strip().lower()[:3]
+        raw_end = end_day or self.end_day or norm_day
+        norm_end_day = raw_end.strip().lower()[:3]
         if norm_end_day not in VALID_DAYS:
             raise ValueError(f"Invalid end day '{norm_end_day}'. Expected one of {', '.join(VALID_DAYS)}")
 
@@ -167,7 +180,8 @@ class SimulationManager:
             self.pure_timetable = bool(pure_timetable)
         self.start_time_sec = max(0.0, min(86399.0, float(start_time_sec)))
         self.end_time_sec = max(0.0, min(86399.0, float(end_time_sec if end_time_sec is not None else self.end_time_sec)))
-        self.bridge.switch_model(model)
+        if model and str(model).strip():
+            self.bridge.switch_model(str(model))
 
         bank = network_repo.get_bank()
         spec, win_start, win_end, day_span = bank.build_multi_day_window(
@@ -266,7 +280,7 @@ class SimulationManager:
             from backend.core.dispatcher_bridge import get_policy_instance
             if self.pure_timetable:
                 warmup_policy = get_policy_instance("static")
-            elif self.bridge.active_model_name in ("hybrid_ai", "ai_entity_ppo"):
+            elif self.bridge.active_model_name in ("hybrid_ai", "ai_entity_ppo", ""):
                 warmup_policy = get_policy_instance("smart_lookahead")
             else:
                 warmup_policy = None
@@ -281,16 +295,25 @@ class SimulationManager:
                     self._last_dispatch_sec = sim.time_sec
                 sim.step(dt_step)
 
-        # Attach live telemetry instrumentation AFTER warm-up so action stream stays fresh
+        # Snapshot pre-window warm-up counters so window KPIs start at zero
+        self._warmup_completed_ids = {
+            tr.train_id for tr in sim.trains.values() if tr.status == "completed"
+        }
+        self._warmup_signal_stops = int(sim.metrics.signal_stops)
+        self._warmup_wait_sec = float(sim.metrics.total_wait_sec)
+        self._warmup_reroutes = int(sim.metrics.reroutes_applied)
+        self._warmup_holds = int(sim.metrics.holds_applied)
+        self._warmup_speed_advisories = int(sim.metrics.speed_advisories_applied)
+        self._warmup_overtakes = int(sim.metrics.overtakes_facilitated)
+        self._warmup_collisions = int(sim.collisions)
+        self._warmup_deadlocks = int(sim.deadlocks)
+        self._window_started = False
+
+        # Attach live telemetry instrumentation AFTER warm-up so action stream stays clean
         self.bridge.instrument_simulator(sim, self._record_action)
-        self.state = SimulationState.PAUSED
+        self.state = SimulationState.STOPPED
         self.auto_paused = False
         self._was_running_before_autopause = False
-        self._record_action(
-            "SYSTEM",
-            "INIT",
-            f"Initialized window {self.day.upper()} {_format_sim_time(self.start_time_sec)} -> {self.end_day.upper()} {_format_sim_time(self.end_time_sec)} ({self.bridge.active_model_name})",
-        )
 
     def _process_scheduled_breakdowns_locked(self) -> None:
         if self.sim is None:
@@ -425,9 +448,12 @@ class SimulationManager:
 
     def play(self) -> None:
         with self._lock:
+            if not self.bridge.active_model_name or self.bridge.policy is None:
+                raise ValueError("Please select a Dispatcher Policy before starting the simulation.")
             self.ensure_initialized()
             if self._day_completed:
                 return
+            self._window_started = True
             self.auto_paused = False
             self._was_running_before_autopause = False
             if self.state == SimulationState.RUNNING and self._worker_thread and self._worker_thread.is_alive():
@@ -441,8 +467,10 @@ class SimulationManager:
             self.auto_paused = False
             self._was_running_before_autopause = False
             self._stop_worker_locked()
-            if self.sim is not None:
+            if self.sim is not None and self._window_started:
                 self.state = SimulationState.PAUSED
+            else:
+                self.state = SimulationState.STOPPED
         self._emit_telemetry()
 
     def auto_pause_simulation(self) -> None:
@@ -472,7 +500,10 @@ class SimulationManager:
 
     def step_once(self) -> TelemetryFrame:
         with self._lock:
+            if not self.bridge.active_model_name or self.bridge.policy is None:
+                raise ValueError("Please select a Dispatcher Policy before starting the simulation.")
             self.ensure_initialized()
+            self._window_started = True
             self._step_sim_locked()
             frame = self._build_telemetry_frame_locked()
         self._broadcast_frame(frame)
@@ -488,26 +519,40 @@ class SimulationManager:
         end_time_sec: Optional[float] = None,
     ) -> TelemetryFrame:
         with self._lock:
-            self._stop_worker_locked()
-            self._init_simulation_locked(
-                day=day or self.day,
-                start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
-                model=model or self.bridge.active_model_name,
-                pure_timetable=pure_timetable,
-                end_day=end_day,
-                end_time_sec=end_time_sec,
-            )
-            frame = self._build_telemetry_frame_locked()
+            target_day = day or self.day
+            if not target_day and self.sim is None:
+                if pure_timetable is not None:
+                    self.pure_timetable = bool(pure_timetable)
+                if start_time_sec is not None:
+                    self.start_time_sec = max(0.0, min(86399.0, float(start_time_sec)))
+                if end_time_sec is not None:
+                    self.end_time_sec = max(0.0, min(86399.0, float(end_time_sec)))
+                frame = self._build_idle_telemetry_frame_locked()
+            else:
+                self._stop_worker_locked()
+                self._init_simulation_locked(
+                    day=target_day,
+                    start_time_sec=start_time_sec if start_time_sec is not None else self.start_time_sec,
+                    model=model or self.bridge.active_model_name or None,
+                    pure_timetable=pure_timetable,
+                    end_day=end_day,
+                    end_time_sec=end_time_sec,
+                )
+                frame = self._build_telemetry_frame_locked()
         self._broadcast_frame(frame)
         return frame
 
     def switch_model(self, model_name: str) -> str:
         with self._lock:
             canonical = self.bridge.switch_model(model_name)
-            self._record_action("DISPATCHER", "MODEL_SWITCH", f"Switched active dispatcher to {canonical}")
-            frame = self._build_telemetry_frame_locked() if self.sim is not None else None
-        if frame is not None:
-            self._broadcast_frame(frame)
+            if self._window_started:
+                self._record_action("DISPATCHER", "MODEL_SWITCH", f"Switched active dispatcher to {canonical}")
+            frame = (
+                self._build_telemetry_frame_locked()
+                if self.sim is not None
+                else self._build_idle_telemetry_frame_locked()
+            )
+        self._broadcast_frame(frame)
         return canonical
 
     def _step_sim_locked(self) -> None:
@@ -796,9 +841,64 @@ class SimulationManager:
 
     def get_active_disruptions(self) -> List[ActiveDisruption]:
         with self._lock:
-            self.ensure_initialized()
-            now = self.sim.time_sec if self.sim is not None else self.start_time_sec
+            if self.sim is None:
+                return []
+            now = self.sim.time_sec
             return [self._to_active_disruption(r, now) for r in self._disruptions.values()]
+
+    def _build_idle_telemetry_frame_locked(self) -> TelemetryFrame:
+        now = float(self.start_time_sec)
+        kpis = FleetKPIs(
+            sim_time_sec=round(now, 1),
+            time_formatted=_format_sim_time(now),
+            current_day_name=self.day,
+            sim_day_offset=0,
+            window_progress_pct=0.0,
+            active_trains_count=0,
+            running_count=0,
+            dwelling_count=0,
+            held_count=0,
+            broken_down_count=0,
+            completed_trains_count=0,
+            total_trains_count=0,
+            mean_delay_sec=0.0,
+            max_delay_sec=0.0,
+            punctuality_pct=0.0,
+            signal_stops=0,
+            total_wait_sec=0.0,
+            total_actions_taken=0,
+            reroutes_applied=0,
+            holds_applied=0,
+            speed_advisories_applied=0,
+            overtakes_facilitated=0,
+            collisions=0,
+            deadlocks=0,
+            active_disruptions_count=0,
+            day_completed=False,
+            daily_summary=None,
+            auto_paused=False,
+        )
+        return TelemetryFrame(
+            kpis=kpis,
+            trains=[],
+            platforms=[],
+            active_disruptions=[],
+            recent_actions=list(self._recent_actions)[:30],
+            sim_status=SimulationState.STOPPED,
+            dispatcher_model=self.bridge.active_model_name,
+            calendar_day=self.day,
+            start_day=self.day,
+            end_day=self.end_day,
+            end_time_sec=self.end_time_sec,
+            window_end_sec=self.window_end_sec,
+            current_day_name=self.day,
+            pure_timetable=self.pure_timetable,
+            speed_multiplier=self.speed_multiplier,
+            start_time_sec=self.start_time_sec,
+            day_completed=False,
+            daily_summary=None,
+            auto_paused=False,
+        )
 
     def _build_telemetry_frame_locked(self) -> TelemetryFrame:
         assert self.sim is not None
@@ -817,8 +917,9 @@ class SimulationManager:
 
         for tr in sim.trains.values():
             if tr.status == "completed":
-                completed_cnt += 1
-                live_delays.append(max(0.0, tr.delay_sec))
+                if tr.train_id not in self._warmup_completed_ids:
+                    completed_cnt += 1
+                    live_delays.append(max(0.0, tr.delay_sec))
                 continue
             if tr.status in ("waiting_inbound", "scheduled"):
                 continue
@@ -940,13 +1041,17 @@ class SimulationManager:
         mean_delay = (sum(live_delays) / len(live_delays)) if live_delays else 0.0
         max_delay = max(live_delays) if live_delays else 0.0
         on_time = sum(1 for d in live_delays if d <= 180.0)
-        punctuality = (100.0 * on_time / len(live_delays)) if live_delays else 100.0
+        punctuality = (100.0 * on_time / len(live_delays)) if live_delays else 0.0
 
-        total_actions = (
-            sim.metrics.reroutes_applied
-            + sim.metrics.holds_applied
-            + sim.metrics.speed_advisories_applied
-        )
+        reroutes_cnt = max(0, sim.metrics.reroutes_applied - self._warmup_reroutes)
+        holds_cnt = max(0, sim.metrics.holds_applied - self._warmup_holds)
+        speed_adv_cnt = max(0, sim.metrics.speed_advisories_applied - self._warmup_speed_advisories)
+        overtakes_cnt = max(0, sim.metrics.overtakes_facilitated - self._warmup_overtakes)
+        signal_stops_cnt = max(0, sim.metrics.signal_stops - self._warmup_signal_stops)
+        wait_sec = max(0.0, sim.metrics.total_wait_sec - self._warmup_wait_sec)
+        collisions_cnt = max(0, sim.collisions - self._warmup_collisions)
+        deadlocks_cnt = max(0, sim.deadlocks - self._warmup_deadlocks)
+        total_actions = reroutes_cnt + holds_cnt + speed_adv_cnt
         disruptions_list = [self._to_active_disruption(r, now) for r in self._disruptions.values()]
 
         day_off = int(now // 86400)
@@ -956,36 +1061,68 @@ class SimulationManager:
             * max(0.0, min(1.0, (now - self.start_time_sec) / max(1.0, self.window_end_sec - self.start_time_sec)))
         )
 
-        kpis = FleetKPIs(
-            sim_time_sec=round(now, 1),
-            time_formatted=_format_sim_time(now),
-            current_day_name=cur_day_name,
-            sim_day_offset=day_off,
-            window_progress_pct=round(win_prog, 1),
-            active_trains_count=len(trains_out),
-            running_count=running_cnt,
-            dwelling_count=dwelling_cnt,
-            held_count=held_cnt,
-            broken_down_count=bd_cnt,
-            completed_trains_count=completed_cnt,
-            total_trains_count=len(sim.trains),
-            mean_delay_sec=round(mean_delay, 1),
-            max_delay_sec=round(max_delay, 1),
-            punctuality_pct=round(punctuality, 2),
-            signal_stops=sim.metrics.signal_stops,
-            total_wait_sec=round(sim.metrics.total_wait_sec, 1),
-            total_actions_taken=total_actions,
-            reroutes_applied=sim.metrics.reroutes_applied,
-            holds_applied=sim.metrics.holds_applied,
-            speed_advisories_applied=sim.metrics.speed_advisories_applied,
-            overtakes_facilitated=sim.metrics.overtakes_facilitated,
-            collisions=sim.collisions,
-            deadlocks=sim.deadlocks,
-            active_disruptions_count=len(disruptions_list),
-            day_completed=self._day_completed,
-            daily_summary=self._daily_summary,
-            auto_paused=self.auto_paused,
-        )
+        if not self._window_started:
+            kpis = FleetKPIs(
+                sim_time_sec=round(now, 1),
+                time_formatted=_format_sim_time(now),
+                current_day_name=cur_day_name,
+                sim_day_offset=day_off,
+                window_progress_pct=round(win_prog, 1),
+                active_trains_count=0,
+                running_count=0,
+                dwelling_count=0,
+                held_count=0,
+                broken_down_count=0,
+                completed_trains_count=0,
+                total_trains_count=len(sim.trains),
+                mean_delay_sec=0.0,
+                max_delay_sec=0.0,
+                punctuality_pct=0.0,
+                signal_stops=0,
+                total_wait_sec=0.0,
+                total_actions_taken=0,
+                reroutes_applied=0,
+                holds_applied=0,
+                speed_advisories_applied=0,
+                overtakes_facilitated=0,
+                collisions=0,
+                deadlocks=0,
+                active_disruptions_count=len(disruptions_list),
+                day_completed=self._day_completed,
+                daily_summary=self._daily_summary,
+                auto_paused=self.auto_paused,
+            )
+        else:
+            kpis = FleetKPIs(
+                sim_time_sec=round(now, 1),
+                time_formatted=_format_sim_time(now),
+                current_day_name=cur_day_name,
+                sim_day_offset=day_off,
+                window_progress_pct=round(win_prog, 1),
+                active_trains_count=len(trains_out),
+                running_count=running_cnt,
+                dwelling_count=dwelling_cnt,
+                held_count=held_cnt,
+                broken_down_count=bd_cnt,
+                completed_trains_count=completed_cnt,
+                total_trains_count=len(sim.trains),
+                mean_delay_sec=round(mean_delay, 1),
+                max_delay_sec=round(max_delay, 1),
+                punctuality_pct=round(punctuality, 2),
+                signal_stops=signal_stops_cnt,
+                total_wait_sec=round(wait_sec, 1),
+                total_actions_taken=total_actions,
+                reroutes_applied=reroutes_cnt,
+                holds_applied=holds_cnt,
+                speed_advisories_applied=speed_adv_cnt,
+                overtakes_facilitated=overtakes_cnt,
+                collisions=collisions_cnt,
+                deadlocks=deadlocks_cnt,
+                active_disruptions_count=len(disruptions_list),
+                day_completed=self._day_completed,
+                daily_summary=self._daily_summary,
+                auto_paused=self.auto_paused,
+            )
 
         return TelemetryFrame(
             kpis=kpis,
@@ -1011,7 +1148,8 @@ class SimulationManager:
 
     def get_telemetry_frame(self) -> TelemetryFrame:
         with self._lock:
-            self.ensure_initialized()
+            if self.sim is None:
+                return self._build_idle_telemetry_frame_locked()
             return self._build_telemetry_frame_locked()
 
     def _broadcast_frame(self, frame: TelemetryFrame) -> None:

@@ -56,7 +56,7 @@ async def lifespan(app: FastAPI):
         sess = session_manager.get_or_create("default")
         sess.sim_manager.configure(
             day=env_day or DEFAULT_DAY,
-            model=env_model or DEFAULT_MODEL,
+            model=env_model or None,
             speed=float(env_speed) if env_speed else None,
         )
 
