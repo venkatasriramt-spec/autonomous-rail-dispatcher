@@ -115,13 +115,20 @@ class SimulationManager:
         self._warmup_holds: int = 0
         self._warmup_speed_advisories: int = 0
         self._warmup_overtakes: int = 0
+        self._warmup_cancellations: int = 0
+        self._warmup_skip_stops: int = 0
+        self._warmup_short_turns: int = 0
+        self._warmup_rake_substitutions: int = 0
         self._warmup_collisions: int = 0
         self._warmup_deadlocks: int = 0
 
         # Track original edge physics before disruptions so overlapping disruptions restore cleanly
         self._orig_edge_state: Dict[str, Tuple[bool, float]] = {}
         self._disruptions: Dict[str, _DisruptionRecord] = {}
+        self._deferred_outage_logged: Dict[str, Optional[float]] = {}
+        self._deferred_outage_records: Dict[str, str] = {}
         self._recent_actions: Deque[DispatcherActionEvent] = deque(maxlen=80)
+        self._action_history: List[DispatcherActionEvent] = []
 
         self._worker_thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
@@ -145,6 +152,7 @@ class SimulationManager:
             dispatcher_model=self.bridge.active_model_name,
         )
         self._recent_actions.appendleft(evt)
+        self._action_history.append(evt)
 
     def ensure_initialized(self) -> None:
         with self._lock:
@@ -221,7 +229,10 @@ class SimulationManager:
         self._triggered_breakdowns.clear()
         self._orig_edge_state.clear()
         self._disruptions.clear()
+        self._deferred_outage_logged.clear()
+        self._deferred_outage_records.clear()
         self._recent_actions.clear()
+        self._action_history.clear()
         self._day_completed = False
         self._daily_summary = None
         self._last_dispatch_sec = -1e9
@@ -305,6 +316,10 @@ class SimulationManager:
         self._warmup_holds = int(sim.metrics.holds_applied)
         self._warmup_speed_advisories = int(sim.metrics.speed_advisories_applied)
         self._warmup_overtakes = int(sim.metrics.overtakes_facilitated)
+        self._warmup_cancellations = int(sim.metrics.cancellations_applied)
+        self._warmup_skip_stops = int(sim.metrics.skip_stops_applied)
+        self._warmup_short_turns = int(sim.metrics.short_turns_applied)
+        self._warmup_rake_substitutions = int(sim.metrics.rake_substitutions)
         self._warmup_collisions = int(sim.collisions)
         self._warmup_deadlocks = int(sim.deadlocks)
         self._window_started = False
@@ -411,6 +426,16 @@ class SimulationManager:
                 tr.hold_until_sec = min(tr.hold_until_sec, self.sim.time_sec)
 
         self._record_action(rec.target_id, f"DISRUPTION_{reason.upper()}", f"{rec.label} ({reason})")
+        if rec.kind in ("track_closure", "platform_closure") and self.sim is not None:
+            for tid, did in list(self._deferred_outage_records.items()):
+                if did == disruption_id:
+                    self._deferred_outage_records.pop(tid, None)
+                    self._deferred_outage_logged.pop(tid, None)
+                    tr = self.sim.trains.get(tid)
+                    if tr is not None and tr.status in ("scheduled", "stabled", "turnaround", "held"):
+                        if reason == "cleared":
+                            tr.hold_until_sec = min(tr.hold_until_sec, max(tr.scheduled_departure_sec, self.sim.time_sec))
+                            self._record_action(tid, "RESCHEDULED", f"Outage cleared early — departure restored for {tid}")
         return True
 
     def configure(
@@ -555,6 +580,184 @@ class SimulationManager:
         self._broadcast_frame(frame)
         return canonical
 
+    def _handle_outage_contingencies_locked(self) -> None:
+        """
+        Applies realistic railway outage contingencies when a train encounters
+        closed track/station platforms that normal alt-platform or detour cannot avoid:
+          - Origin blocked: Hold/reschedule if timed; cancel (+ spare rake check) if indefinite.
+          - Intermediate stop closed: Skip-stop & bypass on thru track; else hold (timed) / short-turn or cancel (indefinite).
+          - Terminal closed: Hold (timed/unspawned) or short-turn at closest open hub ahead (mid-journey indefinite) or cancel.
+        """
+        if self.sim is None or self.route_gen is None:
+            return
+        sim = self.sim
+        graph = sim.graph
+        route_gen = self.route_gen
+
+        closed_edge_to_rec: Dict[str, _DisruptionRecord] = {}
+        for rec in self._disruptions.values():
+            if rec.kind in ("track_closure", "platform_closure"):
+                for eid in rec.affected_edge_ids:
+                    ed = graph.edges.get(eid)
+                    if ed is not None and not ed.get("active", True):
+                        closed_edge_to_rec[eid] = rec
+        if not closed_edge_to_rec:
+            return
+
+        use_bypass_reroutes = self.bridge.active_model_name != "static"
+
+        for tr in list(sim.trains.values()):
+            if tr.status in ("completed", "cancelled", "waiting_inbound", "broken_down"):
+                continue
+            rem_edges = tr.route_edges[tr.edge_idx :]
+            first_closed_rel = None
+            last_closed_rel = None
+            for rel_i, eid in enumerate(rem_edges):
+                if eid in closed_edge_to_rec or not graph.is_edge_compatible(eid, tr.consist):
+                    if first_closed_rel is None:
+                        first_closed_rel = rel_i
+                    last_closed_rel = rel_i
+            if first_closed_rel is None:
+                continue
+
+            opts = route_gen.get_candidates(tr)
+            if use_bypass_reroutes:
+                recovered = False
+                for ch in (ROUTE_DETOUR, ROUTE_ALT_PLATFORM):
+                    if opts[ch].valid and sim.apply_candidate_option(tr.train_id, opts[ch]):
+                        route_gen.invalidate(tr.train_id)
+                        recovered = True
+                        break
+                if recovered:
+                    continue
+
+            first_closed_abs = tr.edge_idx + first_closed_rel
+            first_eid = tr.route_edges[first_closed_abs]
+            last_eid = tr.route_edges[tr.edge_idx + (last_closed_rel or first_closed_rel)]
+            rec = closed_edge_to_rec.get(first_eid) or closed_edge_to_rec.get(last_eid)
+            expires = rec.expires_at_sec if rec else None
+            rec_id = rec.id if rec else ""
+            is_unspawned = (
+                tr.status in ("scheduled", "stabled", "turnaround")
+                and tr.actual_departure_sec is None
+                and tr.edge_idx == 0
+            )
+            now = sim.time_sec
+
+            # 1. Origin blocked right at start
+            if first_closed_abs == 0 and is_unspawned:
+                if expires is not None and expires <= self.window_end_sec and (expires - now) <= 7200.0:
+                    sim.hold_train(tr.train_id, expires)
+                    if self._deferred_outage_logged.get(tr.train_id) != expires:
+                        self._deferred_outage_logged[tr.train_id] = expires
+                        if rec_id:
+                            self._deferred_outage_records[tr.train_id] = rec_id
+                        self._record_action(
+                            tr.train_id,
+                            "RESCHEDULED",
+                            f"Origin {tr.origin_station} closed until {_format_sim_time(expires)} — departure rescheduled",
+                        )
+                else:
+                    events = sim.cancel_train(
+                        tr.train_id,
+                        reason=f"Origin {tr.origin_station} unavailable indefinitely ({first_eid})",
+                    )
+                    route_gen.invalidate(tr.train_id)
+                    for act_t, ev_tid, det in events:
+                        self._record_action(ev_tid, act_t, det)
+                continue
+
+            # 2. Check closed intermediate stop stations (excluding final destination)
+            closed_mid_stops: Set[str] = set()
+            for s_idx, st_id in tr.stop_edge_stations.items():
+                if s_idx > tr.edge_idx and s_idx not in tr.completed_stops and st_id != tr.dest_station:
+                    seid = tr.route_edges[s_idx]
+                    if seid in closed_edge_to_rec or not graph.is_edge_compatible(seid, tr.consist):
+                        closed_mid_stops.add(st_id)
+
+            if closed_mid_stops and use_bypass_reroutes:
+                bypass = route_gen.build_skip_stop_bypass(tr, closed_mid_stops)
+                if bypass and sim.skip_closed_stop_and_bypass(tr.train_id, closed_mid_stops, bypass):
+                    route_gen.invalidate(tr.train_id)
+                    self._record_action(
+                        tr.train_id,
+                        "SKIP_STOP",
+                        f"Skipped closed stop(s) {', '.join(sorted(closed_mid_stops))} via bypass/thru track",
+                    )
+                    continue
+
+            # 3. Terminal/destination closed OR impassable corridor ahead without bypass
+            dest_closed = (
+                tr.route_edges[-1] in closed_edge_to_rec
+                or not graph.is_edge_compatible(tr.route_edges[-1], tr.consist)
+            )
+            if is_unspawned:
+                if expires is not None and expires <= self.window_end_sec and (expires - now) <= 7200.0:
+                    sim.hold_train(tr.train_id, expires)
+                    if self._deferred_outage_logged.get(tr.train_id) != expires:
+                        self._deferred_outage_logged[tr.train_id] = expires
+                        if rec_id:
+                            self._deferred_outage_records[tr.train_id] = rec_id
+                        self._record_action(
+                            tr.train_id,
+                            "RESCHEDULED",
+                            f"Downstream outage until {_format_sim_time(expires)} — departure deferred",
+                        )
+                else:
+                    events = sim.cancel_train(
+                        tr.train_id,
+                        reason=f"Route/destination {tr.dest_station} blocked indefinitely",
+                    )
+                    route_gen.invalidate(tr.train_id)
+                    for act_t, ev_tid, det in events:
+                        self._record_action(ev_tid, act_t, det)
+                continue
+
+            # Active mid-journey train facing closed destination or un-bypassable mid-line closure:
+            if expires is not None and (expires - now) <= 2700.0 and expires <= self.window_end_sec:
+                # Short timed outage: hold cleanly until closure expires
+                if tr.hold_until_sec < expires - 1.0:
+                    sim.hold_train(tr.train_id, expires)
+                if self._deferred_outage_logged.get(tr.train_id) != expires:
+                    self._deferred_outage_logged[tr.train_id] = expires
+                    if rec_id:
+                        self._deferred_outage_records[tr.train_id] = rec_id
+                    self._record_action(
+                        tr.train_id,
+                        "RESCHEDULED",
+                        f"Held mid-route for timed outage recovery at {_format_sim_time(expires)}",
+                    )
+                continue
+
+            # Indefinite outage on mid-journey train: short-turn at closest open stop before closure
+            if use_bypass_reroutes:
+                candidate_stops: List[str] = []
+                for s_idx in sorted(tr.stop_edge_dwells.keys()):
+                    if s_idx <= tr.edge_idx or s_idx >= first_closed_abs:
+                        continue
+                    st_id = tr.stop_edge_stations.get(s_idx) or graph.edges[tr.route_edges[s_idx]].get("station_id")
+                    if st_id and st_id not in closed_mid_stops and st_id != tr.dest_station:
+                        candidate_stops.append(str(st_id))
+                candidate_stops.reverse()  # Closest to terminal / closure first!
+                st_res = route_gen.build_short_turn_route(tr, candidate_stops) if candidate_stops else None
+                if st_res is not None:
+                    turn_st, st_edges = st_res
+                    ok, evs = sim.short_turn_train(tr.train_id, turn_st, st_edges)
+                    if ok:
+                        route_gen.invalidate(tr.train_id)
+                        for act_t, ev_tid, det in evs:
+                            self._record_action(ev_tid, act_t, det)
+                        continue
+
+            if dest_closed or expires is None:
+                events = sim.cancel_train(
+                    tr.train_id,
+                    reason=f"Blocked indefinitely ahead ({tr.dest_station}) with no open hub for short-turn",
+                )
+                route_gen.invalidate(tr.train_id)
+                for act_t, ev_tid, det in events:
+                    self._record_action(ev_tid, act_t, det)
+
     def _step_sim_locked(self) -> None:
         assert self.sim is not None and self.route_gen is not None
         if self._day_completed:
@@ -563,6 +766,7 @@ class SimulationManager:
         self._process_scheduled_breakdowns_locked()
 
         if (self.sim.time_sec - self._last_dispatch_sec) >= DISPATCH_INTERVAL_SEC - 1e-6:
+            self._handle_outage_contingencies_locked()
             self.bridge.step_dispatch(self.sim, self.route_gen)
             self._last_dispatch_sec = self.sim.time_sec
 
@@ -653,13 +857,15 @@ class SimulationManager:
             self._disruptions[did] = rec
             self._recompute_edge_states_locked(set(affected))
 
-            # Trigger an immediate dispatch pass so approaching trains react immediately if not static
+            dur_txt = f"{int(round(duration_sec))}s" if duration_sec else "indefinite"
+            self._record_action(edge_id, "TRACK_DISRUPTION", f"{label} for {dur_txt}")
+
+            # Immediately evaluate outage contingencies & dispatch around the new blockage
             if kind in ("track_closure", "platform_closure"):
+                self._handle_outage_contingencies_locked()
                 self.bridge.step_dispatch(self.sim, self.route_gen)
                 self._last_dispatch_sec = self.sim.time_sec
 
-            dur_txt = f"{int(round(duration_sec))}s" if duration_sec else "indefinite"
-            self._record_action(edge_id, "TRACK_DISRUPTION", f"{label} for {dur_txt}")
             out = self._to_active_disruption(rec, now)
             frame = self._build_telemetry_frame_locked()
 
@@ -911,6 +1117,7 @@ class SimulationManager:
         held_cnt = 0
         bd_cnt = 0
         completed_cnt = 0
+        cancelled_cnt = 0
         live_delays: List[float] = []
         occupied_platforms: List[PlatformTelemetry] = []
         seen_platform_ids: Set[str] = set()
@@ -920,6 +1127,10 @@ class SimulationManager:
                 if tr.train_id not in self._warmup_completed_ids:
                     completed_cnt += 1
                     live_delays.append(max(0.0, tr.delay_sec))
+                continue
+            if tr.status == "cancelled":
+                if tr.train_id not in self._warmup_completed_ids:
+                    cancelled_cnt += 1
                 continue
             if tr.status in ("waiting_inbound", "scheduled"):
                 continue
@@ -1047,11 +1258,16 @@ class SimulationManager:
         holds_cnt = max(0, sim.metrics.holds_applied - self._warmup_holds)
         speed_adv_cnt = max(0, sim.metrics.speed_advisories_applied - self._warmup_speed_advisories)
         overtakes_cnt = max(0, sim.metrics.overtakes_facilitated - self._warmup_overtakes)
+        skip_stops_cnt = max(0, sim.metrics.skip_stops_applied - self._warmup_skip_stops)
+        short_turns_cnt = max(0, sim.metrics.short_turns_applied - self._warmup_short_turns)
+        rake_subs_cnt = max(0, sim.metrics.rake_substitutions - self._warmup_rake_substitutions)
         signal_stops_cnt = max(0, sim.metrics.signal_stops - self._warmup_signal_stops)
         wait_sec = max(0.0, sim.metrics.total_wait_sec - self._warmup_wait_sec)
         collisions_cnt = max(0, sim.collisions - self._warmup_collisions)
         deadlocks_cnt = max(0, sim.deadlocks - self._warmup_deadlocks)
-        total_actions = reroutes_cnt + holds_cnt + speed_adv_cnt
+        total_actions = (
+            reroutes_cnt + holds_cnt + speed_adv_cnt + cancelled_cnt + skip_stops_cnt + short_turns_cnt
+        )
         disruptions_list = [self._to_active_disruption(r, now) for r in self._disruptions.values()]
 
         day_off = int(now // 86400)
@@ -1105,6 +1321,7 @@ class SimulationManager:
                 held_count=held_cnt,
                 broken_down_count=bd_cnt,
                 completed_trains_count=completed_cnt,
+                cancelled_trains_count=cancelled_cnt,
                 total_trains_count=len(sim.trains),
                 mean_delay_sec=round(mean_delay, 1),
                 max_delay_sec=round(max_delay, 1),
@@ -1116,6 +1333,9 @@ class SimulationManager:
                 holds_applied=holds_cnt,
                 speed_advisories_applied=speed_adv_cnt,
                 overtakes_facilitated=overtakes_cnt,
+                skip_stops_applied=skip_stops_cnt,
+                short_turns_applied=short_turns_cnt,
+                rake_substitutions=rake_subs_cnt,
                 collisions=collisions_cnt,
                 deadlocks=deadlocks_cnt,
                 active_disruptions_count=len(disruptions_list),
@@ -1129,7 +1349,7 @@ class SimulationManager:
             trains=trains_out,
             platforms=occupied_platforms,
             active_disruptions=disruptions_list,
-            recent_actions=list(self._recent_actions)[:30],
+            recent_actions=list(self._recent_actions)[:50],
             sim_status=self.state,
             dispatcher_model=self.bridge.active_model_name,
             calendar_day=self.day,
@@ -1151,6 +1371,31 @@ class SimulationManager:
             if self.sim is None:
                 return self._build_idle_telemetry_frame_locked()
             return self._build_telemetry_frame_locked()
+
+    def get_operations_report(self) -> Dict[str, Any]:
+        """Returns complete window summary, disruptions, and full chronological operations log."""
+        with self._lock:
+            frame = (
+                self._build_idle_telemetry_frame_locked()
+                if self.sim is None
+                else self._build_telemetry_frame_locked()
+            )
+            return {
+                "window": {
+                    "start_day": frame.start_day,
+                    "end_day": frame.end_day,
+                    "start_time": _format_sim_time(frame.start_time_sec),
+                    "end_time": _format_sim_time(frame.end_time_sec),
+                    "current_day": frame.current_day_name,
+                    "sim_time": frame.kpis.time_formatted,
+                    "sim_status": frame.sim_status.value,
+                    "day_completed": frame.day_completed,
+                    "dispatcher_model": frame.dispatcher_model,
+                },
+                "kpis": frame.kpis.model_dump(),
+                "active_disruptions": [d.model_dump() for d in frame.active_disruptions],
+                "operations_log": [ev.model_dump() for ev in self._action_history],
+            }
 
     def _broadcast_frame(self, frame: TelemetryFrame) -> None:
         payload = frame.model_dump()

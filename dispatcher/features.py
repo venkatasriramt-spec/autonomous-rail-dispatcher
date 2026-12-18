@@ -95,7 +95,7 @@ def select_controllable_trains(
     """
     cands: List[Tuple[int, int, str, TrainState]] = []
     for tr in sim.trains.values():
-        if tr.status in ("completed", "waiting_inbound"):
+        if tr.status in ("completed", "cancelled", "waiting_inbound"):
             continue
         if tr.status in ("scheduled", "stabled", "turnaround"):
             due_in = max(tr.scheduled_departure_sec, tr.hold_until_sec) - sim.time_sec
@@ -235,12 +235,12 @@ def extract_train_observation(
     my_y = float(graph.nodes.get(cur_edge.get("from_node", ""), {}).get("y", 0.0))
 
     pool = active_pool if active_pool is not None else [
-        o for o in sim.trains.values() if o.status not in ("completed", "waiting_inbound")
+        o for o in sim.trains.values() if o.status not in ("completed", "cancelled", "waiting_inbound")
     ]
     ctx = pool_ctx if pool_ctx is not None else build_pool_context(sim, pool)
     scored_nbs: List[Tuple[float, TrainState, bool, bool, bool, float, float, bool]] = []
     for nb in pool:
-        if nb.train_id == tr.train_id or nb.status in ("completed", "waiting_inbound"):
+        if nb.train_id == tr.train_id or nb.status in ("completed", "cancelled", "waiting_inbound"):
             continue
         nb_blocks, nb_block_pos, nb_tokens, nb_next_st, nb_x, nb_y = ctx[nb.train_id]
         shared_bids = up_block_set & nb_blocks

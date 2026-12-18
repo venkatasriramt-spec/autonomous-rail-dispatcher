@@ -97,6 +97,7 @@ class FleetKPIs(BaseModel):
     held_count: int = 0
     broken_down_count: int = 0
     completed_trains_count: int = 0
+    cancelled_trains_count: int = 0
     total_trains_count: int = 0
     mean_delay_sec: float = 0.0
     max_delay_sec: float = 0.0
@@ -108,6 +109,9 @@ class FleetKPIs(BaseModel):
     holds_applied: int = 0
     speed_advisories_applied: int = 0
     overtakes_facilitated: int = 0
+    skip_stops_applied: int = 0
+    short_turns_applied: int = 0
+    rake_substitutions: int = 0
     collisions: int = 0
     deadlocks: int = 0
     active_disruptions_count: int = 0

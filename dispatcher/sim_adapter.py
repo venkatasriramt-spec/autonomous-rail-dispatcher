@@ -39,6 +39,10 @@ class SimMetrics:
     holds_applied: int = 0
     speed_advisories_applied: int = 0
     overtakes_facilitated: int = 0
+    cancellations_applied: int = 0
+    skip_stops_applied: int = 0
+    short_turns_applied: int = 0
+    rake_substitutions: int = 0
 
 
 @dataclass
@@ -113,7 +117,7 @@ class DispatchableRailSimulator(RailSimulator):
         if hold_sec <= 0.0:
             return False
         tr = self.trains.get(train_id)
-        if tr is None or tr.status in ("completed", "waiting_inbound"):
+        if tr is None or tr.status in ("completed", "cancelled", "waiting_inbound"):
             return False
         # Prevent infinite hold re-extension or back-to-back hold spam on same train
         if self.time_sec < tr.hold_until_sec - 1.0:
@@ -162,6 +166,186 @@ class DispatchableRailSimulator(RailSimulator):
                 self.metrics.overtakes_facilitated += 1
         return ok
 
+    def _try_substitute_spare_rake(self, tr: TrainState) -> Optional[str]:
+        """
+        Attempts to swap a finished, compatibly-equipped stabled rake sitting at
+        `tr.origin_station` when `tr`'s inbound leg was cancelled or short-turned away.
+        """
+        if not tr.origin_station or not self.stabled_rakes_at_end:
+            return None
+        tr_volts = set(tr.consist.get("supported_voltages", ("15kV_AC",)))
+        tr_gauge = tr.consist.get("track_gauge_mm", 1435)
+        for rk_id, info in list(self.stabled_rakes_at_end.items()):
+            if info.get("station_id") != tr.origin_station:
+                continue
+            if self.time_sec < float(info.get("servicing_until_sec", 0.0)):
+                continue
+            if info.get("track_gauge_mm", 1435) != tr_gauge:
+                continue
+            if not tr_volts.issuperset(set(info.get("supported_voltages", tr_volts))):
+                continue
+            start_eid = str(info.get("edge_id", ""))
+            if not self.graph.is_edge_compatible(start_eid, tr.consist):
+                continue
+
+            rem_stops = [
+                str(tr.stop_edge_stations[idx])
+                for idx in sorted(tr.stop_edge_dwells.keys())
+                if idx > 0 and idx < len(tr.route_edges) - 1 and idx in tr.stop_edge_stations
+            ]
+            allow_yard = tr.service_class == "Freight" or tr.service_type in ("ecs_pullout", "ecs_return")
+            allow_pocket = tr.service_type in ("shunt_to_pocket", "shunt_to_platform")
+            plan = self.graph.find_route(
+                [tr.origin_station] + rem_stops + [tr.dest_station],
+                tr.consist,
+                allow_yard_endpoints=allow_yard,
+                prefer_thru=(tr.service_class in ("HighSpeed", "NightExpress")),
+                start_edge_override=[start_eid],
+                allow_pocket_endpoints=allow_pocket,
+            )
+            if plan is None or len(plan.edge_ids) < 2:
+                continue
+
+            self.stabled_rakes_at_end.pop(rk_id, None)
+            stabled_owner = f"rake_stabled:{rk_id}"
+            self.interlocking.release_all_for_train(stabled_owner)
+
+            bid = self.graph.block_of_edge.get(plan.edge_ids[0])
+            if bid:
+                self.interlocking.reserve_block(tr.train_id, bid)
+                tr.reserved_blocks = [bid]
+            cum, acc = self._compute_cum_lengths(plan.edge_ids)
+            dwells, deps, stns = self._remap_uncompleted_stops(tr, plan.edge_ids, 0)
+            tr.route_edges = list(plan.edge_ids)
+            tr.cum_edge_end_m = cum
+            tr.total_length_m = acc
+            tr.stop_edge_dwells = dwells
+            tr.stop_edge_sched_dep = deps
+            tr.stop_edge_stations = stns
+            tr.reversal_edge_indices = self._compute_reversal_indices(plan.edge_ids)
+            tr.assigned_rake = rk_id
+            tr.status = "stabled"
+            self.metrics.rake_substitutions += 1
+            return rk_id
+        return None
+
+    def cancel_train(self, train_id: str, reason: str = "") -> List[Tuple[str, str, str]]:
+        """
+        Cancels a train due to unrecoverable outage, releases its interlocking blocks,
+        and preserves physical rake conservation downstream via spare substitution or cascade.
+        Returns operational log tuples: [(action_type, affected_train_id, details), ...].
+        """
+        events: List[Tuple[str, str, str]] = []
+        tr = self.trains.get(train_id)
+        if tr is None or tr.status in ("completed", "cancelled"):
+            return events
+
+        self.interlocking.release_all_for_train(tr.train_id)
+        tr.reserved_blocks.clear()
+        tr.speed_mps = 0.0
+        tr.status = "cancelled"
+        tr.cancel_reason = reason or "Cancelled due to track/station outage"
+        self.metrics.cancellations_applied += 1
+        events.append(("CANCELLED", tr.train_id, tr.cancel_reason))
+
+        cur = tr
+        while cur.next_train_id and cur.next_train_id in self.trains:
+            nxt = self.trains[cur.next_train_id]
+            if nxt.status in ("completed", "cancelled"):
+                break
+            if nxt.status != "waiting_inbound":
+                break
+            spare_rk = self._try_substitute_spare_rake(nxt)
+            if spare_rk:
+                events.append((
+                    "RAKE_SUBSTITUTED",
+                    nxt.train_id,
+                    f"Substituted spare rake {spare_rk} at {nxt.origin_station} (inbound {cur.train_id} cancelled)",
+                ))
+                break
+            self.interlocking.release_all_for_train(nxt.train_id)
+            nxt.reserved_blocks.clear()
+            nxt.status = "cancelled"
+            nxt.cancel_reason = f"No physical rake available at {nxt.origin_station} (inbound {cur.train_id} cancelled)"
+            self.metrics.cancellations_applied += 1
+            events.append(("CANCELLED_NO_RAKE", nxt.train_id, nxt.cancel_reason))
+            cur = nxt
+        return events
+
+    def skip_closed_stop_and_bypass(self, train_id: str, skipped_stations: Set[str], new_edges: List[str]) -> bool:
+        """Skips closed intermediate stop(s) and routes cleanly around via bypass/thru tracks."""
+        tr = self.trains.get(train_id)
+        if tr is None or tr.status in ("completed", "cancelled") or not skipped_stations:
+            return False
+        if tr.edge_idx == 0 and tr.actual_departure_sec is None and tr.status in ("scheduled", "stabled", "turnaround") and not tr.reserved_blocks:
+            # Remove skipped stops manually and reassign unspawned full route
+            orig_d = dict(tr.stop_edge_dwells)
+            orig_s = dict(tr.stop_edge_sched_dep)
+            orig_st = dict(tr.stop_edge_stations)
+            for idx in list(tr.stop_edge_dwells.keys()):
+                if idx > 0 and tr.stop_edge_stations.get(idx) in skipped_stations:
+                    tr.stop_edge_dwells.pop(idx, None)
+                    tr.stop_edge_sched_dep.pop(idx, None)
+                    tr.stop_edge_stations.pop(idx, None)
+            ok = super().reassign_unspawned_route(train_id, new_edges)
+            if ok:
+                for st_id in sorted(skipped_stations):
+                    if st_id not in tr.skipped_stops:
+                        tr.skipped_stops.append(st_id)
+                self.metrics.skip_stops_applied += 1
+                self.metrics.reroutes_applied += 1
+            else:
+                tr.stop_edge_dwells = orig_d
+                tr.stop_edge_sched_dep = orig_s
+                tr.stop_edge_stations = orig_st
+            return ok
+
+        ok = self.reroute_train(train_id, new_edges, skip_stations=skipped_stations)
+        if ok:
+            self.metrics.skip_stops_applied += 1
+            self.metrics.reroutes_applied += 1
+        return ok
+
+    def short_turn_train(
+        self, train_id: str, short_turn_station: str, new_edges: List[str]
+    ) -> Tuple[bool, List[Tuple[str, str, str]]]:
+        """
+        Short-turns an active train to terminate at an open intermediate hub ahead
+        when its terminal is closed indefinitely, preserving downstream rake accounting.
+        """
+        tr = self.trains.get(train_id)
+        events: List[Tuple[str, str, str]] = []
+        if tr is None or tr.status in ("completed", "cancelled"):
+            return False, events
+        old_next = tr.next_train_id
+        old_dest = tr.dest_station
+        ok = self.reroute_train(train_id, new_edges, short_turn_station=short_turn_station)
+        if not ok:
+            return False, events
+        self.metrics.short_turns_applied += 1
+        self.metrics.reroutes_applied += 1
+        events.append((
+            "SHORT_TURNED",
+            tr.train_id,
+            f"Terminal {old_dest} closed indefinitely — short-turned to terminate at {short_turn_station}",
+        ))
+        if old_next and old_next in self.trains:
+            nxt = self.trains[old_next]
+            if nxt.status == "waiting_inbound":
+                spare_rk = self._try_substitute_spare_rake(nxt)
+                if spare_rk:
+                    events.append((
+                        "RAKE_SUBSTITUTED",
+                        nxt.train_id,
+                        f"Substituted spare rake {spare_rk} at {nxt.origin_station} (inbound {tr.train_id} short-turned at {short_turn_station})",
+                    ))
+                else:
+                    events.extend(self.cancel_train(
+                        nxt.train_id,
+                        f"No physical rake at {nxt.origin_station} (inbound {tr.train_id} short-turned at {short_turn_station})",
+                    ))
+        return True, events
+
     def step(self, dt: Optional[float] = None) -> None:
         step_dt = self.dt_sec if dt is None else float(dt)
         self.time_sec += step_dt
@@ -169,7 +353,7 @@ class DispatchableRailSimulator(RailSimulator):
         on_track_resting: List[TrainState] = []
         due_trains: List[TrainState] = []
         for tr in self.trains.values():
-            if tr.status in ("completed", "waiting_inbound"):
+            if tr.status in ("completed", "cancelled", "waiting_inbound"):
                 continue
             if tr.status in ("stabled", "turnaround"):
                 if self.time_sec >= max(tr.scheduled_departure_sec, tr.hold_until_sec):
@@ -355,8 +539,8 @@ class DispatchableRailSimulator(RailSimulator):
                 tr.delay_sec = max(0.0, self.time_sec - tr.scheduled_arrival_sec)
                 self._handoff_to_next_leg(tr)
 
-        # Exclude trains that completed and released all blocks during this tick (ghost overlap prevention)
-        active_for_col = [t for t in post_active if t.status != "completed"]
+        # Exclude trains that completed/cancelled and released all blocks during this tick
+        active_for_col = [t for t in post_active if t.status not in ("completed", "cancelled")]
         if len(active_for_col) > 1 or (active_for_col and self.stabled_rakes_at_end):
             self._detect_collisions(active_for_col)
 
@@ -986,3 +1170,94 @@ class CandidateRouteGenerator:
         opts = [keep_opt, alt_plat_opt, loop_opt, detour_opt]
         self._cache[cache_key] = (now_t, opts)
         return opts
+
+    def build_skip_stop_bypass(self, tr: TrainState, skip_stations: Set[str]) -> Optional[List[str]]:
+        """
+        Plans a continuous route from `tr`'s current edge to `tr.dest_station`
+        preferring `thru` bypass tracks and omitting stopped calls at `skip_stations`.
+        """
+        graph = self.sim.graph
+        cur_edge = tr.route_edges[tr.edge_idx]
+        if not graph.is_edge_compatible(cur_edge, tr.consist):
+            return None
+        cur_st = graph.edges[cur_edge].get("station_id") or tr.origin_station
+        dest_st = graph.edges[tr.route_edges[-1]].get("station_id") or tr.dest_station
+        if not cur_st or not dest_st or dest_st in skip_stations:
+            return None
+
+        rem_stops: List[str] = []
+        for s_idx in sorted(tr.stop_edge_dwells.keys()):
+            if s_idx > tr.edge_idx and s_idx not in tr.completed_stops:
+                st_id = tr.stop_edge_stations.get(s_idx) or graph.edges[tr.route_edges[s_idx]].get("station_id")
+                if st_id and str(st_id) not in skip_stations:
+                    rem_stops.append(str(st_id))
+
+        allow_yard = tr.service_class == "Freight" or tr.service_type in ("ecs_pullout", "ecs_return")
+        allow_pocket = tr.service_type in ("shunt_to_pocket", "shunt_to_platform")
+        plan = graph.find_route(
+            [str(cur_st)] + rem_stops + [str(dest_st)],
+            tr.consist,
+            allow_yard_endpoints=allow_yard,
+            prefer_thru=True,
+            start_edge_override=[cur_edge],
+            allow_pocket_endpoints=allow_pocket,
+        )
+        if plan is None or len(plan.edge_ids) < 2:
+            return None
+        if not all(graph.is_edge_compatible(e, tr.consist) for e in plan.edge_ids):
+            return None
+        if self.sim.chain_rakes and tr.next_train_id and plan.edge_ids[-1] != tr.route_edges[-1]:
+            if self.sim._plan_chained_chain(tr, tr.route_edges[-1], plan.edge_ids[-1]) is None:
+                return None
+        return list(plan.edge_ids)
+
+    def build_short_turn_route(
+        self, tr: TrainState, candidate_stations_nearest_dest: Sequence[str]
+    ) -> Optional[Tuple[str, List[str]]]:
+        """
+        Finds a clean short-turn route terminating at the closest open intermediate station
+        in `candidate_stations_nearest_dest` (which must already exclude the closed terminal).
+        """
+        graph = self.sim.graph
+        cur_edge = tr.route_edges[tr.edge_idx]
+        if not graph.is_edge_compatible(cur_edge, tr.consist):
+            return None
+        cur_st = graph.edges[cur_edge].get("station_id") or tr.origin_station
+        if not cur_st:
+            return None
+
+        rem_stops_all: List[str] = []
+        for s_idx in sorted(tr.stop_edge_dwells.keys()):
+            if s_idx > tr.edge_idx and s_idx not in tr.completed_stops:
+                st_id = tr.stop_edge_stations.get(s_idx) or graph.edges[tr.route_edges[s_idx]].get("station_id")
+                if st_id:
+                    rem_stops_all.append(str(st_id))
+
+        allow_yard = tr.service_class == "Freight" or tr.service_type in ("ecs_pullout", "ecs_return")
+        for turn_st in candidate_stations_nearest_dest:
+            open_targets = graph.station_candidate_edges(
+                str(turn_st),
+                tr.consist,
+                allow_platform=True,
+                allow_yard=allow_yard,
+            )
+            if not open_targets:
+                continue
+            mid_stops = []
+            for rs in rem_stops_all:
+                if rs == turn_st:
+                    break
+                mid_stops.append(rs)
+            if str(turn_st) == str(cur_st):
+                continue
+            plan = graph.find_route(
+                [str(cur_st)] + mid_stops + [str(turn_st)],
+                tr.consist,
+                allow_yard_endpoints=allow_yard,
+                prefer_thru=False,
+                start_edge_override=[cur_edge],
+                goal_edge_override=open_targets,
+            )
+            if plan is not None and len(plan.edge_ids) >= 2 and all(graph.is_edge_compatible(e, tr.consist) for e in plan.edge_ids):
+                return str(turn_st), list(plan.edge_ids)
+        return None

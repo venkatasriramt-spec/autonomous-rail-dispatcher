@@ -53,7 +53,7 @@ class FIFOBaseline(BaseDispatcherPolicy):
 
     def act(self, sim: DispatchableRailSimulator, route_gen: CandidateRouteGenerator) -> None:
         for tr in sim.trains.values():
-            if tr.status in ("completed", "waiting_inbound", "broken_down"):
+            if tr.status in ("completed", "cancelled", "waiting_inbound", "broken_down"):
                 continue
             opts = route_gen.get_candidates(tr)
             if not opts[ROUTE_KEEP].valid:
@@ -76,7 +76,7 @@ class PriorityGreedyBaseline(BaseDispatcherPolicy):
     def act(self, sim: DispatchableRailSimulator, route_gen: CandidateRouteGenerator) -> None:
         active = [
             tr for tr in sim.trains.values()
-            if tr.status not in ("completed", "waiting_inbound", "broken_down")
+            if tr.status not in ("completed", "cancelled", "waiting_inbound", "broken_down")
         ]
         # Build quick map of single-track tokens currently claimed by higher-priority trains
         token_prio: Dict[str, Tuple[int, str]] = {}
@@ -141,7 +141,7 @@ class SmartLookaheadBaseline(BaseDispatcherPolicy):
     def act(self, sim: DispatchableRailSimulator, route_gen: CandidateRouteGenerator) -> None:
         active = [
             tr for tr in sim.trains.values()
-            if tr.status not in ("completed", "waiting_inbound", "broken_down")
+            if tr.status not in ("completed", "cancelled", "waiting_inbound", "broken_down")
         ]
 
         # Index trains by upcoming blocks for overtake & conflict detection

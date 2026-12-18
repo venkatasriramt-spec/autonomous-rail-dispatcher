@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Crosshair,
+  Download,
   Maximize2,
   Pause,
   Play,
@@ -35,13 +36,13 @@ import TrainInspectorPanel from '../components/sim/TrainInspectorPanel';
 import './SimulationPage.css';
 
 const DAYS = [
-  { id: 'mon', label: 'Monday', benchmarkLabel: 'Mon (Nominal)' },
-  { id: 'tue', label: 'Tuesday', benchmarkLabel: 'Tue (Light)' },
-  { id: 'wed', label: 'Wednesday', benchmarkLabel: 'Wed (Medium)' },
-  { id: 'thu', label: 'Thursday', benchmarkLabel: 'Thu (Stress)' },
-  { id: 'fri', label: 'Friday', benchmarkLabel: 'Fri (Heavy)' },
-  { id: 'sat', label: 'Saturday', benchmarkLabel: 'Sat (Weekend)' },
-  { id: 'sun', label: 'Sunday', benchmarkLabel: 'Sun (EngWorks)' },
+  { id: 'mon', label: 'Monday' },
+  { id: 'tue', label: 'Tuesday' },
+  { id: 'wed', label: 'Wednesday' },
+  { id: 'thu', label: 'Thursday' },
+  { id: 'fri', label: 'Friday' },
+  { id: 'sat', label: 'Saturday' },
+  { id: 'sun', label: 'Sunday' },
 ];
 
 const MODELS = [
@@ -373,7 +374,6 @@ export default function SimulationPage() {
   const activeDay = telemetry?.start_day || telemetry?.calendar_day || '';
   const activeEndDay = telemetry?.end_day || '';
   const currentDayName = telemetry?.current_day_name || kpis.current_day_name || activeDay;
-  const pureTimetable = telemetry?.pure_timetable ?? true;
   const speedMult = speedDraft !== null ? speedDraft : telemetry?.speed_multiplier ?? 5;
   const windowPreview = useMemo(
     () => computeWindowPreview(startDayInput, startTimeInput, endDayInput, endTimeInput),
@@ -422,7 +422,7 @@ export default function SimulationPage() {
                 start_time_sec: hhmmToSec(startTimeInput),
                 end_day: endDayInput,
                 end_time_sec: hhmmToSec(endTimeInput),
-                pure_timetable: pureTimetable,
+                pure_timetable: true,
               }),
             },
             sessionId
@@ -449,7 +449,6 @@ export default function SimulationPage() {
       startTimeInput,
       endDayInput,
       endTimeInput,
-      pureTimetable,
     ]
   );
 
@@ -472,12 +471,10 @@ export default function SimulationPage() {
     sDay = startDayInput,
     sTime = startTimeInput,
     eDay = endDayInput,
-    eTime = endTimeInput,
-    overridePure = pureTimetable,
-    allowUnsetDays = false
+    eTime = endTimeInput
   ) => {
     setBannerError('');
-    if (!allowUnsetDays && (!sDay || !eDay)) {
+    if (!sDay || !eDay) {
       setBannerError('Please choose both Start Day and End Day first.');
       return;
     }
@@ -488,11 +485,11 @@ export default function SimulationPage() {
         {
           method: 'POST',
           body: JSON.stringify({
-            start_day: sDay || undefined,
+            start_day: sDay,
             start_time_sec: hhmmToSec(sTime),
-            end_day: eDay || undefined,
+            end_day: eDay,
             end_time_sec: hhmmToSec(eTime),
-            pure_timetable: overridePure,
+            pure_timetable: true,
           }),
         },
         sessionId
@@ -539,6 +536,16 @@ export default function SimulationPage() {
   const handleEndRunCleanup = async () => {
     setSummaryDismissed(true);
     await handleNewSession();
+  };
+
+  const handleExportLog = (fmt) => {
+    const url = `/api/sim/logs/export?format=${encodeURIComponent(fmt)}&sessionId=${encodeURIComponent(sessionId)}`;
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rail_dispatch_${fmt === 'csv' ? 'log.csv' : 'report.json'}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   const handleSelectTrack = async (lane) => {
@@ -865,7 +872,7 @@ export default function SimulationPage() {
                             </option>
                             {DAYS.map((d) => (
                               <option key={d.id} value={d.id}>
-                                {pureTimetable ? d.label : d.benchmarkLabel}
+                                {d.label}
                               </option>
                             ))}
                           </select>
@@ -921,32 +928,6 @@ export default function SimulationPage() {
                       </button>
                     </div>
 
-                    <label className="pure-timetable-toggle">
-                      <input
-                        type="checkbox"
-                        checked={pureTimetable}
-                        disabled={simBusy}
-                        onChange={(e) =>
-                          handleApplyWindow(
-                            startDayInput || activeDay,
-                            startTimeInput,
-                            endDayInput || activeEndDay,
-                            endTimeInput,
-                            e.target.checked,
-                            true
-                          )
-                        }
-                      />
-                      <div>
-                        <strong>Pure Timetable (No Auto-Disruptions)</strong>
-                        <span className="sub-cell">
-                          {pureTimetable
-                            ? 'Nominal schedule only — zero unprompted outages or delays'
-                            : 'Benchmark mode — day-specific auto-outages & breakdowns active'}
-                        </span>
-                      </div>
-                    </label>
-
                     <div className="control-block">
                       <div className="speed-head">
                         <label>Simulation Speed</label>
@@ -975,9 +956,10 @@ export default function SimulationPage() {
                     {/* Live KPIs */}
                     <div className="live-kpis-grid">
                       <div className="lkpi">
-                        <span>Active / Completed</span>
+                        <span>Active / Done / Cxl</span>
                         <strong className="mono">
-                          {kpis.active_trains_count ?? 0} / {kpis.completed_trains_count ?? 0}
+                          {kpis.active_trains_count ?? 0} / {kpis.completed_trains_count ?? 0} /{' '}
+                          {kpis.cancelled_trains_count ?? 0}
                         </strong>
                       </div>
                       <div className="lkpi">
@@ -1153,20 +1135,56 @@ export default function SimulationPage() {
 
             {sidebarTab === 'log' && (
               <div className="sb-section">
+                <div className="sb-section-head">
+                  <span>Operations &amp; AI Log</span>
+                  <div className="log-export-btns">
+                    <button
+                      type="button"
+                      className="mini-icon-btn"
+                      onClick={() => handleExportLog('csv')}
+                      title="Download Operations Log as CSV"
+                    >
+                      <Download size={12} /> CSV
+                    </button>
+                    <button
+                      type="button"
+                      className="mini-icon-btn"
+                      onClick={() => handleExportLog('json')}
+                      title="Download Full Window Report as JSON"
+                    >
+                      <Download size={12} /> JSON
+                    </button>
+                  </div>
+                </div>
                 <div className="list-stack">
                   {recentActions.length === 0 ? (
-                    <p className="empty-hint">Dispatcher decisions will appear here live.</p>
+                    <p className="empty-hint">Dispatcher &amp; outage decisions will appear here live.</p>
                   ) : (
-                    recentActions.map((ev, idx) => (
-                      <div key={`${ev.timestamp_sec}-${ev.vehicle_id}-${idx}`} className="list-item-card">
-                        <div className="item-top">
-                          <span className="badge badge-cyan">{ev.action_type}</span>
-                          <span className="mono sub-cell">{ev.time_formatted}</span>
+                    recentActions.map((ev, idx) => {
+                      const badgeCls =
+                        ev.action_type.includes('CANCEL') ||
+                        ev.action_type.includes('BREAKDOWN') ||
+                        ev.action_type === 'TRACK_DISRUPTION'
+                          ? 'badge-rose'
+                          : ev.action_type === 'SHORT_TURNED' ||
+                              ev.action_type === 'RESCHEDULED' ||
+                              ev.action_type === 'HOLD' ||
+                              ev.action_type === 'ALT_PLATFORM'
+                            ? 'badge-amber'
+                            : ev.action_type === 'SKIP_STOP' || ev.action_type === 'RAKE_SUBSTITUTED'
+                              ? 'badge-emerald'
+                              : 'badge-cyan';
+                      return (
+                        <div key={`${ev.timestamp_sec}-${ev.vehicle_id}-${idx}`} className="list-item-card">
+                          <div className="item-top">
+                            <span className={`badge ${badgeCls}`}>{ev.action_type}</span>
+                            <span className="mono sub-cell">{ev.time_formatted}</span>
+                          </div>
+                          <div className="item-title mono">{ev.vehicle_id}</div>
+                          <div className="sub-cell">{ev.details}</div>
                         </div>
-                        <div className="item-title mono">{ev.vehicle_id}</div>
-                        <div className="sub-cell">{ev.details}</div>
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -1484,9 +1502,10 @@ export default function SimulationPage() {
                 </strong>
               </div>
               <div>
-                <span>Completed Services</span>
+                <span>Completed / Cancelled</span>
                 <strong className="mono">
-                  {kpis.completed_trains_count} / {kpis.total_trains_count}
+                  {kpis.completed_trains_count} / {kpis.cancelled_trains_count ?? 0} (of{' '}
+                  {kpis.total_trains_count})
                 </strong>
               </div>
               <div>
@@ -1497,6 +1516,20 @@ export default function SimulationPage() {
               </div>
             </div>
             <div className="cycle-modal-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => handleExportLog('csv')}
+              >
+                <Download size={14} /> CSV Log
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => handleExportLog('json')}
+              >
+                <Download size={14} /> JSON Report
+              </button>
               <button
                 type="button"
                 className="btn btn-primary"

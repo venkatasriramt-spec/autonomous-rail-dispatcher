@@ -5,9 +5,13 @@ and Model B multi-user session endpoints.
 """
 
 import asyncio
+import csv
+import io
+import json
 from typing import Any, Dict
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
 from backend.config import DAY_METADATA, MODEL_METADATA, VALID_DAYS, VALID_MODELS
 from backend.core.session_manager import UserSession, get_session_dep, session_manager
@@ -48,6 +52,39 @@ def get_sim_status(session: UserSession = Depends(get_session_dep)) -> Dict[str,
 async def get_telemetry(session: UserSession = Depends(get_session_dep)) -> Dict[str, Any]:
     frame = await asyncio.to_thread(session.sim_manager.get_telemetry_frame)
     return frame.model_dump()
+
+
+@router.get("/logs/export")
+async def export_operations_log(
+    format: str = Query("json", pattern="^(json|csv)$"),
+    session: UserSession = Depends(get_session_dep),
+) -> Response:
+    report = await asyncio.to_thread(session.sim_manager.get_operations_report)
+    win = report["window"]
+    tag = f"{win['start_day'] or 'sim'}_{win['start_time'].replace(':', '')}".strip("_")
+    if format == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["timestamp_sec", "time_24h", "event_type", "vehicle_or_target", "dispatcher_model", "details"])
+        for ev in report["operations_log"]:
+            writer.writerow([
+                ev["timestamp_sec"],
+                ev["time_formatted"],
+                ev["action_type"],
+                ev["vehicle_id"],
+                ev["dispatcher_model"],
+                ev["details"],
+            ])
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="rail_dispatch_log_{tag}.csv"'},
+        )
+    return Response(
+        content=json.dumps(report, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="rail_dispatch_report_{tag}.json"'},
+    )
 
 
 @router.post("/control")

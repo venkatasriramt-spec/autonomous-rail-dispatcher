@@ -84,7 +84,7 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
 
         active_pool = [
             o for o in sim.trains.values()
-            if o.status not in ("completed", "waiting_inbound")
+            if o.status not in ("completed", "cancelled", "waiting_inbound")
         ]
         pool_ctx = build_pool_context(sim, active_pool)
 
@@ -151,7 +151,7 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
         # 2. Conflict-resolution guardrail layer for trains not yet diverted/held by neural policy
         active = [
             tr for tr in sim.trains.values()
-            if tr.status not in ("completed", "waiting_inbound", "broken_down")
+            if tr.status not in ("completed", "cancelled", "waiting_inbound", "broken_down")
         ]
         block_claimants = {}
         token_claims = {}

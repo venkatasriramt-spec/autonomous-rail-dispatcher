@@ -37,7 +37,7 @@ class TrainState:
     reversal_edge_indices: Set[int] = field(default_factory=set)
 
     # Dynamic simulation state
-    status: str = "scheduled"  # scheduled | stabled | turnaround | held | running | dwelling | reversing | broken_down | completed
+    status: str = "scheduled"  # scheduled | stabled | turnaround | held | running | dwelling | reversing | broken_down | completed | cancelled
     edge_idx: int = 0
     dist_along_route_m: float = 0.0
     speed_mps: float = 0.0
@@ -50,6 +50,9 @@ class TrainState:
     reserved_blocks: List[str] = field(default_factory=list)
     completed_stops: Set[int] = field(default_factory=set)
     completed_reversals: Set[int] = field(default_factory=set)
+    cancel_reason: str = ""
+    short_turned_at: Optional[str] = None
+    skipped_stops: List[str] = field(default_factory=list)
 
     @property
     def consist_length_m(self) -> float:
@@ -195,7 +198,7 @@ class RailSimulator:
 
     def hold_train(self, train_id: str, hold_until_sec: float) -> None:
         tr = self.trains.get(train_id)
-        if tr is not None and tr.status != "completed":
+        if tr is not None and tr.status not in ("completed", "cancelled"):
             tr.hold_until_sec = max(tr.hold_until_sec, float(hold_until_sec))
 
     def inject_delay(self, train_id: str, delay_sec: float) -> None:
@@ -496,14 +499,20 @@ class RailSimulator:
         self._apply_chain_updates(chain_updates)
         return True
 
-    def reroute_train(self, train_id: str, new_route_edges: List[str]) -> bool:
+    def reroute_train(
+        self,
+        train_id: str,
+        new_route_edges: List[str],
+        skip_stations: Optional[Set[str]] = None,
+        short_turn_station: Optional[str] = None,
+    ) -> bool:
         """
         Replaces upcoming route edges from the current edge onward after validating
         graph connectivity, consist compatibility, remaining station dwells, and block locks.
-        When `chain_rakes=True` and the arrival track changes, also updates chained next legs.
+        Optionally removes skipped intermediate stations or truncates to `short_turn_station`.
         """
         tr = self.trains.get(train_id)
-        if tr is None or tr.status == "completed" or not new_route_edges:
+        if tr is None or tr.status in ("completed", "cancelled") or not new_route_edges:
             return False
         cur_edge = tr.route_edges[tr.edge_idx]
         if new_route_edges[0] != cur_edge:
@@ -520,12 +529,45 @@ class RailSimulator:
         prefix = tr.route_edges[:tr.edge_idx]
         updated_edges = prefix + list(new_route_edges)
 
+        # Temporarily filter out skipped or post-short-turn stops before remapping
+        orig_dwells = dict(tr.stop_edge_dwells)
+        orig_sched = dict(tr.stop_edge_sched_dep)
+        orig_stns = dict(tr.stop_edge_stations)
+        if skip_stations:
+            for idx in list(tr.stop_edge_dwells.keys()):
+                if idx > tr.edge_idx and tr.stop_edge_stations.get(idx) in skip_stations:
+                    tr.stop_edge_dwells.pop(idx, None)
+                    tr.stop_edge_sched_dep.pop(idx, None)
+                    tr.stop_edge_stations.pop(idx, None)
+        if short_turn_station:
+            # Drop all remaining stops at/after short_turn_station (train terminates there)
+            found_turn = False
+            for idx in sorted(tr.stop_edge_dwells.keys()):
+                if idx <= tr.edge_idx:
+                    continue
+                st_here = tr.stop_edge_stations.get(idx)
+                if st_here == short_turn_station:
+                    found_turn = True
+                if found_turn or st_here == short_turn_station:
+                    tr.stop_edge_dwells.pop(idx, None)
+                    tr.stop_edge_sched_dep.pop(idx, None)
+                    tr.stop_edge_stations.pop(idx, None)
+
         chain_updates = None
         old_dest = tr.route_edges[-1]
         new_dest = updated_edges[-1]
-        if self.chain_rakes and tr.next_train_id and tr.next_train_id in self.trains and new_dest != old_dest:
+        if (
+            not short_turn_station
+            and self.chain_rakes
+            and tr.next_train_id
+            and tr.next_train_id in self.trains
+            and new_dest != old_dest
+        ):
             chain_updates = self._plan_chained_chain(tr, old_dest, new_dest)
             if chain_updates is None:
+                tr.stop_edge_dwells = orig_dwells
+                tr.stop_edge_sched_dep = orig_sched
+                tr.stop_edge_stations = orig_stns
                 return False
 
         cum, acc = self._compute_cum_lengths(updated_edges)
@@ -559,7 +601,16 @@ class RailSimulator:
         tr.completed_reversals = {idx for idx in tr.completed_reversals if idx <= suffix_start}
         tr.reversal_edge_indices = self._compute_reversal_indices(updated_edges)
         tr.reserved_blocks = kept_blocks
-        self._apply_chain_updates(chain_updates)
+        if skip_stations:
+            for s in sorted(skip_stations):
+                if s not in tr.skipped_stops:
+                    tr.skipped_stops.append(s)
+        if short_turn_station:
+            tr.dest_station = short_turn_station
+            tr.short_turned_at = short_turn_station
+            tr.next_train_id = None
+        else:
+            self._apply_chain_updates(chain_updates)
         return True
 
     def _edge_index_for_dist(self, tr: TrainState, dist_m: float) -> int:
@@ -991,6 +1042,8 @@ class RailSimulator:
                 "block_id": dest_bid,
                 "length_m": tr.consist_length_m,
                 "station_id": tr.dest_station,
+                "supported_voltages": tuple(tr.consist.get("supported_voltages", ("15kV_AC",))),
+                "track_gauge_mm": tr.consist.get("track_gauge_mm", 1435),
                 "servicing_until_sec": self.time_sec + float(tr.consist.get("servicing_sec", 1800.0)),
             }
 
@@ -1001,7 +1054,7 @@ class RailSimulator:
         on_track_resting: List[TrainState] = []
         due_trains: List[TrainState] = []
         for tr in self.trains.values():
-            if tr.status in ("completed", "waiting_inbound"):
+            if tr.status in ("completed", "cancelled", "waiting_inbound"):
                 continue
             if tr.status in ("stabled", "turnaround"):
                 if self.time_sec >= max(tr.scheduled_departure_sec, tr.hold_until_sec):
@@ -1163,7 +1216,7 @@ class RailSimulator:
                 tr.delay_sec = max(0.0, self.time_sec - tr.scheduled_arrival_sec)
                 self._handoff_to_next_leg(tr)
 
-        active_for_col = [t for t in post_active if t.status != "completed"]
+        active_for_col = [t for t in post_active if t.status not in ("completed", "cancelled")]
         if len(active_for_col) > 1 or (active_for_col and self.stabled_rakes_at_end):
             self._detect_collisions(active_for_col)
 
@@ -1179,7 +1232,7 @@ class RailSimulator:
         while self.time_sec < self.end_sec:
             if max_steps is not None and steps >= max_steps:
                 break
-            if all(t.status == "completed" for t in self.trains.values()):
+            if all(t.status in ("completed", "cancelled") for t in self.trains.values()):
                 break
             self.step()
             steps += 1
@@ -1187,6 +1240,7 @@ class RailSimulator:
 
     def summary(self) -> Dict[str, Any]:
         done = [t for t in self.trains.values() if t.status == "completed"]
+        cancelled = [t for t in self.trains.values() if t.status == "cancelled"]
         rev_done = [t for t in done if t.service_type == "revenue"]
         delays = [t.delay_sec for t in (rev_done if rev_done else done)]
         on_time = sum(1 for d in delays if d <= 180.0)
@@ -1194,8 +1248,9 @@ class RailSimulator:
             "time_sec": round(self.time_sec, 1),
             "total_trains": len(self.trains),
             "completed_trains": len(done),
+            "cancelled_trains": len(cancelled),
             "revenue_completed": len(rev_done),
-            "active_trains": sum(1 for t in self.trains.values() if t.status not in ("scheduled", "waiting_inbound", "completed")),
+            "active_trains": sum(1 for t in self.trains.values() if t.status not in ("scheduled", "waiting_inbound", "completed", "cancelled")),
             "scheduled_remaining": sum(1 for t in self.trains.values() if t.status in ("scheduled", "waiting_inbound")),
             "stabled_rakes": len(self.stabled_rakes_at_end) + sum(1 for t in self.trains.values() if t.status == "stabled"),
             "collisions": self.collisions,
@@ -1207,7 +1262,7 @@ class RailSimulator:
     def telemetry_snapshot(self) -> List[Dict[str, Any]]:
         out = []
         for tr in self.trains.values():
-            if tr.status in ("scheduled", "waiting_inbound", "completed"):
+            if tr.status in ("scheduled", "waiting_inbound", "completed", "cancelled"):
                 continue
             out.append({
                 "train_id": tr.train_id,

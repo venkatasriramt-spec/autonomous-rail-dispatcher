@@ -249,6 +249,21 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     )
     assert r_rel.status_code == 200
 
+    # Operations log export (JSON & CSV) includes recorded session actions
+    r_json_exp = client.get(f"/api/sim/logs/export?format=json&sessionId={s1}")
+    assert r_json_exp.status_code == 200
+    assert "application/json" in r_json_exp.headers["content-type"]
+    rep = r_json_exp.json()
+    assert "operations_log" in rep and len(rep["operations_log"]) > 0
+    assert "cancelled_trains_count" in rep["kpis"]
+
+    r_csv_exp = client.get(f"/api/sim/logs/export?format=csv&sessionId={s1}")
+    assert r_csv_exp.status_code == 200
+    assert "text/csv" in r_csv_exp.headers["content-type"]
+    csv_lines = r_csv_exp.text.strip().splitlines()
+    assert csv_lines[0].startswith("timestamp_sec,time_24h,event_type")
+    assert len(csv_lines) >= 2
+
     # Clean up temporary sessions (both DELETE and POST /close beacon endpoint)
     assert client.delete(f"/api/sim/sessions/{s1}").status_code == 200
     r_close = client.post(f"/api/sim/sessions/{s2}/close")
