@@ -1,8 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { MapPin, X } from 'lucide-react';
+import { AlertOctagon, MapPin, X } from 'lucide-react';
 
-export default function StationFocusCard({ station, day, platforms, trains, onSelectTrain, onClose }) {
+export default function StationFocusCard({
+  station,
+  day,
+  platforms,
+  trains,
+  disruptions,
+  canInject,
+  onInjectStationDisruption,
+  onClearDisruption,
+  onSelectTrain,
+  onClose,
+}) {
   const [board, setBoard] = useState([]);
+  const [outageMin, setOutageMin] = useState(30); // number | null (indefinite)
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
   const [pos, setPos] = useState({ x: null, y: null });
   const dragRef = useRef({ active: false, ox: 0, oy: 0 });
 
@@ -20,6 +34,27 @@ export default function StationFocusCard({ station, day, platforms, trains, onSe
   const nearbyTrains = (trains || []).filter(
     (t) => t.upcoming_station === station.id || t.origin_station === station.id
   );
+  const activeStationDisruption = (disruptions || []).find(
+    (d) => d.kind === 'platform_closure' && (d.target_id === station.id || d.target_id?.startsWith(`${station.id}_`))
+  );
+
+  const handleCloseEntireStation = async () => {
+    if (!onInjectStationDisruption) return;
+    setErr('');
+    setBusy(true);
+    try {
+      await onInjectStationDisruption({
+        station_id: station.id,
+        platform_id: null,
+        duration_sec: outageMin === null ? null : outageMin * 60,
+        force: true,
+      });
+    } catch (e) {
+      setErr(e.message || 'Failed to close station');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onHeaderMouseDown = (e) => {
     if (e.target.closest('button')) return;
@@ -83,6 +118,55 @@ export default function StationFocusCard({ station, day, platforms, trains, onSe
           <strong>{livePlatforms.length}</strong>
         </div>
       </div>
+
+      {canInject && (
+        <div className="station-sublist">
+          <div className="form-label">
+            <AlertOctagon size={12} /> Station Outage Control
+          </div>
+          {activeStationDisruption ? (
+            <div className="mini-row">
+              <span className="badge badge-rose">{activeStationDisruption.label}</span>
+              <button
+                type="button"
+                className="mini-icon-btn"
+                onClick={() => onClearDisruption?.(activeStationDisruption.id)}
+              >
+                Reopen
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div className="preset-row">
+                {[
+                  { label: '15m', val: 15 },
+                  { label: '30m', val: 30 },
+                  { label: '1h', val: 60 },
+                  { label: 'Indefinite', val: null },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`chip-btn ${outageMin === opt.val ? 'chip-active-cyan' : ''}`}
+                    onClick={() => setOutageMin(opt.val)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-danger full-w"
+                disabled={busy}
+                onClick={handleCloseEntireStation}
+              >
+                {busy ? 'Closing...' : 'Close Entire Station'}
+              </button>
+              {err && <div className="panel-error">{err}</div>}
+            </div>
+          )}
+        </div>
+      )}
 
       {livePlatforms.length > 0 && (
         <div className="station-sublist">

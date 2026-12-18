@@ -138,6 +138,7 @@ class TelemetryFrame(BaseModel):
     speed_multiplier: float
     start_time_sec: float
     day_completed: bool = False
+    log_available: bool = False
     daily_summary: Optional[Dict[str, Any]] = None
     auto_paused: bool = False
 
@@ -190,6 +191,38 @@ class TrackDisruptionRequest(BaseModel):
         False,
         description="Force closure even if a train is currently occupying the edge (holds the train).",
     )
+
+
+class StationDisruptionRequest(BaseModel):
+    station_id: str = Field(..., min_length=1)
+    platform_id: Optional[str] = Field(
+        None,
+        description="Optional platform_id (e.g. 'plat_1'); null closes all platforms at the station.",
+    )
+    duration_sec: Optional[float] = Field(
+        None,
+        gt=0.0,
+        le=604800.0,
+        description="Duration in simulation seconds; null means indefinite until manually cleared.",
+    )
+    force: bool = Field(
+        True,
+        description="Force closure even if an occupying train is present (holds occupying train).",
+    )
+
+
+class CorridorDisruptionRequest(BaseModel):
+    corridor_id: str = Field(..., min_length=1)
+    disruption_type: Literal["closure", "tsr"] = "tsr"
+    direction: Literal["both", "fw", "bw"] = "fw"
+    duration_sec: Optional[float] = Field(
+        None,
+        gt=0.0,
+        le=604800.0,
+        description="Duration in simulation seconds; null means indefinite until manually cleared.",
+    )
+    speed_cap_kmh: Optional[float] = Field(40.0, ge=5.0, le=300.0)
+    force: bool = Field(True)
 
 
 class TrainInterventionRequest(BaseModel):

@@ -60,7 +60,10 @@ export default function TrackDisruptionPanel({ edgeInfo, onApplyDisruption, onCl
             <AlertOctagon size={12} />
             <span>Selected Track Section</span>
           </div>
-          <h3 className="mono">{edgeInfo.edge_id}</h3>
+          <h3>
+            {(edgeInfo.corridor_id || edgeInfo.station_id || 'Track Segment').replaceAll('_', ' ')}
+          </h3>
+          <div className="sub-cell mono">{edgeInfo.edge_id}</div>
         </div>
         <button type="button" className="hud-close-btn" onClick={onClose} aria-label="Close panel">
           <X size={16} />

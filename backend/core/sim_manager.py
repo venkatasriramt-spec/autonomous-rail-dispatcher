@@ -106,6 +106,7 @@ class SimulationManager:
         self._triggered_breakdowns: Set[str] = set()
         self._last_dispatch_sec: float = -1e9
         self._day_completed: bool = False
+        self._log_exported: bool = False
         self._daily_summary: Optional[Dict[str, Any]] = None
         self._window_started: bool = False
         self._warmup_completed_ids: Set[str] = set()
@@ -234,6 +235,7 @@ class SimulationManager:
         self._recent_actions.clear()
         self._action_history.clear()
         self._day_completed = False
+        self._log_exported = False
         self._daily_summary = None
         self._last_dispatch_sec = -1e9
 
@@ -777,6 +779,89 @@ class SimulationManager:
             self._daily_summary = self.sim.summary()
             self.state = SimulationState.PAUSED
             self._stop_worker_locked()
+            completed_cnt = self._daily_summary.get("completed_trains", 0)
+            total_cnt = self._daily_summary.get("total_trains", 0)
+            punct = self._daily_summary.get("punctuality_pct", 0.0)
+            self._record_action(
+                "WINDOW",
+                "WINDOW_COMPLETE",
+                f"Window finished: {completed_cnt}/{total_cnt} trains completed ({punct}% on-time <=3m)",
+            )
+
+    def _apply_edge_group_disruption_locked(
+        self,
+        target_id: str,
+        affected: List[str],
+        disruption_type: str,
+        label: str,
+        duration_sec: Optional[float],
+        speed_cap_kmh: Optional[float],
+        force: bool,
+        include_reverse_flag: bool = False,
+    ) -> Tuple[ActiveDisruption, TelemetryFrame]:
+        assert self.sim is not None and self.route_gen is not None
+        if not affected:
+            raise KeyError(f"No matching track edges found for '{target_id}'.")
+
+        if disruption_type in ("closure", "platform_closure"):
+            affected_set = set(affected)
+            occupying = [
+                tr for tr in self.sim.trains.values()
+                if tr.status not in ("completed", "cancelled", "waiting_inbound", "scheduled")
+                and tr.route_edges[tr.edge_idx] in affected_set
+            ]
+            if occupying and not force:
+                names = ", ".join(t.train_id for t in occupying[:3])
+                raise DisruptionConflictError(
+                    f"Track section is currently occupied by {names}. Hold/reroute first or enable Force."
+                )
+            if occupying and force:
+                hold_dur = float(duration_sec) if duration_sec else 120.0
+                for tr in occupying:
+                    self.sim.hold_train(tr.train_id, self.sim.time_sec + hold_dur)
+
+        for eid in affected:
+            ed = self.sim.graph.edges[eid]
+            self._orig_edge_state.setdefault(
+                eid,
+                (bool(ed.get("active", True)), float(ed.get("max_speed_mps", 27.78))),
+            )
+
+        kind = "platform_closure" if disruption_type == "platform_closure" else (
+            "tsr" if disruption_type == "tsr" else "track_closure"
+        )
+        sev = "warning" if kind == "tsr" else "critical"
+        did = f"usr_{uuid.uuid4().hex[:8]}"
+        now = self.sim.time_sec
+        expires = (now + float(duration_sec)) if duration_sec is not None else None
+
+        rec = _DisruptionRecord(
+            id=did,
+            kind=kind,
+            target_id=target_id,
+            affected_edge_ids=affected,
+            label=label,
+            severity=sev,
+            speed_cap_kmh=float(speed_cap_kmh) if kind == "tsr" and speed_cap_kmh is not None else None,
+            started_at_sec=now,
+            expires_at_sec=expires,
+            include_reverse=include_reverse_flag or (len(affected) > 1),
+            is_system=False,
+        )
+        self._disruptions[did] = rec
+        self._recompute_edge_states_locked(set(affected))
+
+        dur_txt = f"{int(round(duration_sec))}s" if duration_sec else "indefinite"
+        self._record_action(target_id, "TRACK_DISRUPTION", f"{label} for {dur_txt}")
+
+        if kind in ("track_closure", "platform_closure"):
+            self._handle_outage_contingencies_locked()
+            self.bridge.step_dispatch(self.sim, self.route_gen)
+            self._last_dispatch_sec = self.sim.time_sec
+
+        out = self._to_active_disruption(rec, now)
+        frame = self._build_telemetry_frame_locked()
+        return out, frame
 
     def apply_track_disruption(
         self,
@@ -789,7 +874,7 @@ class SimulationManager:
     ) -> ActiveDisruption:
         with self._lock:
             self.ensure_initialized()
-            assert self.sim is not None and self.route_gen is not None
+            assert self.sim is not None
             if edge_id not in self.sim.graph.edges:
                 raise KeyError(f"Track edge '{edge_id}' does not exist in rail network.")
 
@@ -798,77 +883,120 @@ class SimulationManager:
             if include_reverse and rev_id and rev_id in self.sim.graph.edges and rev_id != edge_id:
                 affected.append(rev_id)
 
-            if disruption_type in ("closure", "platform_closure"):
-                affected_set = set(affected)
-                occupying = [
-                    tr for tr in self.sim.trains.values()
-                    if tr.status not in ("completed", "waiting_inbound", "scheduled")
-                    and tr.route_edges[tr.edge_idx] in affected_set
-                ]
-                if occupying and not force:
-                    names = ", ".join(t.train_id for t in occupying[:3])
-                    raise DisruptionConflictError(
-                        f"Track section is currently occupied by {names}. Hold/reroute first or enable Force."
-                    )
-                if occupying and force:
-                    hold_dur = float(duration_sec) if duration_sec else 120.0
-                    for tr in occupying:
-                        self.sim.hold_train(tr.train_id, self.sim.time_sec + hold_dur)
-
-            for eid in affected:
-                ed = self.sim.graph.edges[eid]
-                self._orig_edge_state.setdefault(
-                    eid,
-                    (bool(ed.get("active", True)), float(ed.get("max_speed_mps", 27.78))),
-                )
-
-            kind = "platform_closure" if disruption_type == "platform_closure" else (
-                "tsr" if disruption_type == "tsr" else "track_closure"
-            )
-            did = f"usr_{uuid.uuid4().hex[:8]}"
-            now = self.sim.time_sec
-            expires = (now + float(duration_sec)) if duration_sec is not None else None
             ed0 = self.sim.graph.edges[edge_id]
             loc = ed0.get("station_id") or ed0.get("corridor_id") or edge_id
-            if kind == "tsr":
+            if disruption_type == "tsr":
                 label = f"TSR {int(round(speed_cap_kmh or 40))} km/h on {loc} ({edge_id})"
-                sev = "warning"
-            elif kind == "platform_closure":
+            elif disruption_type == "platform_closure":
                 label = f"Platform Closed: {ed0.get('platform_id') or edge_id}"
-                sev = "critical"
             else:
                 dir_tag = "Both Rails" if len(affected) > 1 else "Single Rail"
                 label = f"Track Closure ({dir_tag}): {loc} ({edge_id})"
-                sev = "critical"
 
-            rec = _DisruptionRecord(
-                id=did,
-                kind=kind,
+            out, frame = self._apply_edge_group_disruption_locked(
                 target_id=edge_id,
-                affected_edge_ids=affected,
+                affected=affected,
+                disruption_type=disruption_type,
                 label=label,
-                severity=sev,
-                speed_cap_kmh=float(speed_cap_kmh) if kind == "tsr" and speed_cap_kmh is not None else None,
-                started_at_sec=now,
-                expires_at_sec=expires,
-                include_reverse=(len(affected) > 1),
-                is_system=False,
+                duration_sec=duration_sec,
+                speed_cap_kmh=speed_cap_kmh,
+                force=force,
+                include_reverse_flag=(len(affected) > 1),
             )
-            self._disruptions[did] = rec
-            self._recompute_edge_states_locked(set(affected))
+        self._broadcast_frame(frame)
+        return out
 
-            dur_txt = f"{int(round(duration_sec))}s" if duration_sec else "indefinite"
-            self._record_action(edge_id, "TRACK_DISRUPTION", f"{label} for {dur_txt}")
+    def apply_station_disruption(
+        self,
+        station_id: str,
+        platform_id: Optional[str] = None,
+        duration_sec: Optional[float] = None,
+        force: bool = True,
+    ) -> ActiveDisruption:
+        with self._lock:
+            self.ensure_initialized()
+            assert self.sim is not None
+            st_rec = network_repo.get_station(station_id)
+            if st_rec is None:
+                raise KeyError(f"Station '{station_id}' not found.")
+            st_name = st_rec.get("name", station_id)
 
-            # Immediately evaluate outage contingencies & dispatch around the new blockage
-            if kind in ("track_closure", "platform_closure"):
-                self._handle_outage_contingencies_locked()
-                self.bridge.step_dispatch(self.sim, self.route_gen)
-                self._last_dispatch_sec = self.sim.time_sec
+            affected: List[str] = []
+            unique_plats: Set[str] = set()
+            for eid, ed in self.sim.graph.edges.items():
+                if ed.get("station_id") != station_id or ed.get("role") != "platform":
+                    continue
+                pid = str(ed.get("platform_id") or eid.replace("_fw", "").replace("_bw", ""))
+                if platform_id is None or pid == platform_id:
+                    affected.append(eid)
+                    unique_plats.add(pid)
+            if not affected:
+                raise KeyError(f"No matching platforms found at station '{station_id}'.")
 
-            out = self._to_active_disruption(rec, now)
-            frame = self._build_telemetry_frame_locked()
+            if platform_id is None:
+                label = f"Station Outage: {st_name} (All {len(unique_plats)} Platforms)"
+                target = station_id
+            else:
+                short_p = platform_id.replace(f"{station_id}_", "").replace("plat_", "Platform ")
+                label = f"Platform Closed: {st_name} — {short_p}"
+                target = platform_id
 
+            out, frame = self._apply_edge_group_disruption_locked(
+                target_id=target,
+                affected=affected,
+                disruption_type="platform_closure",
+                label=label,
+                duration_sec=duration_sec,
+                speed_cap_kmh=None,
+                force=force,
+                include_reverse_flag=True,
+            )
+        self._broadcast_frame(frame)
+        return out
+
+    def apply_corridor_disruption(
+        self,
+        corridor_id: str,
+        disruption_type: str = "tsr",
+        direction: str = "fw",
+        duration_sec: Optional[float] = None,
+        speed_cap_kmh: Optional[float] = 40.0,
+        force: bool = True,
+    ) -> ActiveDisruption:
+        with self._lock:
+            self.ensure_initialized()
+            assert self.sim is not None
+            affected: List[str] = []
+            for eid, ed in self.sim.graph.edges.items():
+                if ed.get("corridor_id") != corridor_id or ed.get("role") not in ("mainline", "fast", "slow", "passing_loop"):
+                    continue
+                is_nom = bool(ed.get("nominal_direction", True))
+                if direction == "fw" and not is_nom:
+                    continue
+                if direction == "bw" and is_nom:
+                    continue
+                affected.append(eid)
+            if not affected:
+                raise KeyError(f"Corridor '{corridor_id}' has no matching track segments for direction '{direction}'.")
+
+            corr_name = corridor_id.replace("_", " ")
+            if disruption_type == "tsr":
+                dir_lbl = "Both Rails" if direction == "both" else ("Nominal Rail" if direction == "fw" else "Reverse Rail")
+                label = f"Corridor Speed Limit ({int(round(speed_cap_kmh or 40))} km/h, {dir_lbl}): {corr_name}"
+            else:
+                dir_lbl = "Both Rails" if direction == "both" else ("Single Rail" if direction == "fw" else "Reverse Rail")
+                label = f"Corridor Closed ({dir_lbl}): {corr_name}"
+
+            out, frame = self._apply_edge_group_disruption_locked(
+                target_id=corridor_id,
+                affected=affected,
+                disruption_type=disruption_type,
+                label=label,
+                duration_sec=duration_sec,
+                speed_cap_kmh=speed_cap_kmh,
+                force=force,
+                include_reverse_flag=(direction == "both"),
+            )
         self._broadcast_frame(frame)
         return out
 
@@ -1089,7 +1217,7 @@ class SimulationManager:
             trains=[],
             platforms=[],
             active_disruptions=[],
-            recent_actions=list(self._recent_actions)[:30],
+            recent_actions=list(self._recent_actions)[:5],
             sim_status=SimulationState.STOPPED,
             dispatcher_model=self.bridge.active_model_name,
             calendar_day=self.day,
@@ -1102,6 +1230,7 @@ class SimulationManager:
             speed_multiplier=self.speed_multiplier,
             start_time_sec=self.start_time_sec,
             day_completed=False,
+            log_available=False,
             daily_summary=None,
             auto_paused=False,
         )
@@ -1349,7 +1478,7 @@ class SimulationManager:
             trains=trains_out,
             platforms=occupied_platforms,
             active_disruptions=disruptions_list,
-            recent_actions=list(self._recent_actions)[:50],
+            recent_actions=list(self._recent_actions)[:5],
             sim_status=self.state,
             dispatcher_model=self.bridge.active_model_name,
             calendar_day=self.day,
@@ -1362,6 +1491,7 @@ class SimulationManager:
             speed_multiplier=self.speed_multiplier,
             start_time_sec=self.start_time_sec,
             day_completed=self._day_completed,
+            log_available=bool(self.sim is not None and self._day_completed and not self._log_exported),
             daily_summary=self._daily_summary,
             auto_paused=self.auto_paused,
         )
@@ -1372,15 +1502,20 @@ class SimulationManager:
                 return self._build_idle_telemetry_frame_locked()
             return self._build_telemetry_frame_locked()
 
-    def get_operations_report(self) -> Dict[str, Any]:
-        """Returns complete window summary, disruptions, and full chronological operations log."""
+    def get_operations_report(self, consume: bool = False) -> Dict[str, Any]:
+        """Returns complete window summary and operations log once after simulation completes."""
+        updated_frame: Optional[TelemetryFrame] = None
         with self._lock:
-            frame = (
-                self._build_idle_telemetry_frame_locked()
-                if self.sim is None
-                else self._build_telemetry_frame_locked()
-            )
-            return {
+            if self.sim is None or not self._day_completed:
+                raise PermissionError(
+                    "Operations logs can only be downloaded after the simulation window has ended."
+                )
+            if self._log_exported:
+                raise LookupError(
+                    "This simulation log was a one-time download and has already been downloaded and cleared."
+                )
+            frame = self._build_telemetry_frame_locked()
+            report = {
                 "window": {
                     "start_day": frame.start_day,
                     "end_day": frame.end_day,
@@ -1396,6 +1531,13 @@ class SimulationManager:
                 "active_disruptions": [d.model_dump() for d in frame.active_disruptions],
                 "operations_log": [ev.model_dump() for ev in self._action_history],
             }
+            if consume:
+                self._log_exported = True
+                self._action_history.clear()
+                updated_frame = self._build_telemetry_frame_locked()
+        if updated_frame is not None:
+            self._broadcast_frame(updated_frame)
+        return report
 
     def _broadcast_frame(self, frame: TelemetryFrame) -> None:
         payload = frame.model_dump()
@@ -1436,6 +1578,9 @@ class SimulationManager:
             self.state = SimulationState.STOPPED
             self.sim = None
             self.route_gen = None
+            self._action_history.clear()
+            self._recent_actions.clear()
+            self._log_exported = False
 
     def _run_loop(self) -> None:
         broadcast_interval = 1.0 / TELEMETRY_HZ

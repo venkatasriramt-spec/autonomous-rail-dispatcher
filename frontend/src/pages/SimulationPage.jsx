@@ -30,6 +30,7 @@ import {
   setSessionId,
 } from '../api';
 import RailMapCanvas from '../components/sim/RailMapCanvas';
+import DisruptionBuilder from '../components/sim/DisruptionBuilder';
 import StationFocusCard from '../components/sim/StationFocusCard';
 import TrackDisruptionPanel from '../components/sim/TrackDisruptionPanel';
 import TrainInspectorPanel from '../components/sim/TrainInspectorPanel';
@@ -182,6 +183,7 @@ export default function SimulationPage() {
 
   const [sessionId, setActiveSessionId] = useState(() => getSessionId());
   const [network, setNetwork] = useState(null);
+  const [corridors, setCorridors] = useState([]);
   const [netLoading, setNetLoading] = useState(true);
   const [netError, setNetError] = useState('');
 
@@ -218,13 +220,17 @@ export default function SimulationPage() {
   const [trainClassFilter, setTrainClassFilter] = useState('all');
   const [bannerError, setBannerError] = useState('');
   const [summaryDismissed, setSummaryDismissed] = useState(false);
+  const [logDownloaded, setLogDownloaded] = useState(false);
 
-  // Re-arm completion modal whenever a fresh or reset simulation window runs
+  // Re-arm completion modal and one-time log download flag whenever a fresh/reset run starts
   useEffect(() => {
     if (!telemetry?.day_completed) {
       setSummaryDismissed(false);
+      setLogDownloaded(false);
+    } else if (telemetry.log_available === false) {
+      setLogDownloaded(true);
     }
-  }, [telemetry?.day_completed]);
+  }, [telemetry?.day_completed, telemetry?.log_available]);
 
   const completedRef = useRef(false);
   useEffect(() => {
@@ -267,18 +273,23 @@ export default function SimulationPage() {
     telemetry?.end_time_sec,
   ]);
 
-  // Load 149-station network geometry once
+  // Load 149-station network geometry & corridor index once
   useEffect(() => {
     let active = true;
     setNetLoading(true);
-    fetch('/api/network')
-      .then((r) => {
+    Promise.all([
+      fetch('/api/network').then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
-      })
-      .then((data) => {
+      }),
+      fetch('/api/network/corridors')
+        .then((r) => (r.ok ? r.json() : { corridors: [] }))
+        .catch(() => ({ corridors: [] })),
+    ])
+      .then(([data, corrData]) => {
         if (active) {
           setNetwork(hydrateGeometry(data));
+          setCorridors(corrData.corridors || []);
           setNetLoading(false);
         }
       })
@@ -515,6 +526,7 @@ export default function SimulationPage() {
     setSelectedTrainId(null);
     setSelectedStation(null);
     setSummaryDismissed(false);
+    setLogDownloaded(false);
     setBannerError('');
   };
 
@@ -538,19 +550,51 @@ export default function SimulationPage() {
     await handleNewSession();
   };
 
-  const handleExportLog = (fmt) => {
-    const url = `/api/sim/logs/export?format=${encodeURIComponent(fmt)}&sessionId=${encodeURIComponent(sessionId)}`;
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `rail_dispatch_${fmt === 'csv' ? 'log.csv' : 'report.json'}`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+  const logAvailable = Boolean(telemetry?.day_completed && telemetry?.log_available && !logDownloaded);
+  const latestActions = recentActions.slice(0, 5);
+
+  const handleExportLog = async (fmt) => {
+    if (!logAvailable) return;
+    setBannerError('');
+    try {
+      const url = `/api/sim/logs/export?format=${encodeURIComponent(fmt)}&sessionId=${encodeURIComponent(sessionId)}`;
+      const res = await fetch(url);
+      if (!res.ok) {
+        let detail = `Log download failed (${res.status})`;
+        try {
+          const err = await res.json();
+          if (err.detail) detail = err.detail;
+        } catch {
+          // ignore non-json errors
+        }
+        throw new Error(detail);
+      }
+      const blob = await res.blob();
+      const dispo = res.headers.get('content-disposition') || '';
+      const match = dispo.match(/filename="?([^"]+)"?/i);
+      const filename = match?.[1] || `rail_dispatch_${fmt === 'csv' ? 'log.csv' : 'report.json'}`;
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+      setLogDownloaded(true);
+      const frame = await apiFetch('/api/sim/telemetry', {}, sessionId);
+      setTelemetry(frame);
+    } catch (err) {
+      setBannerError(err.message || 'Failed to download operations log.');
+    }
   };
+
+  const canInjectDisruption = Boolean(activeModel && (activeDay || startDayInput) && (activeEndDay || endDayInput));
 
   const handleSelectTrack = async (lane) => {
     setSelectedStation(null);
     setSelectedTrainId(null);
+    if (!canInjectDisruption) return;
     try {
       const detail = await fetch(`/api/network/edge/${encodeURIComponent(lane.edge_id)}`).then((r) =>
         r.json()
@@ -570,9 +614,12 @@ export default function SimulationPage() {
     }
   };
 
-  const handleApplyDisruption = async (payload) => {
+  const applyDisruptionEndpoint = async (endpoint, payload) => {
+    if (!activeDay && startDayInput && endDayInput) {
+      await handleApplyWindow(startDayInput, startTimeInput, endDayInput, endTimeInput);
+    }
     const res = await apiFetch(
-      '/api/disruption/track',
+      endpoint,
       { method: 'POST', body: JSON.stringify(payload) },
       sessionId
     );
@@ -580,6 +627,10 @@ export default function SimulationPage() {
     setTelemetry(frame);
     return res;
   };
+
+  const handleApplyDisruption = (payload) => applyDisruptionEndpoint('/api/disruption/track', payload);
+  const handleInjectStationDisruption = (payload) => applyDisruptionEndpoint('/api/disruption/station', payload);
+  const handleInjectCorridorDisruption = (payload) => applyDisruptionEndpoint('/api/disruption/corridor', payload);
 
   const handleClearDisruption = async (disruptionId) => {
     setBannerError('');
@@ -1003,8 +1054,9 @@ export default function SimulationPage() {
                     <div className="tip-box">
                       <Crosshair size={15} />
                       <span>
-                        Click any track section on the map to inject closures or speed restrictions
-                        for any custom duration.
+                        Open the <strong>Disruptions</strong> tab (or click any station or track
+                        segment on the map) to test platform outages, speed limits, and automatic
+                        rerouting.
                       </span>
                     </div>
                   </>
@@ -1014,8 +1066,17 @@ export default function SimulationPage() {
 
             {sidebarTab === 'disruptions' && (
               <div className="sb-section">
+                <DisruptionBuilder
+                  stations={network?.stations || []}
+                  corridors={corridors}
+                  canInject={canInjectDisruption}
+                  simBusy={simBusy}
+                  onInjectStation={handleInjectStationDisruption}
+                  onInjectCorridor={handleInjectCorridorDisruption}
+                />
+
                 <div className="sb-section-head">
-                  <span>Active Disruptions & Holds</span>
+                  <span>Active Disruptions &amp; Holds</span>
                   {disruptions.length > 0 && (
                     <button
                       type="button"
@@ -1027,10 +1088,7 @@ export default function SimulationPage() {
                   )}
                 </div>
                 {disruptions.length === 0 ? (
-                  <p className="empty-hint">
-                    No active track closures, TSRs, or breakdowns. Click any track section on the
-                    map to inject one.
-                  </p>
+                  <p className="empty-hint">No active track closures, TSRs, or breakdowns.</p>
                 ) : (
                   <div className="list-stack">
                     {disruptions.map((d) => (
@@ -1136,31 +1194,50 @@ export default function SimulationPage() {
             {sidebarTab === 'log' && (
               <div className="sb-section">
                 <div className="sb-section-head">
-                  <span>Operations &amp; AI Log</span>
-                  <div className="log-export-btns">
-                    <button
-                      type="button"
-                      className="mini-icon-btn"
-                      onClick={() => handleExportLog('csv')}
-                      title="Download Operations Log as CSV"
-                    >
-                      <Download size={12} /> CSV
-                    </button>
-                    <button
-                      type="button"
-                      className="mini-icon-btn"
-                      onClick={() => handleExportLog('json')}
-                      title="Download Full Window Report as JSON"
-                    >
-                      <Download size={12} /> JSON
-                    </button>
-                  </div>
-                </div>
-                <div className="list-stack">
-                  {recentActions.length === 0 ? (
-                    <p className="empty-hint">Dispatcher &amp; outage decisions will appear here live.</p>
+                  <span>Latest AI &amp; Ops Actions</span>
+                  {logAvailable ? (
+                    <div className="log-export-btns">
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        onClick={() => handleExportLog('csv')}
+                        title="One-time CSV download (cleared after download)"
+                      >
+                        <Download size={12} /> CSV
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-icon-btn"
+                        onClick={() => handleExportLog('json')}
+                        title="One-time JSON download (cleared after download)"
+                      >
+                        <Download size={12} /> JSON
+                      </button>
+                    </div>
+                  ) : telemetry?.day_completed && logDownloaded ? (
+                    <span className="badge badge-slate">Log downloaded</span>
                   ) : (
-                    recentActions.map((ev, idx) => {
+                    <span className="sub-cell">Export at run end</span>
+                  )}
+                </div>
+                {telemetry?.day_completed ? (
+                  <p className="sub-cell">
+                    {logAvailable
+                      ? 'One-time log ready — CSV or JSON will clear it from memory after download.'
+                      : 'Full run log downloaded & cleared (not stored).'}
+                  </p>
+                ) : latestActions.length > 0 ? (
+                  <p className="sub-cell">
+                    Showing latest {latestActions.length} live event{latestActions.length > 1 ? 's' : ''} — full one-time log unlocks at run end.
+                  </p>
+                ) : null}
+                <div className="list-stack">
+                  {latestActions.length === 0 ? (
+                    <p className="empty-hint">
+                      Latest dispatcher &amp; outage event will appear here once active.
+                    </p>
+                  ) : (
+                    latestActions.map((ev, idx) => {
                       const badgeCls =
                         ev.action_type.includes('CANCEL') ||
                         ev.action_type.includes('BREAKDOWN') ||
@@ -1171,13 +1248,18 @@ export default function SimulationPage() {
                               ev.action_type === 'HOLD' ||
                               ev.action_type === 'ALT_PLATFORM'
                             ? 'badge-amber'
-                            : ev.action_type === 'SKIP_STOP' || ev.action_type === 'RAKE_SUBSTITUTED'
+                            : ev.action_type === 'SKIP_STOP' ||
+                                ev.action_type === 'RAKE_SUBSTITUTED' ||
+                                ev.action_type === 'WINDOW_COMPLETE'
                               ? 'badge-emerald'
                               : 'badge-cyan';
                       return (
                         <div key={`${ev.timestamp_sec}-${ev.vehicle_id}-${idx}`} className="list-item-card">
                           <div className="item-top">
-                            <span className={`badge ${badgeCls}`}>{ev.action_type}</span>
+                            <span className={`badge ${badgeCls}`}>
+                              {idx === 0 ? 'LATEST · ' : ''}
+                              {ev.action_type}
+                            </span>
                             <span className="mono sub-cell">{ev.time_formatted}</span>
                           </div>
                           <div className="item-title mono">{ev.vehicle_id}</div>
@@ -1469,6 +1551,10 @@ export default function SimulationPage() {
             day={activeDay}
             platforms={platforms}
             trains={trains}
+            disruptions={disruptions}
+            canInject={canInjectDisruption}
+            onInjectStationDisruption={handleInjectStationDisruption}
+            onClearDisruption={handleClearDisruption}
             onSelectTrain={(tr) => {
               setSelectedTrainId(tr.train_number);
               setSelectedStation(null);
@@ -1516,20 +1602,28 @@ export default function SimulationPage() {
               </div>
             </div>
             <div className="cycle-modal-actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => handleExportLog('csv')}
-              >
-                <Download size={14} /> CSV Log
-              </button>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => handleExportLog('json')}
-              >
-                <Download size={14} /> JSON Report
-              </button>
+              {logAvailable ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => handleExportLog('csv')}
+                    title="One-time download (not stored after export)"
+                  >
+                    <Download size={14} /> CSV Log (Once)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => handleExportLog('json')}
+                    title="One-time download (not stored after export)"
+                  >
+                    <Download size={14} /> JSON Report (Once)
+                  </button>
+                </>
+              ) : (
+                <span className="badge badge-slate">Log downloaded &amp; cleared</span>
+              )}
               <button
                 type="button"
                 className="btn btn-primary"

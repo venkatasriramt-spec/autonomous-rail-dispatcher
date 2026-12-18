@@ -59,7 +59,12 @@ async def export_operations_log(
     format: str = Query("json", pattern="^(json|csv)$"),
     session: UserSession = Depends(get_session_dep),
 ) -> Response:
-    report = await asyncio.to_thread(session.sim_manager.get_operations_report)
+    try:
+        report = await asyncio.to_thread(session.sim_manager.get_operations_report, True)
+    except PermissionError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+    except LookupError as e:
+        raise HTTPException(status_code=410, detail=str(e))
     win = report["window"]
     tag = f"{win['start_day'] or 'sim'}_{win['start_time'].replace(':', '')}".strip("_")
     if format == "csv":

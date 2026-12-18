@@ -173,6 +173,12 @@ select {
   color: #fb7185;
 }
 
+.badge-slate {
+  background: rgba(30, 41, 59, 0.85);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

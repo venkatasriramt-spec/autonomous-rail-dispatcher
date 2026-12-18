@@ -47,6 +47,14 @@ def test_health_and_network(client: TestClient):
     assert r_edge.status_code == 200
     assert r_edge.json()["edge_id"] == sample_eid
 
+    r_corrs = client.get("/api/network/corridors")
+    assert r_corrs.status_code == 200
+    assert r_corrs.json()["count"] >= 100
+
+    r_plats = client.get("/api/network/stations/Altdorf_Junction/platforms")
+    assert r_plats.status_code == 200
+    assert r_plats.json()["count"] == 8
+
 
 def test_timetable_and_analytics(client: TestClient):
     r_flt = client.get("/api/timetable/filters")
@@ -249,14 +257,60 @@ def test_session_isolation_model_switch_and_disruptions(client: TestClient):
     )
     assert r_rel.status_code == 200
 
-    # Operations log export (JSON & CSV) includes recorded session actions
+    # High-level station outage + corridor TSR endpoints
+    r_st_dis = client.post(
+        f"/api/disruption/station?sessionId={s1}",
+        json={"station_id": "Altdorf_Junction", "platform_id": None, "duration_sec": 900.0, "force": True},
+    )
+    assert r_st_dis.status_code == 200
+    st_did = r_st_dis.json()["disruption"]["id"]
+    assert client.delete(f"/api/disruption/clear/{st_did}?sessionId={s1}").status_code == 200
+
+    r_corr_dis = client.post(
+        f"/api/disruption/corridor?sessionId={s1}",
+        json={"corridor_id": "Alpine_Descent", "disruption_type": "tsr", "direction": "both", "duration_sec": 600.0, "speed_cap_kmh": 50.0, "force": True},
+    )
+    assert r_corr_dis.status_code == 200
+    corr_did = r_corr_dis.json()["disruption"]["id"]
+    assert client.delete(f"/api/disruption/clear/{corr_did}?sessionId={s1}").status_code == 200
+
+    # Operations log export is disallowed before window completion (returns 409)
+    r_premature = client.get(f"/api/sim/logs/export?format=json&sessionId={s1}")
+    assert r_premature.status_code == 409
+
+    # Run a short 2-second window to completion -> log_available becomes True, then one-time download clears it
+    r_short = client.post(
+        f"/api/sim/control?sessionId={s1}",
+        json={"action": "reset", "start_day": "mon", "start_time_sec": 0, "end_day": "mon", "end_time_sec": 2},
+    )
+    assert r_short.status_code == 200
+    r_fin = client.post(f"/api/sim/control?sessionId={s1}", json={"action": "step"})
+    assert r_fin.status_code == 200
+    fin_frame = r_fin.json()["frame"]
+    assert fin_frame["day_completed"] is True
+    assert fin_frame["log_available"] is True
+    assert len(fin_frame["recent_actions"]) <= 5
+
+    # First one-time JSON export succeeds
     r_json_exp = client.get(f"/api/sim/logs/export?format=json&sessionId={s1}")
     assert r_json_exp.status_code == 200
     assert "application/json" in r_json_exp.headers["content-type"]
     rep = r_json_exp.json()
-    assert "operations_log" in rep and len(rep["operations_log"]) > 0
+    assert "operations_log" in rep and len(rep["operations_log"]) >= 1
     assert "cancelled_trains_count" in rep["kpis"]
 
+    # After download, telemetry reports log_available=False and repeat downloads fail with 410 Gone
+    t_after = client.get(f"/api/sim/telemetry?sessionId={s1}").json()
+    assert t_after["log_available"] is False
+    r_second = client.get(f"/api/sim/logs/export?format=csv&sessionId={s1}")
+    assert r_second.status_code == 410
+
+    # Resetting & completing a fresh window re-arms CSV one-time download
+    assert client.post(
+        f"/api/sim/control?sessionId={s1}",
+        json={"action": "reset", "start_day": "mon", "start_time_sec": 0, "end_day": "mon", "end_time_sec": 2},
+    ).status_code == 200
+    assert client.post(f"/api/sim/control?sessionId={s1}", json={"action": "step"}).status_code == 200
     r_csv_exp = client.get(f"/api/sim/logs/export?format=csv&sessionId={s1}")
     assert r_csv_exp.status_code == 200
     assert "text/csv" in r_csv_exp.headers["content-type"]
