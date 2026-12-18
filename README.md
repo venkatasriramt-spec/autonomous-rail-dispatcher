@@ -75,13 +75,19 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ├── frontend/                     # React 19 + Vite 8 Full-Stack Web Application
 │   ├── src/
 │   │   ├── pages/                # HomePage (/), SimulationPage (/simulation), QueryPage (/query), AboutPage (/about)
-│   │   ├── components/           # Navbar, Footer, ErrorBoundary, ScrollToTop, RailMapCanvas, Inspector HUDs
-│   │   ├── api.js                # Model B session ID persistence, fetch & WebSocket helpers
+│   │   ├── components/           # Navbar, Footer, ErrorBoundary, ScrollToTop & sim/ (RailMapCanvas, DisruptionBuilder, StationFocusCard, TrackDisruptionPanel, TrainInspectorPanel)
+│   │   ├── api.js                # Model B ephemeral session ID, fetch & WebSocket helpers
 │   │   ├── App.jsx               # Client-side router
 │   │   └── index.css             # Dark cyber-railway design tokens
+│   ├── .oxlintrc.json            # Frontend linter rules
 │   ├── package.json              # React 19, React Router 7, Lucide-React, Vite 8
 │   └── vite.config.js            # Port 5173 dev server with /api & /ws reverse-proxy to :8000
 │
+├── Dockerfile                    # Multi-stage Node 22 + Python 3.12 full-stack container build
+├── deploy_cloud_run.sh           # Single-container Google Cloud Run deployment script
+├── .dockerignore                 # Container build context exclusions
+├── .gcloudignore                 # Cloud Build upload exclusions
+├── LICENSE                       # MIT License
 ├── README.md                     # Monorepo architecture & quick-start guide
 ├── requirements.txt              # Unified monorepo Python dependencies
 └── .gitignore                    # Root-level ignore rules
@@ -141,8 +147,8 @@ While the railway network graph is entirely synthetic and fictional, its schedul
 ## 3. Quick-Start Guide
 
 ### Prerequisites
-- **Python 3.10+** (pure-Python simulation engine, PyTorch dispatcher, and FastAPI backend — no SUMO required).
-- **Node.js (v20+) & npm** (for the React 19 + Vite 8 frontend).
+- **Python 3.10+** (`3.12` in Docker — pure-Python simulation engine, PyTorch dispatcher, and FastAPI backend, no SUMO required).
+- **Node.js (v20+ / v22 in Docker) & npm** (for the React 19 + Vite 8 frontend).
 
 ### Installation
 ```bash
@@ -191,6 +197,9 @@ cd frontend && npm run dev
 ```bash
 # Run backend API & WebSocket tests
 pytest backend/test_backend.py -v
+
+# Optional: Build and deploy full-stack container (React UI + FastAPI backend) to Google Cloud Run
+bash ./deploy_cloud_run.sh
 ```
 
 ---
@@ -203,12 +212,10 @@ pytest backend/test_backend.py -v
 
 ---
 
-## 6. Academic Attribution, Contributors & License
+## 6. Academic Attribution, Contributor & License
 
 * **Project:** Autonomous Rail Dispatcher (Project 1, Vellore Institute of Technology - VIT)
-* **Contributors:**
+* **Contributor:**
   * **Venkata Sriram Topalli** ([@venkatasriramt-spec](https://github.com/venkatasriramt-spec))
-  * **Ayush M Singh** ([@AYUSHMSINGH2004](https://github.com/AYUSHMSINGH2004))
-  * **Avanish Kushwaha** ([@avanish06](https://github.com/avanish06))
 * **License:** [MIT License](LICENSE)
 

@@ -1,5 +1,7 @@
 node_modules
 dist
 dist-ssr
+.vite
+.oxlint_cache
 *.local
 .DS_Store

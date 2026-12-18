@@ -5,6 +5,15 @@ __pycache__/
 .venv/
 venv/
 
+# Environment variables & SQLite transient files
+.env
+*.env
+.env.*
+*.local
+*.db-wal
+*.db-shm
+*.db-journal
+
 # OS/System files
 .DS_Store
 Thumbs.db

@@ -54,16 +54,16 @@ trains/
 
 Run all commands from the repository root (`autonomous-rail-dispatcher/`):
 
-```powershell
+```bash
 # 1. Generate master timetable & physical rakes roster
-python trains\scripts\generate_master_timetable.py
+python trains/scripts/generate_master_timetable.py
 
 # 2. Export normalized SQLite database (trains/data/trains.db)
-python trains\scripts\export_to_db.py
+python trains/scripts/export_to_db.py
 
 # 3. Validate static graph/DB/rake consistency + 60-hour physics simulation
-python trains\scripts\validate_timetable.py
+python trains/scripts/validate_timetable.py
 
 # 4. Run unit and integration test suite
-python -m unittest trains\scripts\test_trains.py -v
+python -m unittest trains/scripts/test_trains.py -v
 ```
