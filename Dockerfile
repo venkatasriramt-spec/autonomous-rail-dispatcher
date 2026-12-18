@@ -13,7 +13,7 @@ FROM node:22-slim AS frontend-builder
 WORKDIR /build
 
 COPY frontend/package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY frontend/ ./
 RUN npm run build
@@ -44,6 +44,7 @@ RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir -r backend/requirements.txt
 
 COPY . /app
+RUN chmod 644 /app/tracks/network_data/*.json
 COPY --from=frontend-builder /build/dist /app/frontend/dist
 
 EXPOSE 8080

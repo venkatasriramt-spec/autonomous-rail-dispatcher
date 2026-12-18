@@ -21,7 +21,7 @@ echo " Project:       $PROJECT_ID"
 echo " Service Name:  $SERVICE_NAME"
 echo " Region:        $REGION"
 echo " Source:        $(pwd)"
-echo " Resources:     4 vCPUs / 8 GiB RAM (Gen2, Always Allocated, Autoscaling 1..4 Instances)"
+echo " Resources:     4 vCPUs / 8 GiB RAM (Gen2, Always Allocated, Single Stateful Instance)"
 echo "=========================================================="
 
 echo "--> Enabling required APIs (Cloud Run, Cloud Build, Artifact Registry)..."
@@ -41,11 +41,10 @@ gcloud run deploy "$SERVICE_NAME" \
   --no-cpu-throttling \
   --cpu-boost \
   --min-instances 1 \
-  --max-instances 4 \
+  --max-instances 1 \
   --concurrency 80 \
   --timeout 3600 \
-  --session-affinity \
-  --set-env-vars SIM_DAY=mon,SIM_MODEL=hybrid_ai,CORS_ORIGINS="*"
+  --session-affinity
 
 SERVICE_URL=$(gcloud run services describe "$SERVICE_NAME" --project "$PROJECT_ID" --region "$REGION" --format 'value(status.url)')
 

@@ -486,8 +486,9 @@ export default function SimulationPage() {
   ) => {
     setBannerError('');
     if (!sDay || !eDay) {
-      setBannerError('Please choose both Start Day and End Day first.');
-      return;
+      const msg = 'Please choose both Start Day and End Day first.';
+      setBannerError(msg);
+      return { ok: false, error: msg };
     }
     setSimBusy(true);
     try {
@@ -506,8 +507,10 @@ export default function SimulationPage() {
         sessionId
       );
       if (res.frame) setTelemetry(res.frame);
+      return { ok: true };
     } catch (err) {
       setBannerError(err.message);
+      return { ok: false, error: err.message };
     } finally {
       setSimBusy(false);
     }
@@ -616,7 +619,10 @@ export default function SimulationPage() {
 
   const applyDisruptionEndpoint = async (endpoint, payload) => {
     if (!activeDay && startDayInput && endDayInput) {
-      await handleApplyWindow(startDayInput, startTimeInput, endDayInput, endTimeInput);
+      const winRes = await handleApplyWindow(startDayInput, startTimeInput, endDayInput, endTimeInput);
+      if (!winRes?.ok) {
+        throw new Error(winRes?.error || 'Failed to initialize simulation window.');
+      }
     }
     const res = await apiFetch(
       endpoint,

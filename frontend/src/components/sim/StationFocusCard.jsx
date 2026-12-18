@@ -22,6 +22,7 @@ export default function StationFocusCard({
 
   useEffect(() => {
     if (!station) return;
+    setErr('');
     fetch(`/api/timetable/station/${encodeURIComponent(station.id)}?day=${day || 'mon'}`)
       .then((r) => r.json())
       .then((d) => setBoard((d.movements || []).slice(0, 10)))
