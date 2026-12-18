@@ -212,10 +212,10 @@ bash ./deploy_cloud_run.sh
 
 ---
 
-## 6. Academic Attribution, Contributor & License
+## 6. Author & License
 
-* **Project:** Autonomous Rail Dispatcher (Project 1, Vellore Institute of Technology - VIT)
-* **Contributor:**
+* **Project:** Autonomous Rail Dispatcher
+* **Author / Contributor:**
   * **Venkata Sriram Topalli** ([@venkatasriramt-spec](https://github.com/venkatasriramt-spec))
 * **License:** [MIT License](LICENSE)
 
