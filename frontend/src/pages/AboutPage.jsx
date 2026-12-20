@@ -202,8 +202,9 @@ export default function AboutPage() {
     });
 
     // X ticks
+    const step = maxUpd - minUpd > 80 ? 20 : 10;
     const xTickVals = [minUpd];
-    for (let u = 10; u <= maxUpd; u += 10) {
+    for (let u = step; u <= maxUpd; u += step) {
       if (u > minUpd) xTickVals.push(u);
     }
     if (xTickVals[xTickVals.length - 1] !== maxUpd) xTickVals.push(maxUpd);
@@ -308,10 +309,10 @@ export default function AboutPage() {
             <h3>2. Permutation-Equivariant Attention</h3>
             <p>
               <code className="mono">EntityAttentionActorCritic</code> (
-              <code className="mono">d_model=256</code>, <code className="mono">n_heads=8</code>,{' '}
-              <code className="mono">2</code> fleet layers) encodes ego state (
+              <code className="mono">d_model=384</code>, <code className="mono">n_heads=8</code>,{' '}
+              <code className="mono">3</code> fleet layers) encodes ego state (
               <code className="mono">34-dim</code>), up to 10 neighbor trains via cross-attention (
-              <code className="mono">14-dim</code>), 2-hop fleet self-attention, and 4 conflict-aware
+              <code className="mono">14-dim</code>), 3-hop fleet self-attention, and 4 conflict-aware
               candidate routes (<code className="mono">13-dim</code>:{' '}
               <code className="mono">KEEP</code>, <code className="mono">ALT_PLATFORM</code>,{' '}
               <code className="mono">PASSING_LOOP</code>, <code className="mono">DETOUR</code>).

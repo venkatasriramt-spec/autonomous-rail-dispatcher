@@ -22,12 +22,12 @@ from .sim_adapter import HOLD_OPTIONS_SEC, NUM_ROUTE_OPTIONS, SPEED_RATIOS
 
 
 def _masked_logits(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-    """Applies boolean action mask safely (ensuring at least 1 valid logit)."""
+    """Applies boolean action mask safely in fp32 (ensuring at least 1 valid logit)."""
     safe_mask = mask.bool()
     # Fallback if a row happens to be all-False (e.g., padded train slots)
     no_valid = ~safe_mask.any(dim=-1, keepdim=True)
     safe_mask = safe_mask | no_valid
-    return logits.masked_fill(~safe_mask, -1e9)
+    return logits.float().masked_fill(~safe_mask, -1e9)
 
 
 class _FleetBlock(nn.Module):
@@ -48,7 +48,7 @@ class _FleetBlock(nn.Module):
             h_act = h[has_tr]
             tr_kpm = ~train_mask[has_tr]
             f_out, _ = self.attn(h_act, h_act, h_act, key_padding_mask=tr_kpm, need_weights=False)
-            fleet_out[has_tr] = f_out
+            fleet_out[has_tr] = f_out.to(fleet_out.dtype)
         h = self.norm1(h + fleet_out)
         h = self.norm2(h + self.ff(h))
         return h
@@ -150,7 +150,7 @@ class EntityAttentionActorCritic(nn.Module):
             kv_act = kv[has_nb]
             kpm_act = ~nb_m[has_nb]
             attn_out, _ = self.nb_attn(q_act, kv_act, kv_act, key_padding_mask=kpm_act, need_weights=False)
-            ctx[has_nb] = attn_out
+            ctx[has_nb] = attn_out.to(ctx.dtype)
         h = self.nb_norm(h_ego + ctx.reshape(B, N, self.d_model))
 
         # 2. Multi-layer Fleet Self-Attention across active trains
@@ -200,7 +200,7 @@ class EntityAttentionActorCritic(nn.Module):
             kv_act = kv[has_nb]
             kpm_act = ~nb_m[has_nb]
             o_out, _ = self.opt_nb_attn(oq_act, kv_act, kv_act, key_padding_mask=kpm_act, need_weights=False)
-            opt_nb_ctx[has_nb] = o_out
+            opt_nb_ctx[has_nb] = o_out.to(opt_nb_ctx.dtype)
         opt_ctx = self.opt_norm(opt_q + opt_nb_ctx).reshape(B, N, NUM_ROUTE_OPTIONS, self.d_model)
         h_exp = h.unsqueeze(2).expand(-1, -1, NUM_ROUTE_OPTIONS, -1)
         route_logits = self.route_scorer(torch.cat([h_exp, opt_ctx], dim=-1)).squeeze(-1)
@@ -214,7 +214,7 @@ class EntityAttentionActorCritic(nn.Module):
         denom = tm_f.sum(dim=1, keepdim=True).clamp(min=1.0)
         h_pool = (h * tm_f).sum(dim=1, keepdim=True) / denom
         h_pool_exp = h_pool.expand_as(h)
-        values = self.value_head(torch.cat([h, h_pool_exp], dim=-1)).squeeze(-1)
+        values = self.value_head(torch.cat([h, h_pool_exp], dim=-1)).squeeze(-1).float()
         return route_logits, hold_logits, speed_logits, values
 
     @torch.no_grad()

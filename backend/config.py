@@ -88,7 +88,7 @@ MODEL_METADATA: Dict[str, Dict[str, str]] = {
     "ai_entity_ppo": {
         "name": "Entity-Attention PPO",
         "category": "Deep Reinforcement Learning",
-        "description": "Permutation-equivariant actor-critic (d_model=256, 8 attention heads) trained via curriculum PPO on held-out regional slices and full-network windows.",
+        "description": "Permutation-equivariant actor-critic (d_model=384, 8 attention heads, 3 fleet layers) trained via curriculum PPO on held-out regional slices and full-network windows.",
     },
     "smart_lookahead": {
         "name": "Smart Lookahead Heuristic",

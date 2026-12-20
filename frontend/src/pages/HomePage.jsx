@@ -140,7 +140,7 @@ export default function HomePage() {
             </div>
             <h3>Entity-Attention PPO & Hybrid AI</h3>
             <p>
-              Permutation-equivariant actor-critic (d_model=256, 8 attention heads) hot-swappable
+              Permutation-equivariant actor-critic (d_model=384, 8 attention heads, 3 fleet layers) hot-swappable
               mid-simulation alongside Smart Lookahead, Priority Greedy, FIFO, and Static baselines.
             </p>
             <Link to="/about" className="feature-link">

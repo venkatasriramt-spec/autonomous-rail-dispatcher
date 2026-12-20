@@ -9,6 +9,8 @@ Parallel Multi-Core CPU / CUDA-Ready PPO Training Pipeline with:
 """
 
 import argparse
+import contextlib
+import copy
 import json
 import multiprocessing as mp
 import os
@@ -317,10 +319,25 @@ def _worker_loop(conn: Any, worker_id: int, base_seed: int, max_trains: int) -> 
 
 def _stack_obs(obs_list: List[Dict[str, np.ndarray]], device: torch.device) -> Dict[str, torch.Tensor]:
     keys = obs_list[0].keys()
+    if device.type == "cuda":
+        return {
+            k: torch.from_numpy(np.stack([o[k] for o in obs_list], axis=0)).pin_memory().to(device, non_blocking=True)
+            for k in keys
+        }
     return {
         k: torch.from_numpy(np.stack([o[k] for o in obs_list], axis=0)).to(device)
         for k in keys
     }
+
+
+def _masked_kl(cur_logits: torch.Tensor, ref_logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
+    """Mean KL(current || reference) over active train slots (inputs in fp32 with -1e9 invalid mask)."""
+    c_l = cur_logits[mask]
+    r_l = ref_logits[mask]
+    p_c = F.softmax(c_l, dim=-1)
+    lp_c = F.log_softmax(c_l, dim=-1)
+    lp_r = F.log_softmax(r_l, dim=-1)
+    return (p_c * (lp_c - lp_r)).sum(dim=-1).mean()
 
 
 def compute_train_id_gae(
@@ -381,6 +398,7 @@ def evaluate_checkpoint(
     bank: ScenarioBank,
     max_trains: int = 48,
     conns: Optional[List[Any]] = None,
+    use_amp: bool = False,
 ) -> Dict[str, Any]:
     """Evaluates current model deterministically on a held-out validation suite (parallelized when workers available)."""
     model.eval()
@@ -412,7 +430,8 @@ def evaluate_checkpoint(
 
         while active_idx:
             obs_t = _stack_obs([cur_obs[i] for i in active_idx], device)
-            with torch.no_grad():
+            amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if (use_amp and device.type == "cuda") else contextlib.nullcontext()
+            with torch.no_grad(), amp_cm:
                 acts_np = model.act_deterministic(obs_t).cpu().numpy()
             for pos, i in enumerate(active_idx):
                 val_conns[i].send(("step_no_reset", acts_np[pos]))
@@ -470,13 +489,22 @@ def train(args: argparse.Namespace) -> None:
     random.seed(args.seed)
 
     device = torch.device(args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    use_amp = bool(device.type == "cuda" and not args.no_amp)
+    if device.type == "cuda":
+        torch.set_float32_matmul_precision("high")
+        torch.backends.cuda.matmul.allow_tf32 = True
+        torch.backends.cudnn.allow_tf32 = True
     main_threads = 1
     if device.type == "cpu":
         cpu_cnt = os.cpu_count() or 8
         main_threads = args.main_threads if args.main_threads else min(22, max(4, cpu_cnt // 2))
         torch.set_num_threads(main_threads)
 
-    print(f"[Train] Device={device}, MainThreads={main_threads}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}, fleet_layers={args.n_fleet_layers}")
+    print(
+        f"[Train] Device={device}, AMP_BF16={use_amp}, MainThreads={main_threads}, Workers={args.num_workers}, "
+        f"MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}, "
+        f"fleet_layers={args.n_fleet_layers}, bc_kl_coef={args.bc_kl_coef}"
+    )
 
     model = EntityAttentionActorCritic(
         d_model=args.d_model,
@@ -550,7 +578,9 @@ def train(args: argparse.Namespace) -> None:
                     mb_idx = indices[start : start + args.minibatch_size]
                     obs_t = _stack_obs([bc_obs_buf[j] for j in mb_idx], device)
                     act_t = torch.from_numpy(np.stack([bc_act_buf[j] for j in mb_idx], axis=0)).to(device)
-                    r_log, h_log, s_log, _ = model(obs_t)
+                    amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
+                    with amp_cm:
+                        r_log, h_log, s_log, _ = model(obs_t)
                     tm = obs_t["train_mask"]
                     if not tm.any():
                         continue
@@ -611,6 +641,13 @@ def train(args: argparse.Namespace) -> None:
                 )
                 print(f"  [BC Epoch {ep + 1}/12] loss={ep_loss / max(1, n_mb):.4f}{acc_str}")
 
+        # Snapshot frozen BC/resume anchor policy for KL-regularized PPO
+        anchor_model: Optional[EntityAttentionActorCritic] = None
+        if args.bc_kl_coef > 0.0 and (args.bc_steps > 0 or (args.resume and os.path.exists(args.resume))):
+            anchor_model = copy.deepcopy(model).eval()
+            for p in anchor_model.parameters():
+                p.requires_grad_(False)
+
         # --- PPO Training Loop ---
         best_score = -1e9
         best_stage = -1
@@ -618,13 +655,14 @@ def train(args: argparse.Namespace) -> None:
         with open(log_path, "w", encoding="utf-8") as log_f:
             for update in range(1, args.total_updates + 1):
                 frac = update / max(1, args.total_updates)
-                # Cosine LR & entropy schedule: explore conflicts early, tighten precision later
+                # Cosine LR, entropy, & BC-KL schedule: explore conflicts early, tighten precision later
                 cos_f = 0.5 * (1.0 + np.cos(np.pi * frac))
                 cur_lr = args.lr * (0.20 + 0.80 * cos_f)
                 cur_ent_coef = args.ent_coef * (0.25 + 0.75 * cos_f)
+                cur_bc_kl_coef = args.bc_kl_coef * (0.10 + 0.90 * cos_f)
                 for pg in optimizer.param_groups:
                     pg["lr"] = float(cur_lr)
-                stage = 0 if frac < 0.10 else (1 if frac < 0.28 else (2 if frac < 0.65 else 3))
+                stage = 0 if frac < 0.08 else (1 if frac < 0.25 else (2 if frac < 0.55 else 3))
                 stage = max(args.min_stage, stage)
                 if stage >= 2 and best_stage < 2:
                     best_score = -1e9
@@ -657,11 +695,12 @@ def train(args: argparse.Namespace) -> None:
                 cur_obs = [r[0] for r in cur_res]
                 cur_cids = [r[1] for r in cur_res]
 
+                amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
                 for t in range(T):
                     obs_buf.append(cur_obs)
                     c_ids_seq.append(cur_cids)
                     obs_t = _stack_obs(cur_obs, device)
-                    with torch.no_grad():
+                    with torch.no_grad(), amp_cm:
                         acts_t, logp_t, _, vals_t = model.sample_and_eval(obs_t)
                     acts_np = acts_t.cpu().numpy()
                     act_buf[t] = acts_np
@@ -687,7 +726,7 @@ def train(args: argparse.Namespace) -> None:
 
                 # Bootstrap last values
                 last_obs_t = _stack_obs(cur_obs, device)
-                with torch.no_grad():
+                with torch.no_grad(), amp_cm:
                     _, _, _, last_vals_t = model.forward(last_obs_t)
                 last_vals_np = last_vals_t.cpu().numpy()
                 rollout_sec = time.time() - t_roll_start
@@ -702,6 +741,7 @@ def train(args: argparse.Namespace) -> None:
                 flat_obs = [obs_buf[t][w] for t in range(T) for w in range(W)]
                 flat_act = act_buf.reshape(T * W, N, 3)
                 flat_logp = logp_buf.reshape(T * W, N)
+                flat_val = val_buf.reshape(T * W, N)
                 flat_adv = adv_buf.reshape(T * W, N)
                 flat_ret = ret_buf.reshape(T * W, N)
                 flat_mask = mask_buf.reshape(T * W, N)
@@ -724,16 +764,24 @@ def train(args: argparse.Namespace) -> None:
                     for start in range(0, total_samples, args.minibatch_size):
                         mb = inds[start : start + args.minibatch_size]
                         mb_obs = _stack_obs([flat_obs[j] for j in mb], device)
-                        mb_act = torch.from_numpy(flat_act[mb]).to(device)
-                        mb_old_logp = torch.from_numpy(flat_logp[mb]).to(device)
-                        mb_adv = torch.from_numpy(flat_adv[mb]).to(device)
-                        mb_ret = torch.from_numpy(flat_ret[mb]).to(device)
-                        mb_mask = torch.from_numpy(flat_mask[mb]).to(device)
+                        mb_act = torch.from_numpy(flat_act[mb]).to(device, non_blocking=True)
+                        mb_old_logp = torch.from_numpy(flat_logp[mb]).to(device, non_blocking=True)
+                        mb_old_val = torch.from_numpy(flat_val[mb]).to(device, non_blocking=True)
+                        mb_adv = torch.from_numpy(flat_adv[mb]).to(device, non_blocking=True)
+                        mb_ret = torch.from_numpy(flat_ret[mb]).to(device, non_blocking=True)
+                        mb_mask = torch.from_numpy(flat_mask[mb]).to(device, non_blocking=True)
 
                         if not mb_mask.any():
                             continue
 
-                        _, new_logp, ent, new_val = model.sample_and_eval(mb_obs, actions=mb_act)
+                        with amp_cm:
+                            r_log, h_log, s_log, new_val = model.forward(mb_obs)
+                            d_r = torch.distributions.Categorical(logits=r_log)
+                            d_h = torch.distributions.Categorical(logits=h_log)
+                            d_s = torch.distributions.Categorical(logits=s_log)
+                            new_logp = d_r.log_prob(mb_act[..., 0]) + d_h.log_prob(mb_act[..., 1]) + d_s.log_prob(mb_act[..., 2])
+                            ent = d_r.entropy() + d_h.entropy() + d_s.entropy()
+
                         log_ratio = new_logp - mb_old_logp
                         ratio = torch.exp(log_ratio)
                         with torch.no_grad():
@@ -742,10 +790,23 @@ def train(args: argparse.Namespace) -> None:
                         surr1 = ratio * mb_adv
                         surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
                         pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
-                        vf_loss = 0.5 * F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], beta=2.0)
-                        ent_loss = ent[mb_mask].mean()
 
+                        if args.clip_vloss:
+                            v_clipped = mb_old_val + torch.clamp(new_val - mb_old_val, -args.clip_coef, args.clip_coef)
+                            vf_loss_unclipped = F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
+                            vf_loss_clipped = F.smooth_l1_loss(v_clipped[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
+                            vf_loss = 0.5 * torch.max(vf_loss_unclipped, vf_loss_clipped).mean()
+                        else:
+                            vf_loss = 0.5 * F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], beta=2.0)
+
+                        ent_loss = ent[mb_mask].mean()
                         loss = pg_loss + args.vf_coef * vf_loss - float(cur_ent_coef) * ent_loss
+
+                        if anchor_model is not None and cur_bc_kl_coef > 0.0:
+                            with torch.no_grad(), amp_cm:
+                                ar_log, ah_log, as_log, _ = anchor_model.forward(mb_obs)
+                            bc_kl = _masked_kl(r_log, ar_log, mb_mask) + _masked_kl(h_log, ah_log, mb_mask) + _masked_kl(s_log, as_log, mb_mask)
+                            loss = loss + float(cur_bc_kl_coef) * bc_kl
                         optimizer.zero_grad()
                         loss.backward()
                         nn.utils.clip_grad_norm_(model.parameters(), 0.5)
@@ -782,7 +843,7 @@ def train(args: argparse.Namespace) -> None:
                 }
 
                 if update % args.eval_every == 0 or update == args.total_updates:
-                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains), conns=conns)
+                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains), conns=conns, use_amp=use_amp)
                     record.update(val_metrics)
                     # Composite selection score: maximize completion & on-time, penalize deadlocks & delay
                     score = (
@@ -847,7 +908,8 @@ def train(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    default_workers = min(44, max(4, (os.cpu_count() or 8) // 2))
+    cpu_cnt = os.cpu_count() or 8
+    default_workers = min(28, max(4, cpu_cnt - 4)) if torch.cuda.is_available() else min(44, max(4, cpu_cnt // 2))
     parser = argparse.ArgumentParser(description="Train Entity-Attention PPO Rail Dispatcher")
     parser.add_argument("--num-workers", type=int, default=default_workers)
     parser.add_argument("--main-threads", type=int, default=None)
@@ -857,8 +919,12 @@ def main() -> None:
     parser.add_argument("--ppo-epochs", type=int, default=4)
     parser.add_argument("--minibatch-size", type=int, default=128)
     parser.add_argument("--bc-steps", type=int, default=3600)
+    parser.add_argument("--bc-kl-coef", type=float, default=0.04)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--clip-coef", type=float, default=0.2)
+    parser.add_argument("--clip-vloss", action="store_true", default=True)
+    parser.add_argument("--no-clip-vloss", dest="clip_vloss", action="store_false")
+    parser.add_argument("--no-amp", action="store_true", default=False)
     parser.add_argument("--vf-coef", type=float, default=0.5)
     parser.add_argument("--ent-coef", type=float, default=0.025)
     parser.add_argument("--d-model", type=int, default=128)

@@ -48,7 +48,7 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 ├── dispatcher/                   # Autonomous AI Train Dispatching (Entity-Attention PPO & Baselines)
 │   ├── sim_adapter.py            # DispatchableRailSimulator, CandidateRouteGenerator, SimMetrics
 │   ├── features.py               # Permutation-equivariant state extractor & safety action masks
-│   ├── model.py                  # EntityAttentionActorCritic (d_model=256, n_heads=8, 2 fleet layers)
+│   ├── model.py                  # EntityAttentionActorCritic (d_model=384, n_heads=8, 3 fleet layers)
 │   ├── policy.py                 # NeuralDispatcherPolicy (ai_entity_ppo) & HybridAIDispatcher (hybrid_ai)
 │   ├── baselines.py              # StaticBaseline, FIFOBaseline, PriorityGreedyBaseline, SmartLookaheadBaseline
 │   ├── scenarios.py              # Regional slice & full 7-day national timetable scenario generator
@@ -111,7 +111,7 @@ The monorepo is organized into five isolated yet tightly integrated subsystems:
 - *For detailed trains documentation, see [trains/README.md](trains/README.md).*
 
 ### C. Autonomous Dispatcher AI Subsystem (`dispatcher/`)
-- **Entity-Attention PPO (`EntityAttentionActorCritic`):** Permutation-equivariant actor-critic (`d_model=256`, `n_heads=8`, `n_fleet_layers=2`, Route-to-Neighbor cross-attention) operating directly on `DispatchableRailSimulator` (`EGO_DIM=34`, `MAX_NEIGHBORS=10`, `NEIGHBOR_DIM=14`, `NUM_ROUTE_OPTIONS=4`, `OPT_DIM=13`) with factored masked actions (`route_choice`, `hold`, `speed_pacing`).
+- **Entity-Attention PPO (`EntityAttentionActorCritic`):** Permutation-equivariant actor-critic (`d_model=384`, `n_heads=8`, `n_fleet_layers=3`, Route-to-Neighbor cross-attention) operating directly on `DispatchableRailSimulator` (`EGO_DIM=34`, `MAX_NEIGHBORS=10`, `NEIGHBOR_DIM=14`, `NUM_ROUTE_OPTIONS=4`, `OPT_DIM=13`) with factored masked actions (`route_choice`, `hold`, `speed_pacing`).
 - **Six Dispatching Policies:**
   - `hybrid_ai` — Entity-Attention PPO paired with deterministic interlocking guardrails (mandatory outage detours, occupied platform swaps, passing-loop yield checks, single-track meet holds, and green-wave pacing).
   - `ai_entity_ppo` — Standalone neural Entity-Attention PPO policy (`dispatcher/models/best_model.pt`).
