@@ -22,7 +22,7 @@ if ROOT_DIR not in sys.path:
 
 from dispatcher.baselines import FIFOBaseline, SmartLookaheadBaseline
 from dispatcher.env import RailDispatchEnv
-from dispatcher.features import build_pool_context, extract_train_observation
+from dispatcher.features import EGO_DIM, MAX_NEIGHBORS, NEIGHBOR_DIM, OPT_DIM, build_pool_context, extract_train_observation
 from dispatcher.model import EntityAttentionActorCritic
 from dispatcher.policy import HybridAIDispatcher, NeuralDispatcherPolicy
 from dispatcher.scenarios import ScenarioBank
@@ -103,9 +103,9 @@ class TestDispatcherAdapterAndEnv(unittest.TestCase):
         ep = self.bank.build_slice_episode("alpine_zero_shot_test", seed=15, severity="medium", num_passenger=8, num_freight=3)
         env = RailDispatchEnv(lambda: ep, max_trains=12, decision_interval_sec=20.0, max_decision_steps=30)
         obs = env.reset()
-        self.assertEqual(obs["ego"].shape, (12, 30))
-        self.assertEqual(obs["neighbors"].shape, (12, 10, 14))
-        self.assertEqual(obs["route_opts"].shape, (12, 4, 10))
+        self.assertEqual(obs["ego"].shape, (12, EGO_DIM))
+        self.assertEqual(obs["neighbors"].shape, (12, MAX_NEIGHBORS, NEIGHBOR_DIM))
+        self.assertEqual(obs["route_opts"].shape, (12, 4, OPT_DIM))
 
         model = EntityAttentionActorCritic(d_model=64)
         obs_t = {k: torch.from_numpy(v[None, ...]) for k, v in obs.items()}

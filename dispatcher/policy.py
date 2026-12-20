@@ -53,16 +53,31 @@ class NeuralDispatcherPolicy(BaseDispatcherPolicy):
 
         d_model = 128
         n_heads = 4
+        n_fleet_layers = 2
+        ego_dim = EGO_DIM
+        neighbor_dim = NEIGHBOR_DIM
+        opt_dim = OPT_DIM
         state_dict = None
         if checkpoint_path:
             ckpt = torch.load(checkpoint_path, map_location=self.device, weights_only=True)
             if isinstance(ckpt, dict) and "model_state_dict" in ckpt:
                 d_model = int(ckpt.get("d_model", 128))
                 n_heads = int(ckpt.get("n_heads", 4))
+                n_fleet_layers = int(ckpt.get("n_fleet_layers", 2))
+                ego_dim = int(ckpt.get("ego_dim", EGO_DIM))
+                neighbor_dim = int(ckpt.get("neighbor_dim", NEIGHBOR_DIM))
+                opt_dim = int(ckpt.get("opt_dim", OPT_DIM))
                 state_dict = ckpt["model_state_dict"]
             else:
                 state_dict = ckpt
-        self.model = EntityAttentionActorCritic(d_model=d_model, n_heads=n_heads).to(self.device)
+        self.model = EntityAttentionActorCritic(
+            ego_dim=ego_dim,
+            neighbor_dim=neighbor_dim,
+            opt_dim=opt_dim,
+            d_model=d_model,
+            n_heads=n_heads,
+            n_fleet_layers=n_fleet_layers,
+        ).to(self.device)
         if state_dict is not None:
             self.model.load_state_dict(state_dict)
         self.model.eval()

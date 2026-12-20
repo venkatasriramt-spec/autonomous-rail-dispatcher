@@ -22,10 +22,10 @@ from .sim_adapter import (
     DispatchableRailSimulator,
 )
 
-EGO_DIM = 30
+EGO_DIM = 34
 MAX_NEIGHBORS = 10
 NEIGHBOR_DIM = 14
-OPT_DIM = 10
+OPT_DIM = 13
 
 SERVICE_CLASS_INDEX = {
     "HighSpeed": 0,
@@ -129,6 +129,79 @@ def build_pool_context(
         nb_y = float(nb_node.get("y", 0.0))
         ctx[nb.train_id] = (nb_blocks, nb_block_pos, nb_tokens, nb_next_st, nb_x, nb_y)
     return ctx
+
+
+def _station_platform_saturation(sim: DispatchableRailSimulator, station_id: Optional[str]) -> float:
+    if not station_id:
+        return 0.0
+    cache = getattr(sim, "_feat_stn_sat_cache", None)
+    cache_t = getattr(sim, "_feat_stn_sat_time", -1.0)
+    if cache is None or abs(cache_t - sim.time_sec) > 1e-6:
+        cache = {}
+        sim._feat_stn_sat_cache = cache
+        sim._feat_stn_sat_time = sim.time_sec
+    if station_id in cache:
+        return cache[station_id]
+    st = sim.graph.stations_by_id.get(station_id)
+    if not st:
+        cache[station_id] = 0.0
+        return 0.0
+    plat_ids = st.get("platform_edge_ids", ())
+    if not plat_ids:
+        cache[station_id] = 0.0
+        return 0.0
+    il = sim.interlocking
+    occ = 0
+    for eid in plat_ids:
+        bid = sim.graph.block_of_edge.get(eid)
+        if bid and (il.block_owner.get(bid) or il.current_owner_of_resource(bid)) is not None:
+            occ += 1
+    sat = float(occ / len(plat_ids))
+    cache[station_id] = sat
+    return sat
+
+
+def _option_conflict_signals(
+    sim: DispatchableRailSimulator,
+    tr: TrainState,
+    opt_edges: Sequence[str],
+    start_idx: int,
+    pool: Sequence[TrainState],
+    ctx: Dict[str, Tuple[Set[str], Dict[str, int], Dict[str, str], Optional[str], float, float]],
+) -> Tuple[float, float]:
+    """Returns (highest_conflicting_priority_norm, has_opposing_single_track) for a candidate option."""
+    graph = sim.graph
+    il = sim.interlocking
+    max_threat = 0.0
+    opt_tokens: Dict[str, str] = {}
+    for eid in opt_edges[start_idx : start_idx + 24]:
+        bid = graph.block_of_edge.get(eid)
+        if bid:
+            owner = il.block_owner.get(bid) or il.current_owner_of_resource(bid)
+            if owner is not None and owner != tr.train_id:
+                o_tr = sim.trains.get(owner)
+                o_prio = o_tr.priority if o_tr is not None else 3
+                threat = float(np.clip((6 - o_prio) / 5.0, 0.2, 1.0))
+                if threat > max_threat:
+                    max_threat = threat
+        tok = graph.single_track_edge_span.get(eid)
+        if tok and tok not in opt_tokens:
+            opt_tokens[tok] = eid[-3:] if eid.endswith(("_fw", "_bw")) else ""
+
+    has_opp_st = 0.0
+    if opt_tokens:
+        for nb in pool:
+            if nb.train_id == tr.train_id or nb.status in ("completed", "cancelled", "waiting_inbound"):
+                continue
+            nb_tokens = ctx[nb.train_id][2]
+            for tok, my_d in opt_tokens.items():
+                nb_d = nb_tokens.get(tok)
+                if nb_d is not None and my_d and nb_d and nb_d != my_d:
+                    has_opp_st = 1.0
+                    break
+            if has_opp_st > 0.5:
+                break
+    return max_threat, has_opp_st
 
 
 def extract_train_observation(
@@ -319,10 +392,24 @@ def extract_train_observation(
     if opposing_st_conflict:
         ego[25] = 2.0  # Strong signal of opposing single-track conflict
 
+    # Turnaround urgency, destination/stop platform saturation, hold cooldown, and red-signal stall flag
+    turn_urgency = 0.0
+    if tr.next_train_id and tr.next_train_id in sim.trains:
+        nxt_tr = sim.trains[tr.next_train_id]
+        est_arr_sec = sim.time_sec + est_rem_sec
+        turn_slack = nxt_tr.scheduled_departure_sec - est_arr_sec
+        turn_urgency = float(np.clip(1.0 - max(0.0, turn_slack) / 900.0, 0.0, 1.0))
+    ego[30] = turn_urgency
+    ego[31] = _station_platform_saturation(sim, next_st_id)
+    last_hold_age = sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)
+    ego[32] = float(np.clip(1.0 - last_hold_age / 240.0, 0.0, 1.0))
+    ego[33] = 1.0 if (tr.status == "running" and tr.speed_mps < 0.2 and sim.time_sec >= tr.hold_until_sec) else 0.0
+
     # 3. Candidate Route Options (4 x OPT_DIM) + route_mask
     opts = route_gen.get_candidates(tr)
     route_feats = np.zeros((NUM_ROUTE_OPTIONS, OPT_DIM), dtype=np.float32)
     route_mask = np.zeros(NUM_ROUTE_OPTIONS, dtype=bool)
+    keep_confs = opts[ROUTE_KEEP].conflicts_count
     for idx, opt in enumerate(opts):
         route_mask[idx] = bool(opt.valid)
         route_feats[idx, 0] = 1.0 if opt.valid else 0.0
@@ -332,6 +419,13 @@ def extract_train_observation(
         route_feats[idx, 7] = 1.0 if opt.blocked_edges_avoided > 0 else 0.0
         route_feats[idx, 8] = 1.0 if opt.target_platform_free else 0.0
         route_feats[idx, 9] = 1.0 if (opt.uses_passing_loop or opt.uses_opposite_track) else 0.0
+        if opt.valid:
+            opt_edges = tr.route_edges if opt.new_edges is None else opt.new_edges
+            opt_start = tr.edge_idx if opt.new_edges is None else 0
+            max_threat, has_opp_st = _option_conflict_signals(sim, tr, opt_edges, opt_start, pool, ctx)
+            route_feats[idx, 10] = max_threat
+            route_feats[idx, 11] = has_opp_st
+            route_feats[idx, 12] = float(np.clip((keep_confs - opt.conflicts_count) / 5.0, -1.0, 1.0))
 
     if not route_mask.any():
         route_mask[ROUTE_KEEP] = True
@@ -359,11 +453,12 @@ def extract_train_observation(
         hold_mask[1:] = False
         speed_mask[1:] = False
     else:
+        allow_hold_for_occ = (occ_cnt > 0) and (tr.priority >= 3 or tr.speed_mps < 2.0 or stop_plat_busy > 0.5)
         if (
             (sim.time_sec < tr.hold_until_sec - 1.0)
-            or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 150.0)
+            or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 180.0)
             or (tr.status in ("dwelling", "reversing") and tr.dwell_remaining_sec > 30.0)
-            or (not opposing_st_conflict and not faster_behind_conflict and occ_cnt == 0)
+            or (not opposing_st_conflict and not faster_behind_conflict and not allow_hold_for_occ)
         ):
             hold_mask[1:] = False
         if tr.status in ("dwelling", "reversing"):

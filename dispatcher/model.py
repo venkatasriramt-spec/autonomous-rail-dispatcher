@@ -30,6 +30,30 @@ def _masked_logits(logits: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
     return logits.masked_fill(~safe_mask, -1e9)
 
 
+class _FleetBlock(nn.Module):
+    def __init__(self, d_model: int, n_heads: int) -> None:
+        super().__init__()
+        self.attn = nn.MultiheadAttention(embed_dim=d_model, num_heads=n_heads, batch_first=True)
+        self.norm1 = nn.LayerNorm(d_model)
+        self.ff = nn.Sequential(
+            nn.Linear(d_model, d_model * 2),
+            nn.SiLU(),
+            nn.Linear(d_model * 2, d_model),
+        )
+        self.norm2 = nn.LayerNorm(d_model)
+
+    def forward(self, h: torch.Tensor, train_mask: torch.Tensor, has_tr: torch.Tensor) -> torch.Tensor:
+        fleet_out = torch.zeros_like(h)
+        if has_tr.any():
+            h_act = h[has_tr]
+            tr_kpm = ~train_mask[has_tr]
+            f_out, _ = self.attn(h_act, h_act, h_act, key_padding_mask=tr_kpm, need_weights=False)
+            fleet_out[has_tr] = f_out
+        h = self.norm1(h + fleet_out)
+        h = self.norm2(h + self.ff(h))
+        return h
+
+
 class EntityAttentionActorCritic(nn.Module):
     def __init__(
         self,
@@ -38,9 +62,15 @@ class EntityAttentionActorCritic(nn.Module):
         opt_dim: int = OPT_DIM,
         d_model: int = 128,
         n_heads: int = 4,
+        n_fleet_layers: int = 2,
     ) -> None:
         super().__init__()
+        self.ego_dim = ego_dim
+        self.neighbor_dim = neighbor_dim
+        self.opt_dim = opt_dim
         self.d_model = d_model
+        self.n_heads = n_heads
+        self.n_fleet_layers = n_fleet_layers
 
         self.ego_net = nn.Sequential(
             nn.Linear(ego_dim, d_model),
@@ -60,25 +90,23 @@ class EntityAttentionActorCritic(nn.Module):
         self.nb_attn = nn.MultiheadAttention(embed_dim=d_model, num_heads=n_heads, batch_first=True)
         self.nb_norm = nn.LayerNorm(d_model)
 
-        # Fleet-level train-to-train coordination self-attention
-        self.fleet_attn = nn.MultiheadAttention(embed_dim=d_model, num_heads=n_heads, batch_first=True)
-        self.fleet_norm = nn.LayerNorm(d_model)
-        self.fleet_ff = nn.Sequential(
-            nn.Linear(d_model, d_model * 2),
-            nn.SiLU(),
-            nn.Linear(d_model * 2, d_model),
+        # Multi-hop Fleet-level train-to-train coordination self-attention
+        self.fleet_layers = nn.ModuleList(
+            [_FleetBlock(d_model=d_model, n_heads=n_heads) for _ in range(n_fleet_layers)]
         )
-        self.ff_norm = nn.LayerNorm(d_model)
 
-        # Candidate Route Option Scorer
+        # Conflict-Aware Candidate Route Option Scorer (cross-attends over nearby trains)
         self.opt_net = nn.Sequential(
-            nn.Linear(opt_dim, 64),
+            nn.Linear(opt_dim, d_model),
+            nn.LayerNorm(d_model),
             nn.SiLU(),
         )
+        self.opt_nb_attn = nn.MultiheadAttention(embed_dim=d_model, num_heads=n_heads, batch_first=True)
+        self.opt_norm = nn.LayerNorm(d_model)
         self.route_scorer = nn.Sequential(
-            nn.Linear(d_model + 64, 64),
+            nn.Linear(d_model * 2, 128),
             nn.SiLU(),
-            nn.Linear(64, 1),
+            nn.Linear(128, 1),
         )
 
         # Hold & Speed Pacing Heads
@@ -100,13 +128,13 @@ class EntityAttentionActorCritic(nn.Module):
             nn.Linear(128, 1),
         )
 
-    def encode(
+    def _encode_with_nb(
         self,
         ego: torch.Tensor,           # (B, N, EGO_DIM)
         neighbors: torch.Tensor,     # (B, N, K, NEIGHBOR_DIM)
         neighbor_mask: torch.Tensor, # (B, N, K) bool
         train_mask: torch.Tensor,    # (B, N) bool
-    ) -> torch.Tensor:
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         B, N, K, _ = neighbors.shape
         h_ego = self.ego_net(ego)  # (B, N, D)
 
@@ -125,16 +153,20 @@ class EntityAttentionActorCritic(nn.Module):
             ctx[has_nb] = attn_out
         h = self.nb_norm(h_ego + ctx.reshape(B, N, self.d_model))
 
-        # 2. Fleet Self-Attention across active trains
+        # 2. Multi-layer Fleet Self-Attention across active trains
         has_tr = train_mask.any(dim=-1)
-        fleet_out = torch.zeros_like(h)
-        if has_tr.any():
-            h_act = h[has_tr]
-            tr_kpm = ~train_mask[has_tr]
-            f_out, _ = self.fleet_attn(h_act, h_act, h_act, key_padding_mask=tr_kpm, need_weights=False)
-            fleet_out[has_tr] = f_out
-        h = self.fleet_norm(h + fleet_out)
-        h = self.ff_norm(h + self.fleet_ff(h))
+        for layer in self.fleet_layers:
+            h = layer(h, train_mask, has_tr)
+        return h, kv, nb_m, has_nb
+
+    def encode(
+        self,
+        ego: torch.Tensor,           # (B, N, EGO_DIM)
+        neighbors: torch.Tensor,     # (B, N, K, NEIGHBOR_DIM)
+        neighbor_mask: torch.Tensor, # (B, N, K) bool
+        train_mask: torch.Tensor,    # (B, N) bool
+    ) -> torch.Tensor:
+        h, _, _, _ = self._encode_with_nb(ego, neighbors, neighbor_mask, train_mask)
         return h
 
     def forward(
@@ -156,12 +188,22 @@ class EntityAttentionActorCritic(nn.Module):
         speed_mask = obs["speed_mask"]
         train_mask = obs["train_mask"]
 
-        h = self.encode(ego, neighbors, neighbor_mask, train_mask)  # (B, N, D)
+        B, N, _ = ego.shape
+        h, kv, nb_m, has_nb = self._encode_with_nb(ego, neighbors, neighbor_mask, train_mask)  # (B, N, D)
 
-        # Route option scoring
-        opt_emb = self.opt_net(route_opts)  # (B, N, 4, 64)
+        # Route option scoring with Option-to-Neighbor cross-attention
+        opt_emb = self.opt_net(route_opts) + h.unsqueeze(2)  # (B, N, 4, D)
+        opt_q = opt_emb.reshape(B * N, NUM_ROUTE_OPTIONS, self.d_model)
+        opt_nb_ctx = torch.zeros_like(opt_q)
+        if has_nb.any():
+            oq_act = opt_q[has_nb]
+            kv_act = kv[has_nb]
+            kpm_act = ~nb_m[has_nb]
+            o_out, _ = self.opt_nb_attn(oq_act, kv_act, kv_act, key_padding_mask=kpm_act, need_weights=False)
+            opt_nb_ctx[has_nb] = o_out
+        opt_ctx = self.opt_norm(opt_q + opt_nb_ctx).reshape(B, N, NUM_ROUTE_OPTIONS, self.d_model)
         h_exp = h.unsqueeze(2).expand(-1, -1, NUM_ROUTE_OPTIONS, -1)
-        route_logits = self.route_scorer(torch.cat([h_exp, opt_emb], dim=-1)).squeeze(-1)
+        route_logits = self.route_scorer(torch.cat([h_exp, opt_ctx], dim=-1)).squeeze(-1)
         route_logits = _masked_logits(route_logits, route_mask)
 
         hold_logits = _masked_logits(self.hold_head(h), hold_mask)

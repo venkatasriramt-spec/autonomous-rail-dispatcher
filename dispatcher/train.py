@@ -23,6 +23,9 @@ import torch.nn.functional as F
 
 from .env import RailDispatchEnv
 from .features import (
+    EGO_DIM,
+    NEIGHBOR_DIM,
+    OPT_DIM,
     _next_stop_info,
     _upcoming_block_set,
     _upcoming_single_track_tokens,
@@ -95,7 +98,7 @@ def _sample_curriculum_spec(
             inject_disruptions=True,
             dt_sec=2.0,
         )
-    else:
+    elif stage == 2:
         if rng.random() < 0.65:
             win = rng.choice(["morning_peak", "midday_freight", "evening_peak", "night_owl"])
             sev = rng.choice(["light", "medium", "heavy"])
@@ -105,7 +108,7 @@ def _sample_curriculum_spec(
                 severity=sev,
                 inject_disruptions=True,
                 dt_sec=2.0,
-                max_rakes=60,
+                max_rakes=72,
             )
         sl = rng.choice(train_slices)
         sev = rng.choice(["light", "medium", "heavy"])
@@ -115,6 +118,31 @@ def _sample_curriculum_spec(
             severity=sev,
             num_passenger=rng.randint(18, 28),
             num_freight=rng.randint(6, 10),
+            window_hours=2.5,
+            horizon_hours=5.0,
+            inject_disruptions=True,
+            dt_sec=2.0,
+        )
+    else:
+        if rng.random() < 0.75:
+            win = rng.choice(["morning_peak", "midday_freight", "evening_peak", "night_owl"])
+            sev = rng.choice(["light", "medium", "heavy"])
+            return bank.build_master_window_episode(
+                window_name=win,
+                seed=rng.choice([41, 42, 43, 44, 45, 46, 47, 48]),
+                severity=sev,
+                inject_disruptions=True,
+                dt_sec=2.0,
+                max_rakes=None,
+            )
+        sl = rng.choice(train_slices)
+        sev = rng.choice(["medium", "heavy"])
+        return bank.build_slice_episode(
+            sl,
+            seed=p_seed,
+            severity=sev,
+            num_passenger=rng.randint(20, 30),
+            num_freight=rng.randint(8, 12),
             window_hours=2.5,
             horizon_hours=5.0,
             inject_disruptions=True,
@@ -360,13 +388,13 @@ def evaluate_checkpoint(
         bank.build_slice_episode("alpine_zero_shot_val", seed=77, severity="medium", num_passenger=18, num_freight=6),
         bank.build_slice_episode("coastal_industrial_split_val", seed=88, severity="heavy", num_passenger=18, num_freight=6),
         bank.build_slice_episode("alpine_east_holdout_val", seed=99, severity="medium", num_passenger=18, num_freight=6),
-        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=48),
-        bank.build_master_window_episode("morning_peak", seed=42, severity="none", inject_disruptions=False, max_rakes=36),
-        bank.build_master_window_episode("morning_peak", seed=45, severity="heavy", max_rakes=48),
-        bank.build_master_window_episode("evening_peak", seed=43, severity="medium", max_rakes=48),
-        bank.build_master_window_episode("evening_peak", seed=46, severity="heavy", max_rakes=48),
-        bank.build_master_window_episode("midday_freight", seed=44, severity="heavy", max_rakes=48),
-        bank.build_master_window_episode("night_owl", seed=47, severity="medium", max_rakes=48),
+        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=72),
+        bank.build_master_window_episode("morning_peak", seed=42, severity="none", inject_disruptions=False, max_rakes=48),
+        bank.build_master_window_episode("morning_peak", seed=45, severity="heavy", max_rakes=None),
+        bank.build_master_window_episode("evening_peak", seed=43, severity="medium", max_rakes=None),
+        bank.build_master_window_episode("evening_peak", seed=46, severity="heavy", max_rakes=72),
+        bank.build_master_window_episode("midday_freight", seed=44, severity="heavy", max_rakes=None),
+        bank.build_master_window_episode("night_owl", seed=47, severity="medium", max_rakes=None),
     ]
     total_done = 0
     total_trains = 0
@@ -448,9 +476,13 @@ def train(args: argparse.Namespace) -> None:
         main_threads = args.main_threads if args.main_threads else min(22, max(4, cpu_cnt // 2))
         torch.set_num_threads(main_threads)
 
-    print(f"[Train] Device={device}, MainThreads={main_threads}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}")
+    print(f"[Train] Device={device}, MainThreads={main_threads}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}, fleet_layers={args.n_fleet_layers}")
 
-    model = EntityAttentionActorCritic(d_model=args.d_model, n_heads=args.n_heads).to(device)
+    model = EntityAttentionActorCritic(
+        d_model=args.d_model,
+        n_heads=args.n_heads,
+        n_fleet_layers=args.n_fleet_layers,
+    ).to(device)
     if args.resume and os.path.exists(args.resume):
         ckpt = torch.load(args.resume, map_location=device, weights_only=True)
         sd = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
@@ -592,9 +624,9 @@ def train(args: argparse.Namespace) -> None:
                 cur_ent_coef = args.ent_coef * (0.25 + 0.75 * cos_f)
                 for pg in optimizer.param_groups:
                     pg["lr"] = float(cur_lr)
-                stage = 0 if frac < 0.12 else (1 if frac < 0.35 else 2)
+                stage = 0 if frac < 0.10 else (1 if frac < 0.28 else (2 if frac < 0.65 else 3))
                 stage = max(args.min_stage, stage)
-                if stage == 2 and best_stage < 2:
+                if stage >= 2 and best_stage < 2:
                     best_score = -1e9
                 best_stage = max(best_stage, stage)
                 for c in conns:
@@ -769,6 +801,10 @@ def train(args: argparse.Namespace) -> None:
                                 "val_metrics": val_metrics,
                                 "d_model": args.d_model,
                                 "n_heads": args.n_heads,
+                                "n_fleet_layers": args.n_fleet_layers,
+                                "ego_dim": EGO_DIM,
+                                "neighbor_dim": NEIGHBOR_DIM,
+                                "opt_dim": OPT_DIM,
                             },
                             ckpt_path,
                         )
@@ -786,7 +822,16 @@ def train(args: argparse.Namespace) -> None:
 
         # Save final checkpoint too
         torch.save(
-            {"model_state_dict": model.state_dict(), "update": args.total_updates, "d_model": args.d_model, "n_heads": args.n_heads},
+            {
+                "model_state_dict": model.state_dict(),
+                "update": args.total_updates,
+                "d_model": args.d_model,
+                "n_heads": args.n_heads,
+                "n_fleet_layers": args.n_fleet_layers,
+                "ego_dim": EGO_DIM,
+                "neighbor_dim": NEIGHBOR_DIM,
+                "opt_dim": OPT_DIM,
+            },
             os.path.join(args.model_dir, "final_model.pt"),
         )
     finally:
@@ -818,6 +863,7 @@ def main() -> None:
     parser.add_argument("--ent-coef", type=float, default=0.025)
     parser.add_argument("--d-model", type=int, default=128)
     parser.add_argument("--n-heads", type=int, default=4)
+    parser.add_argument("--n-fleet-layers", type=int, default=2)
     parser.add_argument("--target-kl", type=float, default=0.025)
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
