@@ -230,9 +230,7 @@ class RailDispatchEnv:
             hold_sec = HOLD_OPTIONS_SEC[h_act] if 0 <= h_act < len(HOLD_OPTIONS_SEC) else 0.0
             if hold_sec > 0.0:
                 if self.sim.apply_hold(tid, hold_sec):
-                    if opposing_st or faster_behind:
-                        action_costs[i] -= 0.02
-                    else:
+                    if not (opposing_st or faster_behind):
                         action_costs[i] -= 0.08
 
             ratio = SPEED_RATIOS[s_act] if 0 <= s_act < len(SPEED_RATIOS) else 1.0

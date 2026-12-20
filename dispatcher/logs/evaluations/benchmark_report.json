@@ -3,7 +3,7 @@
     {
       "policy": "static",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 3.3,
+      "wall_sec": 1.43,
       "total_trains": 24,
       "completed_trains": 17,
       "total_revenue": 24,
@@ -26,7 +26,7 @@
     {
       "policy": "fifo",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 2.47,
+      "wall_sec": 0.98,
       "total_trains": 24,
       "completed_trains": 22,
       "total_revenue": 24,
@@ -49,7 +49,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 1.21,
+      "wall_sec": 0.49,
       "total_trains": 24,
       "completed_trains": 24,
       "total_revenue": 24,
@@ -72,7 +72,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 1.39,
+      "wall_sec": 0.51,
       "total_trains": 24,
       "completed_trains": 24,
       "total_revenue": 24,
@@ -95,7 +95,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 5.55,
+      "wall_sec": 2.02,
       "total_trains": 24,
       "completed_trains": 24,
       "total_revenue": 24,
@@ -109,8 +109,8 @@
       "mean_delay_sec": 255.32,
       "on_time_pct": 41.67,
       "signal_stops": 6,
-      "total_wait_sec": 290.0,
-      "braking_energy_proxy": 3593.6,
+      "total_wait_sec": 296.0,
+      "braking_energy_proxy": 3852.6,
       "reroutes": 12,
       "holds": 0,
       "speed_advisories": 6
@@ -118,7 +118,7 @@
     {
       "policy": "hybrid_ai",
       "scenario": "alpine_zero_shot_test_s201_medium",
-      "wall_sec": 5.63,
+      "wall_sec": 2.1,
       "total_trains": 24,
       "completed_trains": 24,
       "total_revenue": 24,
@@ -132,16 +132,16 @@
       "mean_delay_sec": 280.06,
       "on_time_pct": 37.5,
       "signal_stops": 13,
-      "total_wait_sec": 548.0,
-      "braking_energy_proxy": 3822.2,
+      "total_wait_sec": 552.0,
+      "braking_energy_proxy": 3925.2,
       "reroutes": 12,
       "holds": 9,
-      "speed_advisories": 18
+      "speed_advisories": 28
     },
     {
       "policy": "static",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 1.18,
+      "wall_sec": 0.44,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -164,7 +164,7 @@
     {
       "policy": "fifo",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 2.05,
+      "wall_sec": 1.07,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -187,7 +187,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 1.98,
+      "wall_sec": 0.91,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -210,7 +210,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 2.22,
+      "wall_sec": 0.93,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -233,7 +233,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 5.78,
+      "wall_sec": 2.35,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -244,19 +244,19 @@
       "completion_pct": 100.0,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 283.81,
+      "mean_delay_sec": 283.66,
       "on_time_pct": 32.14,
       "signal_stops": 14,
       "total_wait_sec": 310.0,
       "braking_energy_proxy": 9103.2,
       "reroutes": 4,
       "holds": 0,
-      "speed_advisories": 4
+      "speed_advisories": 10
     },
     {
       "policy": "hybrid_ai",
       "scenario": "alpine_zero_shot_test_s202_heavy",
-      "wall_sec": 6.35,
+      "wall_sec": 2.34,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -267,19 +267,19 @@
       "completion_pct": 100.0,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 284.81,
+      "mean_delay_sec": 284.66,
       "on_time_pct": 32.14,
       "signal_stops": 12,
       "total_wait_sec": 264.0,
       "braking_energy_proxy": 8115.8,
       "reroutes": 4,
       "holds": 0,
-      "speed_advisories": 106
+      "speed_advisories": 102
     },
     {
       "policy": "static",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 2.81,
+      "wall_sec": 1.19,
       "total_trains": 27,
       "completed_trains": 18,
       "total_revenue": 27,
@@ -302,7 +302,7 @@
     {
       "policy": "fifo",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 3.72,
+      "wall_sec": 1.16,
       "total_trains": 27,
       "completed_trains": 27,
       "total_revenue": 27,
@@ -325,7 +325,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 2.61,
+      "wall_sec": 1.0,
       "total_trains": 27,
       "completed_trains": 27,
       "total_revenue": 27,
@@ -348,7 +348,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 2.85,
+      "wall_sec": 1.03,
       "total_trains": 27,
       "completed_trains": 27,
       "total_revenue": 27,
@@ -371,7 +371,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 7.78,
+      "wall_sec": 2.66,
       "total_trains": 27,
       "completed_trains": 27,
       "total_revenue": 27,
@@ -389,12 +389,12 @@
       "braking_energy_proxy": 1157.7,
       "reroutes": 11,
       "holds": 0,
-      "speed_advisories": 0
+      "speed_advisories": 2
     },
     {
       "policy": "hybrid_ai",
       "scenario": "alpine_east_holdout_test_s203_medium",
-      "wall_sec": 6.4,
+      "wall_sec": 2.73,
       "total_trains": 27,
       "completed_trains": 27,
       "total_revenue": 27,
@@ -412,12 +412,12 @@
       "braking_energy_proxy": 1430.2,
       "reroutes": 13,
       "holds": 1,
-      "speed_advisories": 88
+      "speed_advisories": 91
     },
     {
       "policy": "static",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 2.09,
+      "wall_sec": 0.85,
       "total_trains": 28,
       "completed_trains": 22,
       "total_revenue": 28,
@@ -440,7 +440,7 @@
     {
       "policy": "fifo",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 2.71,
+      "wall_sec": 1.18,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -463,7 +463,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 2.78,
+      "wall_sec": 0.98,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -486,7 +486,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 2.87,
+      "wall_sec": 0.99,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -509,7 +509,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 6.61,
+      "wall_sec": 2.82,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -520,19 +520,19 @@
       "completion_pct": 100.0,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 453.65,
+      "mean_delay_sec": 454.58,
       "on_time_pct": 32.14,
       "signal_stops": 4,
       "total_wait_sec": 1038.0,
       "braking_energy_proxy": 1562.2,
       "reroutes": 9,
-      "holds": 0,
-      "speed_advisories": 0
+      "holds": 1,
+      "speed_advisories": 18
     },
     {
       "policy": "hybrid_ai",
       "scenario": "coastal_industrial_split_test_s204_heavy",
-      "wall_sec": 8.88,
+      "wall_sec": 2.88,
       "total_trains": 28,
       "completed_trains": 28,
       "total_revenue": 28,
@@ -543,19 +543,19 @@
       "completion_pct": 100.0,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 455.51,
+      "mean_delay_sec": 455.44,
       "on_time_pct": 32.14,
       "signal_stops": 4,
       "total_wait_sec": 1034.0,
       "braking_energy_proxy": 1521.1,
       "reroutes": 9,
-      "holds": 0,
-      "speed_advisories": 28
+      "holds": 1,
+      "speed_advisories": 32
     },
     {
       "policy": "static",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 24.97,
+      "wall_sec": 14.35,
       "total_trains": 227,
       "completed_trains": 58,
       "total_revenue": 140,
@@ -578,7 +578,7 @@
     {
       "policy": "fifo",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 47.5,
+      "wall_sec": 26.47,
       "total_trains": 227,
       "completed_trains": 191,
       "total_revenue": 140,
@@ -601,7 +601,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 42.48,
+      "wall_sec": 24.34,
       "total_trains": 227,
       "completed_trains": 202,
       "total_revenue": 140,
@@ -624,7 +624,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 44.66,
+      "wall_sec": 24.4,
       "total_trains": 227,
       "completed_trains": 202,
       "total_revenue": 140,
@@ -647,7 +647,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 59.3,
+      "wall_sec": 35.79,
       "total_trains": 227,
       "completed_trains": 203,
       "total_revenue": 140,
@@ -658,42 +658,42 @@
       "completion_pct": 89.43,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 585.44,
-      "on_time_pct": 55.83,
-      "signal_stops": 125,
-      "total_wait_sec": 86962.0,
-      "braking_energy_proxy": 43720.0,
-      "reroutes": 178,
-      "holds": 0,
-      "speed_advisories": 86
+      "mean_delay_sec": 604.63,
+      "on_time_pct": 54.17,
+      "signal_stops": 147,
+      "total_wait_sec": 85722.0,
+      "braking_energy_proxy": 41430.6,
+      "reroutes": 183,
+      "holds": 402,
+      "speed_advisories": 289
     },
     {
       "policy": "hybrid_ai",
       "scenario": "master_morning_peak_s42_medium",
-      "wall_sec": 61.63,
+      "wall_sec": 37.64,
       "total_trains": 227,
-      "completed_trains": 200,
+      "completed_trains": 203,
       "total_revenue": 140,
-      "revenue_completed": 118,
-      "revenue_completion_pct": 84.29,
+      "revenue_completed": 120,
+      "revenue_completion_pct": 85.71,
       "total_rakes": 71,
-      "stabled_rakes": 49,
-      "completion_pct": 88.11,
+      "stabled_rakes": 52,
+      "completion_pct": 89.43,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 550.49,
-      "on_time_pct": 56.78,
-      "signal_stops": 120,
-      "total_wait_sec": 86158.0,
-      "braking_energy_proxy": 46975.9,
-      "reroutes": 192,
-      "holds": 11,
-      "speed_advisories": 1028
+      "mean_delay_sec": 607.74,
+      "on_time_pct": 54.17,
+      "signal_stops": 131,
+      "total_wait_sec": 85158.0,
+      "braking_energy_proxy": 35584.5,
+      "reroutes": 190,
+      "holds": 407,
+      "speed_advisories": 1003
     },
     {
       "policy": "static",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 29.54,
+      "wall_sec": 16.67,
       "total_trains": 214,
       "completed_trains": 60,
       "total_revenue": 130,
@@ -716,7 +716,7 @@
     {
       "policy": "fifo",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 46.97,
+      "wall_sec": 28.36,
       "total_trains": 214,
       "completed_trains": 155,
       "total_revenue": 130,
@@ -739,7 +739,7 @@
     {
       "policy": "priority_greedy",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 40.64,
+      "wall_sec": 22.06,
       "total_trains": 214,
       "completed_trains": 174,
       "total_revenue": 130,
@@ -762,7 +762,7 @@
     {
       "policy": "smart_lookahead",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 38.82,
+      "wall_sec": 22.72,
       "total_trains": 214,
       "completed_trains": 176,
       "total_revenue": 130,
@@ -785,7 +785,7 @@
     {
       "policy": "ai_entity_ppo",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 58.58,
+      "wall_sec": 34.47,
       "total_trains": 214,
       "completed_trains": 171,
       "total_revenue": 130,
@@ -796,19 +796,19 @@
       "completion_pct": 79.91,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 466.71,
-      "on_time_pct": 57.14,
-      "signal_stops": 81,
-      "total_wait_sec": 233844.0,
-      "braking_energy_proxy": 35981.7,
-      "reroutes": 140,
-      "holds": 6,
-      "speed_advisories": 419
+      "mean_delay_sec": 465.87,
+      "on_time_pct": 56.12,
+      "signal_stops": 87,
+      "total_wait_sec": 233598.0,
+      "braking_energy_proxy": 32335.4,
+      "reroutes": 135,
+      "holds": 1175,
+      "speed_advisories": 331
     },
     {
       "policy": "hybrid_ai",
       "scenario": "master_evening_peak_s43_medium",
-      "wall_sec": 60.52,
+      "wall_sec": 36.03,
       "total_trains": 214,
       "completed_trains": 176,
       "total_revenue": 130,
@@ -819,14 +819,14 @@
       "completion_pct": 82.24,
       "collisions": 0,
       "deadlocks": 0,
-      "mean_delay_sec": 482.41,
+      "mean_delay_sec": 484.39,
       "on_time_pct": 52.48,
-      "signal_stops": 78,
-      "total_wait_sec": 186876.0,
-      "braking_energy_proxy": 31388.2,
+      "signal_stops": 82,
+      "total_wait_sec": 186336.0,
+      "braking_energy_proxy": 30590.1,
       "reroutes": 151,
-      "holds": 27,
-      "speed_advisories": 726
+      "holds": 919,
+      "speed_advisories": 584
     }
   ],
   "aggregate": {
@@ -870,19 +870,19 @@
       "mean_completion_pct": 94.89,
       "total_collisions": 0,
       "total_deadlocks": 0,
-      "mean_delay_sec": 409.55,
-      "mean_on_time_pct": 40.81,
-      "mean_signal_stops": 39.5,
-      "mean_wait_sec": 53839.3
+      "mean_delay_sec": 412.73,
+      "mean_on_time_pct": 40.36,
+      "mean_signal_stops": 44.17,
+      "mean_wait_sec": 53592.7
     },
     "hybrid_ai": {
-      "mean_completion_pct": 95.06,
+      "mean_completion_pct": 95.28,
       "total_collisions": 0,
       "total_deadlocks": 0,
-      "mean_delay_sec": 413.07,
-      "mean_on_time_pct": 39.49,
-      "mean_signal_stops": 38.5,
-      "mean_wait_sec": 45903.7
+      "mean_delay_sec": 422.91,
+      "mean_on_time_pct": 39.06,
+      "mean_signal_stops": 41.0,
+      "mean_wait_sec": 45647.7
     }
   }
 }

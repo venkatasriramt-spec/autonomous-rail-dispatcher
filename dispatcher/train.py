@@ -24,6 +24,7 @@ import torch.nn.functional as F
 from .env import RailDispatchEnv
 from .features import (
     _next_stop_info,
+    _upcoming_block_set,
     _upcoming_single_track_tokens,
     estimate_train_lateness_sec,
 )
@@ -95,7 +96,7 @@ def _sample_curriculum_spec(
             dt_sec=2.0,
         )
     else:
-        if rng.random() < 0.55:
+        if rng.random() < 0.65:
             win = rng.choice(["morning_peak", "midday_freight", "evening_peak", "night_owl"])
             sev = rng.choice(["light", "medium", "heavy"])
             return bank.build_master_window_episode(
@@ -104,7 +105,7 @@ def _sample_curriculum_spec(
                 severity=sev,
                 inject_disruptions=True,
                 dt_sec=2.0,
-                max_rakes=48,
+                max_rakes=60,
             )
         sl = rng.choice(train_slices)
         sev = rng.choice(["light", "medium", "heavy"])
@@ -133,10 +134,13 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
         tr for tr in sim.trains.values()
         if tr.status not in ("completed", "waiting_inbound", "broken_down")
     ]
+    block_claimants: Dict[str, List[Any]] = {}
     token_claims: Dict[str, List[Tuple[int, float, Any]]] = {}
     for tr in active:
         if tr.status in ("scheduled", "stabled", "turnaround") and tr.scheduled_departure_sec - sim.time_sec > 180.0:
             continue
+        for bid in _upcoming_block_set(sim, tr, horizon_edges=14):
+            block_claimants.setdefault(bid, []).append(tr)
         for tok in _upcoming_single_track_tokens(sim, tr, horizon_edges=16):
             late = estimate_train_lateness_sec(sim, tr)
             token_claims.setdefault(tok, []).append((tr.priority, -late, tr))
@@ -170,6 +174,18 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
                 should_loop = (tr.speed_mps < 0.5 and opts[ROUTE_KEEP].conflicts_count > 0) or (
                     tr.priority >= 3 and cur_obs["ego"][i, 28] > 0.5
                 )
+                if not should_loop and tr.priority >= 3:
+                    for bid in _upcoming_block_set(sim, tr, horizon_edges=10):
+                        for other in block_claimants.get(bid, ()):
+                            if (
+                                other.train_id != tr.train_id
+                                and other.priority < tr.priority
+                                and float(other.consist["max_speed_mps"]) > float(tr.consist["max_speed_mps"]) + 5.0
+                            ):
+                                should_loop = True
+                                break
+                        if should_loop:
+                            break
                 if should_loop:
                     r_act = ROUTE_PASSING_LOOP
                     if tr.priority >= 3:
@@ -177,7 +193,7 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
 
             if r_act == ROUTE_KEEP:
                 cur_tok = sim.graph.single_track_edge_span.get(tr.route_edges[tr.edge_idx])
-                my_tokens = _upcoming_single_track_tokens(sim, tr, horizon_edges=8)
+                my_tokens = _upcoming_single_track_tokens(sim, tr, horizon_edges=12)
                 held_st = False
                 for tok, my_dir in my_tokens.items():
                     if tok == cur_tok:
@@ -185,7 +201,7 @@ def _compute_teacher_actions(env: RailDispatchEnv, cur_obs: Dict[str, np.ndarray
                     for o_prio, _, other in token_claims.get(tok, []):
                         if other.train_id == tr.train_id or other.status != "running" or other.speed_mps < 1.0:
                             continue
-                        o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=10)
+                        o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=14)
                         if o_tokens.get(tok) != my_dir and o_prio < tr.priority:
                             h_act = 1  # 45s hold
                             held_st = True
@@ -242,6 +258,14 @@ def _worker_loop(conn: Any, worker_id: int, base_seed: int, max_trains: int) -> 
         elif cmd == "set_stage":
             stage_box[0] = int(payload)
             conn.send(True)
+        elif cmd == "reset_spec":
+            env.max_decision_steps = 700
+            obs = env.reset(spec=payload)
+            conn.send((obs, list(env._controlled_ids)))
+        elif cmd == "reset_random":
+            env.max_decision_steps = 600
+            obs = env.reset()
+            conn.send((obs, list(env._controlled_ids)))
         elif cmd == "teacher_act":
             conn.send(_compute_teacher_actions(env, obs))
         elif cmd == "step":
@@ -253,6 +277,11 @@ def _worker_loop(conn: Any, worker_id: int, base_seed: int, max_trains: int) -> 
             obs = next_obs
             next_c_ids = list(env._controlled_ids)
             conn.send((next_obs, rew, done, c_ids, next_c_ids, ep_summary))
+        elif cmd == "step_no_reset":
+            next_obs, rew, done, info = env.step(payload)
+            ep_summary = info.get("summary") if done else None
+            obs = next_obs
+            conn.send((next_obs, done, ep_summary))
         elif cmd == "close":
             conn.close()
             break
@@ -323,15 +352,21 @@ def evaluate_checkpoint(
     device: torch.device,
     bank: ScenarioBank,
     max_trains: int = 48,
+    conns: Optional[List[Any]] = None,
 ) -> Dict[str, Any]:
-    """Evaluates current model deterministically on a held-out validation suite."""
+    """Evaluates current model deterministically on a held-out validation suite (parallelized when workers available)."""
     model.eval()
     val_specs = [
         bank.build_slice_episode("alpine_zero_shot_val", seed=77, severity="medium", num_passenger=18, num_freight=6),
         bank.build_slice_episode("coastal_industrial_split_val", seed=88, severity="heavy", num_passenger=18, num_freight=6),
         bank.build_slice_episode("alpine_east_holdout_val", seed=99, severity="medium", num_passenger=18, num_freight=6),
-        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=28),
-        bank.build_master_window_episode("morning_peak", seed=42, severity="none", inject_disruptions=False, max_rakes=24),
+        bank.build_master_window_episode("morning_peak", seed=99, severity="medium", max_rakes=48),
+        bank.build_master_window_episode("morning_peak", seed=42, severity="none", inject_disruptions=False, max_rakes=36),
+        bank.build_master_window_episode("morning_peak", seed=45, severity="heavy", max_rakes=48),
+        bank.build_master_window_episode("evening_peak", seed=43, severity="medium", max_rakes=48),
+        bank.build_master_window_episode("evening_peak", seed=46, severity="heavy", max_rakes=48),
+        bank.build_master_window_episode("midday_freight", seed=44, severity="heavy", max_rakes=48),
+        bank.build_master_window_episode("night_owl", seed=47, severity="medium", max_rakes=48),
     ]
     total_done = 0
     total_trains = 0
@@ -339,21 +374,56 @@ def evaluate_checkpoint(
     delays: List[float] = []
     on_time_vals: List[float] = []
 
-    for spec in val_specs:
-        env = RailDispatchEnv(lambda s=spec: s, max_trains=max_trains, decision_interval_sec=30.0, max_decision_steps=700)
-        obs = env.reset(spec=spec)
-        done = False
-        while not done:
-            obs_t = {k: torch.from_numpy(v[None, ...]).to(device) for k, v in obs.items()}
+    if conns is not None and len(conns) >= len(val_specs):
+        k_val = len(val_specs)
+        val_conns = conns[:k_val]
+        for idx, spec in enumerate(val_specs):
+            val_conns[idx].send(("reset_spec", spec))
+        cur_obs = [c.recv()[0] for c in val_conns]
+        active_idx = list(range(k_val))
+
+        while active_idx:
+            obs_t = _stack_obs([cur_obs[i] for i in active_idx], device)
             with torch.no_grad():
-                acts = model.act_deterministic(obs_t)[0].cpu().numpy()
-            obs, _, done, info = env.step(acts)
-        summ = info["summary"]
-        total_done += summ["completed_trains"]
-        total_trains += summ["total_trains"]
-        total_deadlocks += summ["deadlocks"]
-        delays.append(summ["mean_delay_sec"])
-        on_time_vals.append(summ["on_time_pct"])
+                acts_np = model.act_deterministic(obs_t).cpu().numpy()
+            for pos, i in enumerate(active_idx):
+                val_conns[i].send(("step_no_reset", acts_np[pos]))
+            next_active: List[int] = []
+            for i in active_idx:
+                n_obs, done, summ = val_conns[i].recv()
+                cur_obs[i] = n_obs
+                if done:
+                    assert summ is not None
+                    total_done += summ["completed_trains"]
+                    total_trains += summ["total_trains"]
+                    total_deadlocks += summ["deadlocks"]
+                    delays.append(summ["mean_delay_sec"])
+                    on_time_vals.append(summ["on_time_pct"])
+                else:
+                    next_active.append(i)
+            active_idx = next_active
+
+        # Restore workers back to random curriculum episodes
+        for c in val_conns:
+            c.send(("reset_random", None))
+        for c in val_conns:
+            c.recv()
+    else:
+        for spec in val_specs:
+            env = RailDispatchEnv(lambda s=spec: s, max_trains=max_trains, decision_interval_sec=30.0, max_decision_steps=700)
+            obs = env.reset(spec=spec)
+            done = False
+            while not done:
+                obs_t = {k: torch.from_numpy(v[None, ...]).to(device) for k, v in obs.items()}
+                with torch.no_grad():
+                    acts = model.act_deterministic(obs_t)[0].cpu().numpy()
+                obs, _, done, info = env.step(acts)
+            summ = info["summary"]
+            total_done += summ["completed_trains"]
+            total_trains += summ["total_trains"]
+            total_deadlocks += summ["deadlocks"]
+            delays.append(summ["mean_delay_sec"])
+            on_time_vals.append(summ["on_time_pct"])
 
     model.train()
     return {
@@ -372,11 +442,13 @@ def train(args: argparse.Namespace) -> None:
     random.seed(args.seed)
 
     device = torch.device(args.device if args.device else ("cuda" if torch.cuda.is_available() else "cpu"))
+    main_threads = 1
     if device.type == "cpu":
-        main_threads = max(2, min(8, (os.cpu_count() or 8) - args.num_workers if (os.cpu_count() or 8) > args.num_workers + 1 else 4))
+        cpu_cnt = os.cpu_count() or 8
+        main_threads = args.main_threads if args.main_threads else min(22, max(4, cpu_cnt // 2))
         torch.set_num_threads(main_threads)
 
-    print(f"[Train] Device={device}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}")
+    print(f"[Train] Device={device}, MainThreads={main_threads}, Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}")
 
     model = EntityAttentionActorCritic(d_model=args.d_model, n_heads=args.n_heads).to(device)
     if args.resume and os.path.exists(args.resume):
@@ -509,6 +581,7 @@ def train(args: argparse.Namespace) -> None:
 
         # --- PPO Training Loop ---
         best_score = -1e9
+        best_stage = -1
         log_path = os.path.join(args.log_dir, "training_metrics.jsonl")
         with open(log_path, "w", encoding="utf-8") as log_f:
             for update in range(1, args.total_updates + 1):
@@ -519,8 +592,11 @@ def train(args: argparse.Namespace) -> None:
                 cur_ent_coef = args.ent_coef * (0.25 + 0.75 * cos_f)
                 for pg in optimizer.param_groups:
                     pg["lr"] = float(cur_lr)
-                stage = 0 if frac < 0.20 else (1 if frac < 0.55 else 2)
+                stage = 0 if frac < 0.12 else (1 if frac < 0.35 else 2)
                 stage = max(args.min_stage, stage)
+                if stage == 2 and best_stage < 2:
+                    best_score = -1e9
+                best_stage = max(best_stage, stage)
                 for c in conns:
                     c.send(("set_stage", stage))
                 for c in conns:
@@ -634,7 +710,7 @@ def train(args: argparse.Namespace) -> None:
                         surr1 = ratio * mb_adv
                         surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
                         pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
-                        vf_loss = 0.5 * F.mse_loss(new_val[mb_mask], mb_ret[mb_mask])
+                        vf_loss = 0.5 * F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], beta=2.0)
                         ent_loss = ent[mb_mask].mean()
 
                         loss = pg_loss + args.vf_coef * vf_loss - float(cur_ent_coef) * ent_loss
@@ -674,7 +750,7 @@ def train(args: argparse.Namespace) -> None:
                 }
 
                 if update % args.eval_every == 0 or update == args.total_updates:
-                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains))
+                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains), conns=conns)
                     record.update(val_metrics)
                     # Composite selection score: maximize completion & on-time, penalize deadlocks & delay
                     score = (
@@ -726,9 +802,10 @@ def train(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    default_workers = min(20, max(4, (os.cpu_count() or 8) - 2))
+    default_workers = min(44, max(4, (os.cpu_count() or 8) // 2))
     parser = argparse.ArgumentParser(description="Train Entity-Attention PPO Rail Dispatcher")
     parser.add_argument("--num-workers", type=int, default=default_workers)
+    parser.add_argument("--main-threads", type=int, default=None)
     parser.add_argument("--max-trains", type=int, default=48)
     parser.add_argument("--rollout-steps", type=int, default=160)
     parser.add_argument("--total-updates", type=int, default=90)
