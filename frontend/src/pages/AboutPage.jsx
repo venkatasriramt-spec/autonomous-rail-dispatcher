@@ -24,7 +24,8 @@ const POLICY_LABELS = {
 const STAGE_META = {
   0: { label: 'Stage 0: Base Slices', fill: 'rgba(56, 189, 248, 0.06)', text: '#38bdf8' },
   1: { label: 'Stage 1: Medium Stress', fill: 'rgba(192, 132, 252, 0.06)', text: '#c084fc' },
-  2: { label: 'Stage 2: Heavy & Full Net', fill: 'rgba(16, 185, 129, 0.06)', text: '#34d399' },
+  2: { label: 'Stage 2: Heavy & Master Windows', fill: 'rgba(16, 185, 129, 0.06)', text: '#34d399' },
+  3: { label: 'Stage 3: Full 122-Rake Fleet', fill: 'rgba(245, 158, 11, 0.07)', text: '#f59e0b' },
 };
 
 const CURVE_METRICS = {
@@ -201,7 +202,11 @@ export default function AboutPage() {
     });
 
     // X ticks
-    const xTickVals = [1, 10, 20, 30, 40, 50, 60].filter((u) => u >= minUpd && u <= maxUpd);
+    const xTickVals = [minUpd];
+    for (let u = 10; u <= maxUpd; u += 10) {
+      if (u > minUpd) xTickVals.push(u);
+    }
+    if (xTickVals[xTickVals.length - 1] !== maxUpd) xTickVals.push(maxUpd);
     const xTicks = xTickVals.map((u) => ({ u, x: xOf(u) }));
 
     const toPolyline = (pts) =>
@@ -217,10 +222,12 @@ export default function AboutPage() {
         : '';
 
     const valCheckpoints = trainingCurves.filter((r) => r.val_completion_pct !== undefined);
+    const firstVal = valCheckpoints[0] || null;
     const bestVal = valCheckpoints.reduce(
       (best, r) => (r.saved_best ? r : best),
       valCheckpoints[0] || null
     );
+    const omittedRollouts = Math.max(0, trainingCurves.length - trainPts.length);
     const totalEps = trainingCurves.reduce((acc, r) => acc + (r.ep_count || 0), 0);
     const totalWallMin = (trainingCurves[trainingCurves.length - 1].elapsed_sec || 0) / 60.0;
 
@@ -245,7 +252,9 @@ export default function AboutPage() {
       stageBands,
       yTicks,
       xTicks,
+      firstVal,
       bestVal,
+      omittedRollouts,
       totalEps,
       totalWallMin,
     };
@@ -299,12 +308,13 @@ export default function AboutPage() {
             <h3>2. Permutation-Equivariant Attention</h3>
             <p>
               <code className="mono">EntityAttentionActorCritic</code> (
-              <code className="mono">d_model=256</code>, <code className="mono">n_heads=8</code>)
-              encodes ego state (<code className="mono">30-dim</code>), up to 10 neighbor trains via
-              cross-attention (<code className="mono">14-dim</code>), fleet self-attention, and 4
-              candidate routes (<code className="mono">KEEP</code>,{' '}
-              <code className="mono">ALT_PLATFORM</code>, <code className="mono">PASSING_LOOP</code>,{' '}
-              <code className="mono">DETOUR</code>).
+              <code className="mono">d_model=256</code>, <code className="mono">n_heads=8</code>,{' '}
+              <code className="mono">2</code> fleet layers) encodes ego state (
+              <code className="mono">34-dim</code>), up to 10 neighbor trains via cross-attention (
+              <code className="mono">14-dim</code>), 2-hop fleet self-attention, and 4 conflict-aware
+              candidate routes (<code className="mono">13-dim</code>:{' '}
+              <code className="mono">KEEP</code>, <code className="mono">ALT_PLATFORM</code>,{' '}
+              <code className="mono">PASSING_LOOP</code>, <code className="mono">DETOUR</code>).
             </p>
           </div>
 
@@ -541,7 +551,7 @@ export default function AboutPage() {
               <div>
                 <h2>PPO Curriculum Training Progression ({trainingCurves.length} Updates)</h2>
                 <p className="sub-text">
-                  3-stage progressive curriculum with held-out validation checkpoints every 5 updates
+                  4-stage progressive curriculum with held-out validation checkpoints every 5 updates
                   (<code className="mono">training_metrics.jsonl</code>).
                 </p>
               </div>
@@ -575,14 +585,22 @@ export default function AboutPage() {
                 <strong className="mono" style={{ color: '#38bdf8' }}>
                   {chartData.bestVal ? `${chartData.bestVal.val_mean_delay_sec}s` : '-'}
                 </strong>
-                <small className="mono">Down from 293.7s @ Upd 5 (-41%)</small>
+                <small className="mono">
+                  {chartData.firstVal && chartData.bestVal
+                    ? `Down from ${chartData.firstVal.val_mean_delay_sec}s @ Upd ${chartData.firstVal.update}`
+                    : ''}
+                </small>
               </div>
               <div className="tkpi">
                 <span>Validation On-Time (&le;3m)</span>
                 <strong className="mono" style={{ color: '#c084fc' }}>
                   {chartData.bestVal ? `${chartData.bestVal.val_on_time_pct}%` : '-'}
                 </strong>
-                <small className="mono">Up from 62.0% @ Upd 5</small>
+                <small className="mono">
+                  {chartData.firstVal && chartData.bestVal
+                    ? `From ${chartData.firstVal.val_on_time_pct}% @ Upd ${chartData.firstVal.update}`
+                    : ''}
+                </small>
               </div>
               <div className="tkpi">
                 <span>Training Volume & Wall Time</span>
@@ -614,9 +632,9 @@ export default function AboutPage() {
                     </span>
                   )}
                 </div>
-                {chartData.cfg.isEpisodeMetric && (
+                {chartData.cfg.isEpisodeMetric && chartData.omittedRollouts > 0 && (
                   <span className="sub-text mono">
-                    Note: 6 rollout updates with 0 finished episodes omitted (no false 0% drops)
+                    Note: {chartData.omittedRollouts} rollout updates with 0 finished episodes omitted (no false 0% drops)
                   </span>
                 )}
               </div>
