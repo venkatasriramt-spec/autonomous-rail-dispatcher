@@ -11,7 +11,7 @@ Entity-Attention PPO & Hybrid AI train dispatching subsystem operating directly 
 - **`dispatcher/model.py`** (`EntityAttentionActorCritic`): Ego MLP + Neighbor Cross-Attention + 3-layer Fleet Coordination Self-Attention + Route-to-Neighbor Cross-Attention Candidate Scorer + Hold/Speed heads + Pooled Critic (`d_model=384`, `n_heads=8`, `n_fleet_layers=3`, `bfloat16` AMP-ready, auto-selects CUDA or CPU).
 - **`dispatcher/policy.py`** (`NeuralDispatcherPolicy`, `HybridAIDispatcher`): Standalone neural policy (`ai_entity_ppo`) and safety-guarded Hybrid AI dispatcher (`hybrid_ai`) combining learned outage/pacing decisions with deterministic platform, single-track, passing-loop overtake, and green-wave guardrails.
 - **`dispatcher/baselines.py`**: Reference policies (`StaticBaseline`, `FIFOBaseline`, `PriorityGreedyBaseline`, `SmartLookaheadBaseline`).
-- **`dispatcher/train.py`**: Multi-process (`spawn`) PPO trainer with CUDA `bfloat16` AMP + pinned transfers, parallel 10-episode validation, `SmartLookahead` behavioral cloning warm-start + decaying BC-anchor KL regularization (`--bc-kl-coef`), 4-stage curriculum (up to full 122-rake Stage 3 windows), target-KL early stopping, clipped smooth-L1 critic loss, and train-ID-aligned GAE (`compute_train_id_gae`).
+- **`dispatcher/train.py`**: Multi-process (`spawn`) PPO trainer with CUDA `bfloat16` AMP + pinned transfers, parallel 10-episode validation, `SmartLookahead` behavioral cloning warm-start + linearly decaying BC-anchor KL regularization (`--bc-kl-coef`, reaching `0.0` at 70%), long-horizon GAE (`--gamma 0.995`), 4-stage curriculum (up to full 122-rake Stage 3 windows), target-KL early stopping, clipped smooth-L1 critic loss, and train-ID-aligned GAE (`compute_train_id_gae`).
 - **`dispatcher/evaluate.py`**, **`dispatcher/evaluate_full_timetable.py`**, & **`dispatcher/plot_results.py`**: Parallel (`spawn`) slice/peak and 7-day 60-hour whole-timetable benchmark suites and Matplotlib reporting.
 
 ## Quick Commands
@@ -20,8 +20,8 @@ Entity-Attention PPO & Hybrid AI train dispatching subsystem operating directly 
 # Run dispatcher unit tests
 .venv/bin/python -m unittest dispatcher/tests/test_dispatcher.py -v
 
-# Train Entity-Attention PPO on NVIDIA L4 GPU + 24 CPU rollout workers
-.venv/bin/python -m dispatcher.train --device cuda --num-workers 24 --max-trains 96 --rollout-steps 96 --total-updates 150 --ppo-epochs 5 --minibatch-size 256 --bc-steps 9600 --bc-kl-coef 0.04 --lr 2.5e-4 --ent-coef 0.015 --d-model 384 --n-heads 8 --n-fleet-layers 3 --target-kl 0.025 --eval-every 10
+# Train Entity-Attention PPO on NVIDIA L4 GPU + 28 CPU rollout workers
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True .venv/bin/python -m dispatcher.train --device cuda --num-workers 28 --max-trains 96 --rollout-steps 96 --total-updates 120 --ppo-epochs 5 --minibatch-size 256 --bc-steps 9600 --bc-kl-coef 0.02 --gamma 0.995 --lr 2.5e-4 --ent-coef 0.012 --d-model 384 --n-heads 8 --n-fleet-layers 3 --target-kl 0.025 --eval-every 10
 
 # Run full 6-policy x 6-scenario parallel benchmark (slices + peak windows)
 .venv/bin/python -m dispatcher.evaluate --model dispatcher/models/best_model.pt --workers 24
@@ -33,20 +33,22 @@ Entity-Attention PPO & Hybrid AI train dispatching subsystem operating directly 
 .venv/bin/python -m dispatcher.plot_results
 ```
 
-## Verified Benchmark Results (`best_model.pt`, `d_model=384`, `n_heads=8`, `n_fleet_layers=3`)
+## Verified Benchmark Results (`best_model.pt`, `U120`, `d_model=384`, `n_heads=8`, `n_fleet_layers=3`)
 
-### 1. Held-Out Slices & Peak Master Windows (`dispatcher/evaluate.py`, 36 runs in `81.2s` on 24 workers)
+### 1. Held-Out Slices & Peak Master Windows (`dispatcher/evaluate.py`, 36 runs in `77.2s` on 24 workers)
 
 | Policy | Mean Completion (%) | Total Collisions | Total Deadlocks | Mean Delay (s) | Mean On-Time (%) | Mean Signal Stops | Mean Wait (s) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | `static` | 61.61% | 0 | 5 | 226.84 | 54.82% | 28.67 | 325,078.7 |
 | `fifo` | 91.37% | 0 | 1 | 434.86 | 42.24% | 57.67 | 73,971.0 |
 | `priority_greedy` | 95.05% | 0 | 0 | 437.64 | 40.84% | 67.17 | 46,047.3 |
-| **`smart_lookahead`** | **95.20%** | **0** | **0** | 417.73 | 39.55% | **42.83** | 46,362.0 |
-| `ai_entity_ppo` | 95.13% | 0 | 0 | **411.80** | **39.86%** | 45.33 | 45,713.0 |
-| **`hybrid_ai`** | **95.20%** | **0** | **0** | 420.82 | 39.13% | 46.17 | **45,426.0** |
+| **`smart_lookahead`** | **95.20%** | **0** | **0** | **417.73** | 39.55% | **42.83** | 46,362.0 |
+| `ai_entity_ppo` | 95.13% | 0 | 0 | 430.99 | 38.95% | 48.33 | **45,317.0** |
+| `hybrid_ai` | 88.96% | 0 | 1 | 423.53 | **40.65%** | 52.50 | 57,369.7 |
 
-### 2. Full 7-Day (`Mon`–`Sun`) 60-Hour Whole-Timetable Benchmark (`dispatcher/evaluate_full_timetable.py`, 42 runs in `1212.1s` on 24 workers)
+*(Standalone `ai_entity_ppo` achieves `0/0` collisions/deadlocks across all 6 slice/peak scenarios, while `hybrid_ai` hit `1` deadlock on `alpine_east_holdout_test_s203_medium` (`17/27` vs `27/27` for `ai_entity_ppo` alone).)*
+
+### 2. Full 7-Day (`Mon`–`Sun`) 60-Hour Whole-Timetable Benchmark (`dispatcher/evaluate_full_timetable.py`, 42 runs in `1195.6s` on 24 workers)
 
 Covers all `1,060` services / `122` rakes on `Mon`–`Fri` (`mon` nominal, `tue` light, `wed`/`thu` medium, `fri` heavy) and all `1,032` `'Daily'` services / `116` rakes on `Sat`–`Sun` (`sat` light, `sun` medium):
 
@@ -55,8 +57,8 @@ Covers all `1,060` services / `122` rakes on `Mon`–`Fri` (`mon` nominal, `tue`
 | `static` | 36.14% | 32.31% | 25.76% | 0 | 20 | 161.52 | 75.60% | 176.43 |
 | `fifo` | 81.60% | 80.38% | 61.60% | 0 | 13 | 2714.62 | 55.20% | 649.57 |
 | `priority_greedy` | 86.53% | 87.51% | 71.94% | 0 | 11 | 2190.13 | 59.69% | 642.29 |
-| **`smart_lookahead`** | **89.23%** | **90.06%** | **74.71%** | 0 | 11 | 2000.77 | 59.05% | 551.29 |
-| `ai_entity_ppo` | 86.58% | 87.30% | 70.58% | **0** | **10** | 2066.55 | **60.67%** | **545.14** |
-| `hybrid_ai` | 88.42% | 89.57% | 72.77% | 0 | 11 | **1961.43** | 58.86% | 569.00 |
+| `smart_lookahead` | 89.23% | 90.06% | **74.71%** | 0 | **11** | 2000.77 | 59.05% | 551.29 |
+| `ai_entity_ppo` | 87.23% | 87.82% | 71.52% | 0 | **11** | 2004.07 | **59.85%** | **508.86** |
+| **`hybrid_ai`** | **89.41%** | **90.58%** | 73.10% | 0 | 12 | **1779.59** | 59.37% | 519.71 |
 
-*(On `Fri (Heavy)`, standalone `ai_entity_ppo` achieved `894/1060` (`84.3%` completion, `488/571` revenue, only `1` deadlock) vs `smart_lookahead` `876/1060` (`82.6%` completion, `481/571` revenue, `2` deadlocks).)*
+*(On `Wed (Medium)` and `Fri (Heavy)`, `hybrid_ai` completed `910/1060` and `933/1060` trains vs `smart_lookahead`'s `829/1060` and `876/1060` (`+81` and `+57` trains respectively), cutting 7-day mean delay by `221.2s` (`-11.1%`) vs `smart_lookahead`.)*

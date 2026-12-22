@@ -453,7 +453,8 @@ def extract_train_observation(
         hold_mask[1:] = False
         speed_mask[1:] = False
     else:
-        allow_hold_for_occ = (occ_cnt > 0) and (tr.priority >= 3 or tr.speed_mps < 2.0 or stop_plat_busy > 0.5)
+        # Only permit voluntary holds on genuine yield/conflict situations (never while starting up on clear track)
+        allow_hold_for_occ = (occ_cnt > 0) and (tr.priority >= 3) and (tr.speed_mps < 0.5)
         if (
             (sim.time_sec < tr.hold_until_sec - 1.0)
             or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 180.0)

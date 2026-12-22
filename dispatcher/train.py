@@ -503,7 +503,7 @@ def train(args: argparse.Namespace) -> None:
     print(
         f"[Train] Device={device}, AMP_BF16={use_amp}, MainThreads={main_threads}, Workers={args.num_workers}, "
         f"MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}, "
-        f"fleet_layers={args.n_fleet_layers}, bc_kl_coef={args.bc_kl_coef}"
+        f"fleet_layers={args.n_fleet_layers}, gamma={args.gamma}, bc_kl_coef={args.bc_kl_coef}, ent_coef={args.ent_coef}"
     )
 
     model = EntityAttentionActorCritic(
@@ -606,9 +606,10 @@ def train(args: argparse.Namespace) -> None:
                     n_s0 = float((s_tgt == 0).sum().item())
                     n_spos = float((s_tgt > 0).sum().item())
                     cap = 4.5 if calibrating else 8.0
+                    h_cap = 2.0 if calibrating else 3.0
                     pos_w_r = min(cap, max(2.0, 0.5 * n_r0 / max(1.0, n_rvol)))
-                    pos_w_h = min(cap, max(2.0, 0.5 * n_h0 / max(1.0, n_hpos)))
-                    pos_w_s = min(4.0, max(1.5, 0.5 * n_s0 / max(1.0, n_spos)))
+                    pos_w_h = min(h_cap, max(1.2, 0.5 * n_h0 / max(1.0, n_hpos)))
+                    pos_w_s = min(3.0, max(1.2, 0.5 * n_s0 / max(1.0, n_spos)))
                     w_r = torch.where((r_tgt == 1) | (r_tgt == 2), pos_w_r, torch.where(r_tgt == 3, 3.0, 1.0))
                     w_h = torch.where(h_tgt > 0, pos_w_h, 1.0)
                     w_s = torch.where(s_tgt > 0, pos_w_s, 1.0)
@@ -657,9 +658,9 @@ def train(args: argparse.Namespace) -> None:
                 frac = update / max(1, args.total_updates)
                 # Cosine LR, entropy, & BC-KL schedule: explore conflicts early, tighten precision later
                 cos_f = 0.5 * (1.0 + np.cos(np.pi * frac))
-                cur_lr = args.lr * (0.20 + 0.80 * cos_f)
-                cur_ent_coef = args.ent_coef * (0.25 + 0.75 * cos_f)
-                cur_bc_kl_coef = args.bc_kl_coef * (0.10 + 0.90 * cos_f)
+                cur_lr = args.lr * (0.15 + 0.85 * cos_f)
+                cur_ent_coef = args.ent_coef * (0.08 + 0.92 * cos_f)
+                cur_bc_kl_coef = args.bc_kl_coef * max(0.0, 1.0 - frac / 0.70)
                 for pg in optimizer.param_groups:
                     pg["lr"] = float(cur_lr)
                 stage = 0 if frac < 0.08 else (1 if frac < 0.25 else (2 if frac < 0.55 else 3))
@@ -733,7 +734,7 @@ def train(args: argparse.Namespace) -> None:
 
                 # Exact train-ID-aligned GAE
                 adv_buf, ret_buf = compute_train_id_gae(
-                    rew_buf, val_buf, done_buf, mask_buf, c_ids_seq, cur_cids, last_vals_np
+                    rew_buf, val_buf, done_buf, mask_buf, c_ids_seq, cur_cids, last_vals_np, gamma=args.gamma
                 )
 
                 # Flatten valid (t, w) steps for PPO update
@@ -876,7 +877,7 @@ def train(args: argparse.Namespace) -> None:
                 print(
                     f"[U{update:03d}/{args.total_updates} S{stage}] "
                     f"roll={rollout_sec:.2f}s upd={upd_sec:.2f}s "
-                    f"rew={record['mean_train_rew']:.3f} comp={record['ep_comp_pct']:.1f}% "
+                    f"rew={record['mean_train_rew']:.3f} ent={record['entropy']:.3f} comp={record['ep_comp_pct']:.1f}% "
                     f"ot={record['ep_on_time_pct']:.1f}% del={record['ep_delay_sec']:.1f}s dl={tot_dl}"
                     + (f" | VAL comp={record['val_completion_pct']}% ot={record['val_on_time_pct']}% del={record['val_mean_delay_sec']}s" if "val_completion_pct" in record else "")
                 )
@@ -919,7 +920,8 @@ def main() -> None:
     parser.add_argument("--ppo-epochs", type=int, default=4)
     parser.add_argument("--minibatch-size", type=int, default=128)
     parser.add_argument("--bc-steps", type=int, default=3600)
-    parser.add_argument("--bc-kl-coef", type=float, default=0.04)
+    parser.add_argument("--bc-kl-coef", type=float, default=0.02)
+    parser.add_argument("--gamma", type=float, default=0.995)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--clip-coef", type=float, default=0.2)
     parser.add_argument("--clip-vloss", action="store_true", default=True)

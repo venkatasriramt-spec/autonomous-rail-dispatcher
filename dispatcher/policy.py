@@ -226,22 +226,24 @@ class HybridAIDispatcher(NeuralDispatcherPolicy):
                     continue
 
             # Guardrail C: Single-track opposing meet hold for lower-priority train
+            # (skip if neural policy already acted on this train or train is already held)
             cur_tok = sim.graph.single_track_edge_span.get(tr.route_edges[tr.edge_idx])
             my_tokens = _upcoming_single_track_tokens(sim, tr, horizon_edges=12)
-            held_st = False
-            for tok, my_dir in my_tokens.items():
-                if tok == cur_tok:
-                    continue
-                for o_prio, _, other in token_claims.get(tok, []):
-                    if other.train_id == tr.train_id or other.status != "running" or other.speed_mps < 1.0:
+            held_st = (tr.train_id in acted_tids) or (sim.time_sec < tr.hold_until_sec - 1.0)
+            if not held_st:
+                for tok, my_dir in my_tokens.items():
+                    if tok == cur_tok:
                         continue
-                    o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=14)
-                    if o_tokens.get(tok) != my_dir and o_prio < tr.priority:
-                        sim.apply_hold(tr.train_id, 60.0)
-                        held_st = True
+                    for o_prio, _, other in token_claims.get(tok, []):
+                        if other.train_id == tr.train_id or other.status != "running" or other.speed_mps < 1.0:
+                            continue
+                        o_tokens = _upcoming_single_track_tokens(sim, other, horizon_edges=14)
+                        if o_tokens.get(tok) != my_dir and o_prio < tr.priority:
+                            sim.apply_hold(tr.train_id, 60.0)
+                            held_st = True
+                            break
+                    if held_st:
                         break
-                if held_st:
-                    break
 
             # Guardrail D: Green-wave speed pacing if an upcoming block is occupied
             if tr.status == "running" and not held_st and sim.train_speed_ratio.get(tr.train_id, 1.0) >= 0.99:

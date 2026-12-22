@@ -231,15 +231,15 @@ class RailDispatchEnv:
             if hold_sec > 0.0:
                 if self.sim.apply_hold(tid, hold_sec):
                     if not (opposing_st or faster_behind):
-                        action_costs[i] -= 0.08
+                        action_costs[i] -= 0.12
 
             ratio = SPEED_RATIOS[s_act] if 0 <= s_act < len(SPEED_RATIOS) else 1.0
             self.sim.set_speed_ratio(tid, ratio)
             if tr_ctrl.status == "running":
                 if ratio < 0.99 and dist_conf_norm < 0.48 and tr_ctrl.speed_mps > 12.0:
-                    action_costs[i] += 0.01
-                elif ratio < 0.99 and dist_conf_norm > 0.85:
-                    action_costs[i] -= 0.05
+                    action_costs[i] += 0.015
+                elif ratio < 0.99 and (dist_conf_norm >= 0.50 or tr_ctrl.speed_mps <= 12.0):
+                    action_costs[i] -= 0.06
             if tr_ctrl.status == "running" and tr_ctrl.speed_mps < 0.2 and self.sim.time_sec >= tr_ctrl.hold_until_sec:
                 # Penalize sitting deadlocked/stalled at a red signal
                 pw_c = PRIORITY_WEIGHTS.get(tr_ctrl.priority, 1.0)
@@ -275,14 +275,15 @@ class RailDispatchEnv:
             if dl > 0.0:
                 r_local -= 0.002 * pw * dl
 
-            # Arrival completion bonus
+            # Arrival completion bonus (extra credit for freeing chained physical rakes on time)
             if tr.status == "completed" and tid not in self._prev_completed:
                 self._prev_completed.add(tid)
                 on_time_bonus = 2.0 if tr.delay_sec <= 180.0 else 0.0
+                rake_chain_bonus = 1.0 if tr.next_train_id else 0.0
                 delay_pen = 0.006 * max(0.0, tr.delay_sec - 30.0)
-                comp_r = pw * (3.5 + on_time_bonus - delay_pen)
+                comp_r = pw * (3.5 + on_time_bonus + rake_chain_bonus - delay_pen)
                 r_local += comp_r
-                fleet_completion_rew += 0.15 * comp_r
+                fleet_completion_rew += 0.18 * comp_r
 
             if tid in controlled_idx_map:
                 idx = controlled_idx_map[tid]
