@@ -355,11 +355,30 @@ def extract_train_observation(
     neighbors = np.zeros((MAX_NEIGHBORS, NEIGHBOR_DIM), dtype=np.float32)
     neighbor_mask = np.zeros(MAX_NEIGHBORS, dtype=bool)
     opposing_st_conflict = False
+    yield_st_conflict = False
     faster_behind_conflict = False
+    cur_tok = graph.single_track_edge_span.get(tr.route_edges[tr.edge_idx]) if tr.edge_idx < len(tr.route_edges) else None
 
     for k, (_, nb, shared_blk, shared_st, same_stn, opp_dir, euclid_km, nb_trailing_same_dir) in enumerate(scored_nbs[:MAX_NEIGHBORS]):
         if shared_st and opp_dir < 0.0:
             opposing_st_conflict = True
+            # Only the yielding train may hold (and never inside the single-track span or if nb is already held)
+            nb_tokens_k = ctx[nb.train_id][2]
+            nb_already_held = (nb.status == "held") or (sim.time_sec < nb.hold_until_sec - 1.0)
+            if not nb_already_held:
+                for tok, my_d in st_tokens.items():
+                    if tok == cur_tok:
+                        continue
+                    nb_d = nb_tokens_k.get(tok)
+                    if my_d and nb_d and my_d != nb_d:
+                        higher_prio_nb = nb.priority < tr.priority
+                        same_prio_yield = (nb.priority == tr.priority) and (
+                            nb.speed_mps > tr.speed_mps + 1.0
+                            or (abs(nb.speed_mps - tr.speed_mps) <= 1.0 and tr.train_id > nb.train_id)
+                        )
+                        if higher_prio_nb or same_prio_yield:
+                            yield_st_conflict = True
+                            break
         if (
             nb_trailing_same_dir
             and nb.priority < tr.priority
@@ -453,13 +472,14 @@ def extract_train_observation(
         hold_mask[1:] = False
         speed_mask[1:] = False
     else:
-        # Only permit voluntary holds on genuine yield/conflict situations (never while starting up on clear track)
-        allow_hold_for_occ = (occ_cnt > 0) and (tr.priority >= 3) and (tr.speed_mps < 0.5)
+        # Only permit voluntary holds on genuine yield/conflict situations (never while starting up on clear track,
+        # never inside a single-track span, and never mutually holding both opposing trains)
+        allow_hold_for_occ = (occ_cnt > 0) and (tr.priority >= 3) and (tr.speed_mps < 0.5) and (cur_tok is None)
         if (
             (sim.time_sec < tr.hold_until_sec - 1.0)
             or ((sim.time_sec - sim._last_hold_sec.get(tr.train_id, -1e9)) < 180.0)
             or (tr.status in ("dwelling", "reversing") and tr.dwell_remaining_sec > 30.0)
-            or (not opposing_st_conflict and not faster_behind_conflict and not allow_hold_for_occ)
+            or (not yield_st_conflict and not faster_behind_conflict and not allow_hold_for_occ)
         ):
             hold_mask[1:] = False
         if tr.status in ("dwelling", "reversing"):

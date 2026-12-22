@@ -9,6 +9,7 @@ Parallel Multi-Core CPU / CUDA-Ready PPO Training Pipeline with:
 """
 
 import argparse
+import concurrent.futures
 import contextlib
 import copy
 import json
@@ -392,6 +393,93 @@ def compute_train_id_gae(
     return advantages, returns
 
 
+def _collect_rollout(
+    conns: List[Any],
+    policy_model: EntityAttentionActorCritic,
+    device: torch.device,
+    use_amp: bool,
+    T: int,
+    W: int,
+    N: int,
+    gamma: float,
+    cuda_stream: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """Collects T steps across W workers (optionally on a dedicated CUDA stream) and computes train-ID GAE."""
+    obs_buf: List[List[Dict[str, np.ndarray]]] = []
+    act_buf = np.zeros((T, W, N, 3), dtype=np.int64)
+    logp_buf = np.zeros((T, W, N), dtype=np.float32)
+    val_buf = np.zeros((T, W, N), dtype=np.float32)
+    rew_buf = np.zeros((T, W, N), dtype=np.float32)
+    done_buf = np.zeros((T, W), dtype=bool)
+    mask_buf = np.zeros((T, W, N), dtype=bool)
+    c_ids_seq: List[List[List[str]]] = []
+    ep_summaries: List[Dict[str, Any]] = []
+
+    t_roll_start = time.time()
+    policy_model.eval()
+    for c in conns:
+        c.send(("get_obs", None))
+    cur_res = [c.recv() for c in conns]
+    cur_obs = [r[0] for r in cur_res]
+    cur_cids = [r[1] for r in cur_res]
+
+    stream_cm = torch.cuda.stream(cuda_stream) if cuda_stream is not None else contextlib.nullcontext()
+    amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
+    with stream_cm:
+        for t in range(T):
+            obs_buf.append(cur_obs)
+            c_ids_seq.append(cur_cids)
+            obs_t = _stack_obs(cur_obs, device)
+            with torch.no_grad(), amp_cm:
+                acts_t, logp_t, _, vals_t = policy_model.sample_and_eval(obs_t)
+            acts_np = acts_t.cpu().numpy()
+            act_buf[t] = acts_np
+            logp_buf[t] = logp_t.cpu().numpy()
+            val_buf[t] = vals_t.cpu().numpy()
+            mask_buf[t] = np.stack([o["train_mask"] for o in cur_obs], axis=0)
+
+            for w in range(W):
+                conns[w].send(("step", acts_np[w]))
+
+            next_obs_list = []
+            next_cids_list = []
+            for w in range(W):
+                n_obs, rew, done, _, n_cids, summ = conns[w].recv()
+                rew_buf[t, w] = rew
+                done_buf[t, w] = done
+                next_obs_list.append(n_obs)
+                next_cids_list.append(n_cids)
+                if summ is not None:
+                    ep_summaries.append(summ)
+            cur_obs = next_obs_list
+            cur_cids = next_cids_list
+
+        last_obs_t = _stack_obs(cur_obs, device)
+        with torch.no_grad(), amp_cm:
+            _, _, _, last_vals_t = policy_model.forward(last_obs_t)
+        last_vals_np = last_vals_t.cpu().numpy()
+        if cuda_stream is not None:
+            cuda_stream.synchronize()
+    rollout_sec = time.time() - t_roll_start
+
+    adv_buf, ret_buf = compute_train_id_gae(
+        rew_buf, val_buf, done_buf, mask_buf, c_ids_seq, cur_cids, last_vals_np, gamma=gamma
+    )
+    return {
+        "obs_buf": obs_buf,
+        "act_buf": act_buf,
+        "logp_buf": logp_buf,
+        "val_buf": val_buf,
+        "rew_buf": rew_buf,
+        "done_buf": done_buf,
+        "mask_buf": mask_buf,
+        "adv_buf": adv_buf,
+        "ret_buf": ret_buf,
+        "ep_summaries": ep_summaries,
+        "rollout_sec": rollout_sec,
+    }
+
+
 def evaluate_checkpoint(
     model: EntityAttentionActorCritic,
     device: torch.device,
@@ -500,10 +588,14 @@ def train(args: argparse.Namespace) -> None:
         main_threads = args.main_threads if args.main_threads else min(22, max(4, cpu_cnt // 2))
         torch.set_num_threads(main_threads)
 
+    use_async = bool(args.async_rollout and device.type == "cuda")
     print(
-        f"[Train] Device={device}, AMP_BF16={use_amp}, MainThreads={main_threads}, Workers={args.num_workers}, "
-        f"MaxTrains={args.max_trains}, Updates={args.total_updates}, d_model={args.d_model}, n_heads={args.n_heads}, "
-        f"fleet_layers={args.n_fleet_layers}, gamma={args.gamma}, bc_kl_coef={args.bc_kl_coef}, ent_coef={args.ent_coef}"
+        f"[Train] Device={device}, AMP_BF16={use_amp}, AsyncRollout={use_async}, MainThreads={main_threads}, "
+        f"Workers={args.num_workers}, MaxTrains={args.max_trains}, Updates={args.total_updates}, "
+        f"Rollout={args.rollout_steps}, Minibatch={args.minibatch_size}, "
+        f"d_model={args.d_model}, n_heads={args.n_heads}, fleet_layers={args.n_fleet_layers}, "
+        f"gamma={args.gamma}, bc_kl_coef={args.bc_kl_coef}, ent_coef={args.ent_coef}, "
+        f"lr={args.lr}, min_stage={args.min_stage}"
     )
 
     model = EntityAttentionActorCritic(
@@ -652,250 +744,259 @@ def train(args: argparse.Namespace) -> None:
         # --- PPO Training Loop ---
         best_score = -1e9
         best_stage = -1
+        last_val_metrics: Optional[Dict[str, Any]] = None
+        if args.save_late_dir:
+            os.makedirs(args.save_late_dir, exist_ok=True)
+        rollout_model = copy.deepcopy(model).eval() if use_async else model
+        if use_async:
+            for p in rollout_model.parameters():
+                p.requires_grad_(False)
+        rollout_stream = torch.cuda.Stream(device=device) if use_async else None
+        rollout_exec = concurrent.futures.ThreadPoolExecutor(max_workers=1) if use_async else None
+        pending_rollout: Optional[concurrent.futures.Future] = None
+        stage_set_to: Optional[int] = None
+        amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
+
+        def _stage_for(u: int) -> int:
+            f = u / max(1, args.total_updates)
+            st = 0 if f < 0.08 else (1 if f < 0.25 else (2 if f < 0.55 else 3))
+            return max(args.min_stage, st)
+
         log_path = os.path.join(args.log_dir, "training_metrics.jsonl")
-        with open(log_path, "w", encoding="utf-8") as log_f:
-            for update in range(1, args.total_updates + 1):
-                frac = update / max(1, args.total_updates)
-                # Cosine LR, entropy, & BC-KL schedule: explore conflicts early, tighten precision later
-                cos_f = 0.5 * (1.0 + np.cos(np.pi * frac))
-                cur_lr = args.lr * (0.15 + 0.85 * cos_f)
-                cur_ent_coef = args.ent_coef * (0.08 + 0.92 * cos_f)
-                cur_bc_kl_coef = args.bc_kl_coef * max(0.0, 1.0 - frac / 0.70)
-                for pg in optimizer.param_groups:
-                    pg["lr"] = float(cur_lr)
-                stage = 0 if frac < 0.08 else (1 if frac < 0.25 else (2 if frac < 0.55 else 3))
-                stage = max(args.min_stage, stage)
-                if stage >= 2 and best_stage < 2:
-                    best_score = -1e9
-                best_stage = max(best_stage, stage)
-                for c in conns:
-                    c.send(("set_stage", stage))
-                for c in conns:
-                    c.recv()
+        try:
+            with open(log_path, "w", encoding="utf-8") as log_f:
+                for update in range(1, args.total_updates + 1):
+                    frac = update / max(1, args.total_updates)
+                    # Cosine LR, entropy, & linear BC-KL schedule: explore conflicts early, tighten precision later
+                    cos_f = 0.5 * (1.0 + np.cos(np.pi * frac))
+                    cur_lr = args.lr * (args.lr_floor_frac + (1.0 - args.lr_floor_frac) * cos_f)
+                    cur_ent_coef = args.ent_coef * (args.ent_floor_frac + (1.0 - args.ent_floor_frac) * cos_f)
+                    cur_bc_kl_coef = args.bc_kl_coef * max(0.0, 1.0 - frac / 0.70)
+                    for pg in optimizer.param_groups:
+                        pg["lr"] = float(cur_lr)
+                    stage = _stage_for(update)
+                    if stage >= 2 and best_stage < 2:
+                        best_score = -1e9
+                    best_stage = max(best_stage, stage)
 
-                # Rollout collection
-                T = args.rollout_steps
-                W = args.num_workers
-                N = args.max_trains
+                    T = args.rollout_steps
+                    W = args.num_workers
+                    N = args.max_trains
 
-                obs_buf: List[List[Dict[str, np.ndarray]]] = []
-                act_buf = np.zeros((T, W, N, 3), dtype=np.int64)
-                logp_buf = np.zeros((T, W, N), dtype=np.float32)
-                val_buf = np.zeros((T, W, N), dtype=np.float32)
-                rew_buf = np.zeros((T, W, N), dtype=np.float32)
-                done_buf = np.zeros((T, W), dtype=bool)
-                mask_buf = np.zeros((T, W, N), dtype=bool)
-                c_ids_seq: List[List[List[str]]] = []
-                ep_summaries: List[Dict[str, Any]] = []
+                    # Collect rollout for this update (or await prefetched background rollout)
+                    if pending_rollout is not None:
+                        roll_data = pending_rollout.result()
+                        pending_rollout = None
+                    else:
+                        if stage_set_to != stage:
+                            for c in conns:
+                                c.send(("set_stage", stage))
+                            for c in conns:
+                                c.recv()
+                            stage_set_to = stage
+                        roll_data = _collect_rollout(conns, model, device, use_amp, T, W, N, args.gamma, cuda_stream=None)
 
-                t_roll_start = time.time()
-                model.eval()
-                for c in conns:
-                    c.send(("get_obs", None))
-                cur_res = [c.recv() for c in conns]
-                cur_obs = [r[0] for r in cur_res]
-                cur_cids = [r[1] for r in cur_res]
-
-                amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
-                for t in range(T):
-                    obs_buf.append(cur_obs)
-                    c_ids_seq.append(cur_cids)
-                    obs_t = _stack_obs(cur_obs, device)
-                    with torch.no_grad(), amp_cm:
-                        acts_t, logp_t, _, vals_t = model.sample_and_eval(obs_t)
-                    acts_np = acts_t.cpu().numpy()
-                    act_buf[t] = acts_np
-                    logp_buf[t] = logp_t.cpu().numpy()
-                    val_buf[t] = vals_t.cpu().numpy()
-                    mask_buf[t] = np.stack([o["train_mask"] for o in cur_obs], axis=0)
-
-                    for w in range(W):
-                        conns[w].send(("step", acts_np[w]))
-
-                    next_obs_list = []
-                    next_cids_list = []
-                    for w in range(W):
-                        n_obs, rew, done, _, n_cids, summ = conns[w].recv()
-                        rew_buf[t, w] = rew
-                        done_buf[t, w] = done
-                        next_obs_list.append(n_obs)
-                        next_cids_list.append(n_cids)
-                        if summ is not None:
-                            ep_summaries.append(summ)
-                    cur_obs = next_obs_list
-                    cur_cids = next_cids_list
-
-                # Bootstrap last values
-                last_obs_t = _stack_obs(cur_obs, device)
-                with torch.no_grad(), amp_cm:
-                    _, _, _, last_vals_t = model.forward(last_obs_t)
-                last_vals_np = last_vals_t.cpu().numpy()
-                rollout_sec = time.time() - t_roll_start
-
-                # Exact train-ID-aligned GAE
-                adv_buf, ret_buf = compute_train_id_gae(
-                    rew_buf, val_buf, done_buf, mask_buf, c_ids_seq, cur_cids, last_vals_np, gamma=args.gamma
-                )
-
-                # Flatten valid (t, w) steps for PPO update
-                t_upd_start = time.time()
-                flat_obs = [obs_buf[t][w] for t in range(T) for w in range(W)]
-                flat_act = act_buf.reshape(T * W, N, 3)
-                flat_logp = logp_buf.reshape(T * W, N)
-                flat_val = val_buf.reshape(T * W, N)
-                flat_adv = adv_buf.reshape(T * W, N)
-                flat_ret = ret_buf.reshape(T * W, N)
-                flat_mask = mask_buf.reshape(T * W, N)
-
-                # Normalize advantages over active train slots only
-                valid_adv = flat_adv[flat_mask]
-                if valid_adv.size > 1:
-                    adv_mean = float(valid_adv.mean())
-                    adv_std = float(valid_adv.std() + 1e-8)
-                    flat_adv = (flat_adv - adv_mean) / adv_std
-
-                model.train()
-                total_samples = T * W
-                inds = np.arange(total_samples)
-                pg_losses, vf_losses, ent_vals = [], [], []
-
-                for _ in range(args.ppo_epochs):
-                    np.random.shuffle(inds)
-                    approx_kls: List[float] = []
-                    for start in range(0, total_samples, args.minibatch_size):
-                        mb = inds[start : start + args.minibatch_size]
-                        mb_obs = _stack_obs([flat_obs[j] for j in mb], device)
-                        mb_act = torch.from_numpy(flat_act[mb]).to(device, non_blocking=True)
-                        mb_old_logp = torch.from_numpy(flat_logp[mb]).to(device, non_blocking=True)
-                        mb_old_val = torch.from_numpy(flat_val[mb]).to(device, non_blocking=True)
-                        mb_adv = torch.from_numpy(flat_adv[mb]).to(device, non_blocking=True)
-                        mb_ret = torch.from_numpy(flat_ret[mb]).to(device, non_blocking=True)
-                        mb_mask = torch.from_numpy(flat_mask[mb]).to(device, non_blocking=True)
-
-                        if not mb_mask.any():
-                            continue
-
-                        with amp_cm:
-                            r_log, h_log, s_log, new_val = model.forward(mb_obs)
-                            d_r = torch.distributions.Categorical(logits=r_log)
-                            d_h = torch.distributions.Categorical(logits=h_log)
-                            d_s = torch.distributions.Categorical(logits=s_log)
-                            new_logp = d_r.log_prob(mb_act[..., 0]) + d_h.log_prob(mb_act[..., 1]) + d_s.log_prob(mb_act[..., 2])
-                            ent = d_r.entropy() + d_h.entropy() + d_s.entropy()
-
-                        log_ratio = new_logp - mb_old_logp
-                        ratio = torch.exp(log_ratio)
-                        with torch.no_grad():
-                            approx_kl = float((((ratio - 1.0) - log_ratio)[mb_mask]).mean().item())
-                        approx_kls.append(approx_kl)
-                        surr1 = ratio * mb_adv
-                        surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
-                        pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
-
-                        if args.clip_vloss:
-                            v_clipped = mb_old_val + torch.clamp(new_val - mb_old_val, -args.clip_coef, args.clip_coef)
-                            vf_loss_unclipped = F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
-                            vf_loss_clipped = F.smooth_l1_loss(v_clipped[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
-                            vf_loss = 0.5 * torch.max(vf_loss_unclipped, vf_loss_clipped).mean()
-                        else:
-                            vf_loss = 0.5 * F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], beta=2.0)
-
-                        ent_loss = ent[mb_mask].mean()
-                        loss = pg_loss + args.vf_coef * vf_loss - float(cur_ent_coef) * ent_loss
-
-                        if anchor_model is not None and cur_bc_kl_coef > 0.0:
-                            with torch.no_grad(), amp_cm:
-                                ar_log, ah_log, as_log, _ = anchor_model.forward(mb_obs)
-                            bc_kl = _masked_kl(r_log, ar_log, mb_mask) + _masked_kl(h_log, ah_log, mb_mask) + _masked_kl(s_log, as_log, mb_mask)
-                            loss = loss + float(cur_bc_kl_coef) * bc_kl
-                        optimizer.zero_grad()
-                        loss.backward()
-                        nn.utils.clip_grad_norm_(model.parameters(), 0.5)
-                        optimizer.step()
-
-                        pg_losses.append(float(pg_loss.item()))
-                        vf_losses.append(float(vf_loss.item()))
-                        ent_vals.append(float(ent_loss.item()))
-                    if args.target_kl > 0.0 and approx_kls and float(np.mean(approx_kls)) > args.target_kl:
-                        break
-
-                upd_sec = time.time() - t_upd_start
-                mean_ep_rew = float(rew_buf[mask_buf].mean()) if mask_buf.any() else 0.0
-                mean_comp = float(np.mean([100.0 * s["completed_trains"] / max(1, s["total_trains"]) for s in ep_summaries])) if ep_summaries else 0.0
-                mean_del = float(np.mean([s["mean_delay_sec"] for s in ep_summaries])) if ep_summaries else 0.0
-                mean_ot = float(np.mean([s["on_time_pct"] for s in ep_summaries])) if ep_summaries else 0.0
-                tot_dl = int(sum(s["deadlocks"] for s in ep_summaries))
-
-                record: Dict[str, Any] = {
-                    "update": update,
-                    "stage": stage,
-                    "elapsed_sec": round(time.time() - t_start, 1),
-                    "rollout_sec": round(rollout_sec, 2),
-                    "update_sec": round(upd_sec, 2),
-                    "mean_train_rew": round(mean_ep_rew, 4),
-                    "pg_loss": round(float(np.mean(pg_losses)), 4) if pg_losses else 0.0,
-                    "vf_loss": round(float(np.mean(vf_losses)), 4) if vf_losses else 0.0,
-                    "entropy": round(float(np.mean(ent_vals)), 4) if ent_vals else 0.0,
-                    "ep_count": len(ep_summaries),
-                    "ep_comp_pct": round(mean_comp, 2),
-                    "ep_delay_sec": round(mean_del, 2),
-                    "ep_on_time_pct": round(mean_ot, 2),
-                    "ep_deadlocks": tot_dl,
-                }
-
-                if update % args.eval_every == 0 or update == args.total_updates:
-                    val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains), conns=conns, use_amp=use_amp)
-                    record.update(val_metrics)
-                    # Composite selection score: maximize completion & on-time, penalize deadlocks & delay
-                    score = (
-                        val_metrics["val_completion_pct"] * 4.0
-                        + val_metrics["val_on_time_pct"]
-                        - 0.015 * val_metrics["val_mean_delay_sec"]
-                        - 60.0 * val_metrics["val_deadlocks"]
-                    )
-                    if score > best_score:
-                        best_score = score
-                        ckpt_path = os.path.join(args.model_dir, "best_model.pt")
-                        torch.save(
-                            {
-                                "model_state_dict": model.state_dict(),
-                                "update": update,
-                                "val_metrics": val_metrics,
-                                "d_model": args.d_model,
-                                "n_heads": args.n_heads,
-                                "n_fleet_layers": args.n_fleet_layers,
-                                "ego_dim": EGO_DIM,
-                                "neighbor_dim": NEIGHBOR_DIM,
-                                "opt_dim": OPT_DIM,
-                            },
-                            ckpt_path,
+                    # Double-buffer: prefetch rollout (update + 1) on CPU workers while L4 updates on this rollout
+                    will_eval = (update % args.eval_every == 0) or (update == args.total_updates)
+                    if use_async and rollout_exec is not None and (not will_eval) and update < args.total_updates:
+                        next_stage = _stage_for(update + 1)
+                        if stage_set_to != next_stage:
+                            for c in conns:
+                                c.send(("set_stage", next_stage))
+                            for c in conns:
+                                c.recv()
+                            stage_set_to = next_stage
+                        rollout_model.load_state_dict(model.state_dict())
+                        torch.cuda.synchronize()
+                        pending_rollout = rollout_exec.submit(
+                            _collect_rollout, conns, rollout_model, device, use_amp, T, W, N, args.gamma, rollout_stream
                         )
-                        record["saved_best"] = True
 
-                log_f.write(json.dumps(record) + "\n")
-                log_f.flush()
-                print(
-                    f"[U{update:03d}/{args.total_updates} S{stage}] "
-                    f"roll={rollout_sec:.2f}s upd={upd_sec:.2f}s "
-                    f"rew={record['mean_train_rew']:.3f} ent={record['entropy']:.3f} comp={record['ep_comp_pct']:.1f}% "
-                    f"ot={record['ep_on_time_pct']:.1f}% del={record['ep_delay_sec']:.1f}s dl={tot_dl}"
-                    + (f" | VAL comp={record['val_completion_pct']}% ot={record['val_on_time_pct']}% del={record['val_mean_delay_sec']}s" if "val_completion_pct" in record else "")
-                )
+                    obs_buf = roll_data["obs_buf"]
+                    act_buf = roll_data["act_buf"]
+                    logp_buf = roll_data["logp_buf"]
+                    val_buf = roll_data["val_buf"]
+                    rew_buf = roll_data["rew_buf"]
+                    mask_buf = roll_data["mask_buf"]
+                    adv_buf = roll_data["adv_buf"]
+                    ret_buf = roll_data["ret_buf"]
+                    ep_summaries = roll_data["ep_summaries"]
+                    rollout_sec = roll_data["rollout_sec"]
 
-        # Save final checkpoint too
-        torch.save(
-            {
-                "model_state_dict": model.state_dict(),
-                "update": args.total_updates,
-                "d_model": args.d_model,
-                "n_heads": args.n_heads,
-                "n_fleet_layers": args.n_fleet_layers,
-                "ego_dim": EGO_DIM,
-                "neighbor_dim": NEIGHBOR_DIM,
-                "opt_dim": OPT_DIM,
-            },
-            os.path.join(args.model_dir, "final_model.pt"),
-        )
+                    # Flatten valid (t, w) steps for PPO update
+                    t_upd_start = time.time()
+                    flat_obs = [obs_buf[t][w] for t in range(T) for w in range(W)]
+                    flat_act = act_buf.reshape(T * W, N, 3)
+                    flat_logp = logp_buf.reshape(T * W, N)
+                    flat_val = val_buf.reshape(T * W, N)
+                    flat_adv = adv_buf.reshape(T * W, N)
+                    flat_ret = ret_buf.reshape(T * W, N)
+                    flat_mask = mask_buf.reshape(T * W, N)
+
+                    # Normalize advantages over active train slots only
+                    valid_adv = flat_adv[flat_mask]
+                    if valid_adv.size > 1:
+                        adv_mean = float(valid_adv.mean())
+                        adv_std = float(valid_adv.std() + 1e-8)
+                        flat_adv = (flat_adv - adv_mean) / adv_std
+
+                    model.train()
+                    total_samples = T * W
+                    inds = np.arange(total_samples)
+                    pg_losses, vf_losses, ent_vals = [], [], []
+
+                    for _ in range(args.ppo_epochs):
+                        np.random.shuffle(inds)
+                        approx_kls: List[float] = []
+                        for start in range(0, total_samples, args.minibatch_size):
+                            mb = inds[start : start + args.minibatch_size]
+                            mb_obs = _stack_obs([flat_obs[j] for j in mb], device)
+                            mb_act = torch.from_numpy(flat_act[mb]).to(device, non_blocking=True)
+                            mb_old_logp = torch.from_numpy(flat_logp[mb]).to(device, non_blocking=True)
+                            mb_old_val = torch.from_numpy(flat_val[mb]).to(device, non_blocking=True)
+                            mb_adv = torch.from_numpy(flat_adv[mb]).to(device, non_blocking=True)
+                            mb_ret = torch.from_numpy(flat_ret[mb]).to(device, non_blocking=True)
+                            mb_mask = torch.from_numpy(flat_mask[mb]).to(device, non_blocking=True)
+
+                            if not mb_mask.any():
+                                continue
+
+                            with amp_cm:
+                                r_log, h_log, s_log, new_val = model.forward(mb_obs)
+                                d_r = torch.distributions.Categorical(logits=r_log)
+                                d_h = torch.distributions.Categorical(logits=h_log)
+                                d_s = torch.distributions.Categorical(logits=s_log)
+                                new_logp = d_r.log_prob(mb_act[..., 0]) + d_h.log_prob(mb_act[..., 1]) + d_s.log_prob(mb_act[..., 2])
+                                ent = d_r.entropy() + d_h.entropy() + d_s.entropy()
+
+                            log_ratio = new_logp - mb_old_logp
+                            ratio = torch.exp(log_ratio)
+                            with torch.no_grad():
+                                approx_kl = float((((ratio - 1.0) - log_ratio)[mb_mask]).mean().item())
+                            approx_kls.append(approx_kl)
+                            surr1 = ratio * mb_adv
+                            surr2 = torch.clamp(ratio, 1.0 - args.clip_coef, 1.0 + args.clip_coef) * mb_adv
+                            pg_loss = -torch.min(surr1, surr2)[mb_mask].mean()
+
+                            if args.clip_vloss:
+                                v_clipped = mb_old_val + torch.clamp(new_val - mb_old_val, -args.clip_coef, args.clip_coef)
+                                vf_loss_unclipped = F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
+                                vf_loss_clipped = F.smooth_l1_loss(v_clipped[mb_mask], mb_ret[mb_mask], reduction="none", beta=2.0)
+                                vf_loss = 0.5 * torch.max(vf_loss_unclipped, vf_loss_clipped).mean()
+                            else:
+                                vf_loss = 0.5 * F.smooth_l1_loss(new_val[mb_mask], mb_ret[mb_mask], beta=2.0)
+
+                            ent_loss = ent[mb_mask].mean()
+                            loss = pg_loss + args.vf_coef * vf_loss - float(cur_ent_coef) * ent_loss
+
+                            if anchor_model is not None and cur_bc_kl_coef > 0.0:
+                                with torch.no_grad(), amp_cm:
+                                    ar_log, ah_log, as_log, _ = anchor_model.forward(mb_obs)
+                                bc_kl = _masked_kl(r_log, ar_log, mb_mask) + _masked_kl(h_log, ah_log, mb_mask) + _masked_kl(s_log, as_log, mb_mask)
+                                loss = loss + float(cur_bc_kl_coef) * bc_kl
+                            optimizer.zero_grad(set_to_none=True)
+                            loss.backward()
+                            nn.utils.clip_grad_norm_(model.parameters(), 0.5)
+                            optimizer.step()
+
+                            pg_losses.append(float(pg_loss.item()))
+                            vf_losses.append(float(vf_loss.item()))
+                            ent_vals.append(float(ent_loss.item()))
+                        if args.target_kl > 0.0 and approx_kls and float(np.mean(approx_kls)) > args.target_kl:
+                            break
+
+                    upd_sec = time.time() - t_upd_start
+                    mean_ep_rew = float(rew_buf[mask_buf].mean()) if mask_buf.any() else 0.0
+                    mean_comp = float(np.mean([100.0 * s["completed_trains"] / max(1, s["total_trains"]) for s in ep_summaries])) if ep_summaries else 0.0
+                    mean_del = float(np.mean([s["mean_delay_sec"] for s in ep_summaries])) if ep_summaries else 0.0
+                    mean_ot = float(np.mean([s["on_time_pct"] for s in ep_summaries])) if ep_summaries else 0.0
+                    tot_dl = int(sum(s["deadlocks"] for s in ep_summaries))
+
+                    record: Dict[str, Any] = {
+                        "update": update,
+                        "stage": stage,
+                        "elapsed_sec": round(time.time() - t_start, 1),
+                        "rollout_sec": round(rollout_sec, 2),
+                        "update_sec": round(upd_sec, 2),
+                        "mean_train_rew": round(mean_ep_rew, 4),
+                        "pg_loss": round(float(np.mean(pg_losses)), 4) if pg_losses else 0.0,
+                        "vf_loss": round(float(np.mean(vf_losses)), 4) if vf_losses else 0.0,
+                        "entropy": round(float(np.mean(ent_vals)), 4) if ent_vals else 0.0,
+                        "ep_count": len(ep_summaries),
+                        "ep_comp_pct": round(mean_comp, 2),
+                        "ep_delay_sec": round(mean_del, 2),
+                        "ep_on_time_pct": round(mean_ot, 2),
+                        "ep_deadlocks": tot_dl,
+                    }
+
+                    if will_eval:
+                        val_metrics = evaluate_checkpoint(model, device, val_bank, max_trains=max(32, args.max_trains), conns=conns, use_amp=use_amp)
+                        stage_set_to = None
+                        last_val_metrics = val_metrics
+                        record.update(val_metrics)
+                        # Balanced composite score: completion, on-time, delay, and heavy deadlock penalty
+                        score = (
+                            val_metrics["val_completion_pct"] * 2.0
+                            + val_metrics["val_on_time_pct"] * 1.5
+                            - 0.04 * val_metrics["val_mean_delay_sec"]
+                            - 80.0 * val_metrics["val_deadlocks"]
+                        )
+                        record["val_score"] = round(score, 2)
+                        ckpt_payload = {
+                            "model_state_dict": model.state_dict(),
+                            "update": update,
+                            "val_metrics": val_metrics,
+                            "d_model": args.d_model,
+                            "n_heads": args.n_heads,
+                            "n_fleet_layers": args.n_fleet_layers,
+                            "ego_dim": EGO_DIM,
+                            "neighbor_dim": NEIGHBOR_DIM,
+                            "opt_dim": OPT_DIM,
+                        }
+                        if args.save_late_dir and stage >= 3:
+                            torch.save(ckpt_payload, os.path.join(args.save_late_dir, f"u{update:03d}.pt"))
+                        if score > best_score:
+                            best_score = score
+                            torch.save(ckpt_payload, os.path.join(args.model_dir, "best_model.pt"))
+                            record["saved_best"] = True
+
+                    log_f.write(json.dumps(record) + "\n")
+                    log_f.flush()
+                    print(
+                        f"[U{update:03d}/{args.total_updates} S{stage}] "
+                        f"roll={rollout_sec:.2f}s upd={upd_sec:.2f}s "
+                        f"rew={record['mean_train_rew']:.3f} vf={record['vf_loss']:.3f} ent={record['entropy']:.3f} comp={record['ep_comp_pct']:.1f}% "
+                        f"ot={record['ep_on_time_pct']:.1f}% del={record['ep_delay_sec']:.1f}s dl={tot_dl}"
+                        + (
+                            f" | VAL comp={record['val_completion_pct']}% ot={record['val_on_time_pct']}% del={record['val_mean_delay_sec']}s score={record['val_score']}"
+                            + (" *" if record.get("saved_best") else "")
+                            if "val_completion_pct" in record
+                            else ""
+                        )
+                    )
+        finally:
+            if pending_rollout is not None:
+                try:
+                    pending_rollout.result(timeout=5.0)
+                except Exception:
+                    pass
+            if rollout_exec is not None:
+                rollout_exec.shutdown(wait=False)
+
+        # Save final checkpoint too (with final val_metrics when evaluated)
+        final_payload: Dict[str, Any] = {
+            "model_state_dict": model.state_dict(),
+            "update": args.total_updates,
+            "d_model": args.d_model,
+            "n_heads": args.n_heads,
+            "n_fleet_layers": args.n_fleet_layers,
+            "ego_dim": EGO_DIM,
+            "neighbor_dim": NEIGHBOR_DIM,
+            "opt_dim": OPT_DIM,
+        }
+        if last_val_metrics is not None:
+            final_payload["val_metrics"] = last_val_metrics
+        torch.save(final_payload, os.path.join(args.model_dir, "final_model.pt"))
     finally:
         for c in conns:
             try:
@@ -927,6 +1028,11 @@ def main() -> None:
     parser.add_argument("--clip-vloss", action="store_true", default=True)
     parser.add_argument("--no-clip-vloss", dest="clip_vloss", action="store_false")
     parser.add_argument("--no-amp", action="store_true", default=False)
+    parser.add_argument("--async-rollout", action="store_true", default=True)
+    parser.add_argument("--no-async-rollout", dest="async_rollout", action="store_false")
+    parser.add_argument("--lr-floor-frac", type=float, default=0.15)
+    parser.add_argument("--ent-floor-frac", type=float, default=0.08)
+    parser.add_argument("--save-late-dir", type=str, default=None)
     parser.add_argument("--vf-coef", type=float, default=0.5)
     parser.add_argument("--ent-coef", type=float, default=0.025)
     parser.add_argument("--d-model", type=int, default=128)
