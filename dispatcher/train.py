@@ -812,7 +812,7 @@ def train(args: argparse.Namespace) -> None:
                                 c.recv()
                             stage_set_to = next_stage
                         rollout_model.load_state_dict(model.state_dict())
-                        torch.cuda.synchronize()
+                        torch.cuda.synchronize(device)
                         pending_rollout = rollout_exec.submit(
                             _collect_rollout,
                             conns,

@@ -62,4 +62,4 @@ Covers all `1,060` services / `122` rakes on `Mon`–`Fri` (`mon` nominal, `tue`
 | `ai_entity_ppo` | 87.03% | 87.43% | 71.87% | 0 | **11** | **1790.42** | **60.47%** | **515.29** | 5,037,263.4 |
 | **`hybrid_ai`** | **89.70%** | **90.85%** | **76.70%** | **0** | **11** | 1993.68 | 58.48% | 552.00 | **4,194,924.6** |
 
-*(Compared with `smart_lookahead`, `hybrid_ai` raises 7-day completion by `+0.47%`, revenue completion by `+0.79%`, and rakes stabled by `+1.99%` (`76.70%` vs `74.71%`), while cutting mean wait by `310.7k s` (`-6.9%`) and tying deadlocks at `11`. Standalone `ai_entity_ppo` beats `smart_lookahead` on 7-day delay (`-210.4s`, `-10.5%`), on-time (`+1.42%`), and signal stops (`-36.0`).)*
+*(Compared with `smart_lookahead`, `hybrid_ai` raises 7-day completion by `+0.47 percentage points`, revenue completion by `+0.79 percentage points`, and rakes stabled by `+1.99 percentage points` (`76.70%` vs `74.71%`), while cutting mean wait by `310.7k s` (`-6.9%`) and tying deadlocks at `11`. Standalone `ai_entity_ppo` beats `smart_lookahead` on 7-day delay (`-210.4s`, `-10.5%`), on-time (`+1.42 percentage points`), and signal stops (`-36.0`).)*
