@@ -23,3 +23,13 @@ venv
 *.webp
 *.mp4
 *.log
+
+# Environment variables & local secrets
+.env
+*.env
+*.env.*
+*.local
+
+# Upload only the promoted production model checkpoint
+dispatcher/models/*.pt
+!dispatcher/models/best_model.pt

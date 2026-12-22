@@ -33,6 +33,12 @@ frontend/.oxlintrc.json
 # Keep frontend/dist so static UI is bundled if needed
 !frontend/dist
 
+# Environment variables & local secrets
+.env
+*.env
+*.env.*
+*.local
+
 # Bundle only the promoted production model checkpoint
 dispatcher/models/*.pt
 !dispatcher/models/best_model.pt
