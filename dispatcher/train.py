@@ -16,6 +16,7 @@ import json
 import multiprocessing as mp
 import os
 import random
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -403,7 +404,8 @@ def _collect_rollout(
     N: int,
     gamma: float,
     cuda_stream: Optional[Any] = None,
-) -> Dict[str, Any]:
+    stop_event: Optional[threading.Event] = None,
+) -> Optional[Dict[str, Any]]:
     """Collects T steps across W workers (optionally on a dedicated CUDA stream) and computes train-ID GAE."""
     obs_buf: List[List[Dict[str, np.ndarray]]] = []
     act_buf = np.zeros((T, W, N, 3), dtype=np.int64)
@@ -427,6 +429,8 @@ def _collect_rollout(
     amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
     with stream_cm:
         for t in range(T):
+            if stop_event is not None and stop_event.is_set():
+                return None
             obs_buf.append(cur_obs)
             c_ids_seq.append(cur_cids)
             obs_t = _stack_obs(cur_obs, device)
@@ -753,6 +757,7 @@ def train(args: argparse.Namespace) -> None:
                 p.requires_grad_(False)
         rollout_stream = torch.cuda.Stream(device=device) if use_async else None
         rollout_exec = concurrent.futures.ThreadPoolExecutor(max_workers=1) if use_async else None
+        rollout_stop_event = threading.Event() if use_async else None
         pending_rollout: Optional[concurrent.futures.Future] = None
         stage_set_to: Optional[int] = None
         amp_cm = torch.amp.autocast("cuda", dtype=torch.bfloat16) if use_amp else contextlib.nullcontext()
@@ -809,7 +814,17 @@ def train(args: argparse.Namespace) -> None:
                         rollout_model.load_state_dict(model.state_dict())
                         torch.cuda.synchronize()
                         pending_rollout = rollout_exec.submit(
-                            _collect_rollout, conns, rollout_model, device, use_amp, T, W, N, args.gamma, rollout_stream
+                            _collect_rollout,
+                            conns,
+                            rollout_model,
+                            device,
+                            use_amp,
+                            T,
+                            W,
+                            N,
+                            args.gamma,
+                            rollout_stream,
+                            rollout_stop_event,
                         )
 
                     obs_buf = roll_data["obs_buf"]
@@ -976,6 +991,17 @@ def train(args: argparse.Namespace) -> None:
                     )
         finally:
             if pending_rollout is not None:
+                if rollout_stop_event is not None:
+                    rollout_stop_event.set()
+                # Unblock any in-flight conns[w].recv() before joining the background rollout thread
+                for p in procs:
+                    if p.is_alive():
+                        p.terminate()
+                for c in conns:
+                    try:
+                        c.close()
+                    except Exception:
+                        pass
                 try:
                     pending_rollout.result(timeout=5.0)
                 except Exception:

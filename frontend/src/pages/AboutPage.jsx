@@ -223,6 +223,10 @@ export default function AboutPage() {
         : '';
 
     const valCheckpoints = trainingCurves.filter((r) => r.val_completion_pct !== undefined);
+    const valInterval =
+      valCheckpoints.length >= 2
+        ? valCheckpoints[1].update - valCheckpoints[0].update
+        : 10;
     const firstVal = valCheckpoints[0] || null;
     const bestVal = valCheckpoints.reduce(
       (best, r) => (r.saved_best ? r : best),
@@ -253,6 +257,7 @@ export default function AboutPage() {
       stageBands,
       yTicks,
       xTicks,
+      valInterval,
       firstVal,
       bestVal,
       omittedRollouts,
@@ -552,8 +557,8 @@ export default function AboutPage() {
               <div>
                 <h2>PPO Curriculum Training Progression ({trainingCurves.length} Updates)</h2>
                 <p className="sub-text">
-                  4-stage progressive curriculum with held-out validation checkpoints every 5 updates
-                  (<code className="mono">training_metrics.jsonl</code>).
+                  4-stage progressive curriculum with held-out validation checkpoints every{' '}
+                  {chartData.valInterval} updates (<code className="mono">training_metrics.jsonl</code>).
                 </p>
               </div>
               <div className="metric-pills">

@@ -376,6 +376,83 @@ class TestDispatcherAdapterAndEnv(unittest.TestCase):
         obs_c = extract_train_observation(sim, slow_tr, rg, active_pool=pool, pool_ctx=build_pool_context(sim, pool))
         self.assertEqual(obs_c["ego"][28], 0.0)
 
+    def test_yield_st_conflict_prevents_mutual_holds_and_broken_down_hold(self) -> None:
+        ep = self.bank.build_slice_episode(
+            "alpine_zero_shot_test", seed=25, severity="none", num_passenger=4, num_freight=1, inject_disruptions=False
+        )
+        svc_base = copy.deepcopy(max(ep.services, key=lambda x: len(x["route_edges"])))
+        tr_a_svc = copy.deepcopy(svc_base)
+        tr_a_svc["train_number"] = "ST_A"
+        tr_a_svc["priority"] = 1
+        tr_b_svc = copy.deepcopy(svc_base)
+        tr_b_svc["train_number"] = "ST_B"
+        tr_b_svc["priority"] = 4
+
+        sim = DispatchableRailSimulator(
+            ep.net_dict, ep.rolling_stock, [tr_a_svc, tr_b_svc], start_sec=ep.start_sec, horizon_sec=3600.0, dt_sec=2.0
+        )
+        # Synthesize a single-track span shared in opposite directions ('_fw' vs '_bw') ahead of both trains
+        edges = tr_a_svc["route_edges"]
+        fwd_eid = f"{edges[6]}_ST_fw"
+        rev_eid = f"{edges[6]}_ST_bw"
+        sim.graph.edges[fwd_eid] = dict(sim.graph.edges[edges[6]])
+        sim.graph.edges[rev_eid] = dict(sim.graph.edges[edges[6]])
+        sim.graph.single_track_edge_span[fwd_eid] = "st_span_test"
+        sim.graph.single_track_edge_span[rev_eid] = "st_span_test"
+
+        tr_a = sim.trains["ST_A"]
+        tr_b = sim.trains["ST_B"]
+        tr_a.route_edges = list(edges[:6]) + [fwd_eid] + list(edges[7:12])
+        tr_b.route_edges = list(edges[:4]) + [rev_eid] + list(edges[7:12])
+        # Keep approach edges non-single-track so both trains sit outside st_span_test
+        for eid in set(tr_a.route_edges[:5]) | set(tr_b.route_edges[:4]):
+            sim.graph.single_track_edge_span.pop(eid, None)
+        tr_a.edge_idx = 1
+        tr_b.edge_idx = 1
+        tr_a.status = "running"
+        tr_b.status = "running"
+        tr_a.speed_mps = 20.0
+        tr_b.speed_mps = 20.0
+        tr_a.priority = 1
+        tr_b.priority = 4
+        rg = CandidateRouteGenerator(sim)
+        pool = [tr_a, tr_b]
+        ctx = build_pool_context(sim, pool)
+
+        # Case 1: Higher priority vs lower priority -> only lower priority (ST_B) may hold
+        obs_a = extract_train_observation(sim, tr_a, rg, active_pool=pool, pool_ctx=ctx)
+        obs_b = extract_train_observation(sim, tr_b, rg, active_pool=pool, pool_ctx=ctx)
+        self.assertEqual(obs_a["ego"][29], 1.0)
+        self.assertEqual(obs_b["ego"][29], 1.0)
+        self.assertFalse(bool(obs_a["hold_mask"][1:].any()))
+        self.assertTrue(bool(obs_b["hold_mask"][1:].any()))
+
+        # Case 2: Equal priority & speed -> deterministic tie-break (only ONE train may hold)
+        tr_b.priority = 1
+        ctx2 = build_pool_context(sim, pool)
+        obs_a2 = extract_train_observation(sim, tr_a, rg, active_pool=pool, pool_ctx=ctx2)
+        obs_b2 = extract_train_observation(sim, tr_b, rg, active_pool=pool, pool_ctx=ctx2)
+        self.assertNotEqual(bool(obs_a2["hold_mask"][1:].any()), bool(obs_b2["hold_mask"][1:].any()))
+
+        # Case 3: Train already inside ST span -> hold_mask disabled even for lower priority
+        tr_b.priority = 4
+        tr_b.edge_idx = 4  # rev_eid is in st_span_test
+        ctx3 = build_pool_context(sim, pool)
+        obs_b3 = extract_train_observation(sim, tr_b, rg, active_pool=pool, pool_ctx=ctx3)
+        self.assertFalse(bool(obs_b3["hold_mask"][1:].any()))
+
+        # Case 4: Opposing higher-priority train already held or broken_down -> no yield hold
+        tr_b.edge_idx = 1
+        tr_a.status = "held"
+        ctx4 = build_pool_context(sim, pool)
+        obs_b4 = extract_train_observation(sim, tr_b, rg, active_pool=pool, pool_ctx=ctx4)
+        self.assertFalse(bool(obs_b4["hold_mask"][1:].any()))
+
+        tr_a.status = "broken_down"
+        ctx5 = build_pool_context(sim, pool)
+        obs_b5 = extract_train_observation(sim, tr_b, rg, active_pool=pool, pool_ctx=ctx5)
+        self.assertFalse(bool(obs_b5["hold_mask"][1:].any()))
+
     def test_tue_light_zero_unroutable_trains_at_t0(self) -> None:
         ep = self.bank.build_full_timetable_day("tue", seed=1002, severity="light")
         sim = DispatchableRailSimulator(

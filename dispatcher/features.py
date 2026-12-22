@@ -364,7 +364,7 @@ def extract_train_observation(
             opposing_st_conflict = True
             # Only the yielding train may hold (and never inside the single-track span or if nb is already held)
             nb_tokens_k = ctx[nb.train_id][2]
-            nb_already_held = (nb.status == "held") or (sim.time_sec < nb.hold_until_sec - 1.0)
+            nb_already_held = (nb.status in ("held", "broken_down")) or (sim.time_sec < nb.hold_until_sec - 1.0)
             if not nb_already_held:
                 for tok, my_d in st_tokens.items():
                     if tok == cur_tok:
